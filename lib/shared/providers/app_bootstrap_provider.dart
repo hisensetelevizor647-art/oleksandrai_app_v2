@@ -1,14 +1,14 @@
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/enums/chat_session_mode.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/interfaces/app_storage.dart';
+import '../../core/interfaces/auth_repository.dart';
 import '../../core/models/ai_model_profile.dart';
+import '../../core/models/oauth_profile.dart';
 import '../../core/network/retrying_http_client.dart';
 import '../../core/network/unified_ai_provider_client.dart';
 import '../../core/parity/parity_manifest_loader.dart';
@@ -17,8 +17,7 @@ import '../../core/parity/web_parity_manifest.dart';
 import '../../core/routing/mode_router.dart';
 import '../../core/storage/local_app_storage.dart';
 import '../../core/storage/parity_storage.dart';
-import '../../features/auth/data/firebase_auth_repository.dart';
-import '../../firebase_options.dart';
+import '../../features/auth/data/local_oauth_repository.dart';
 import '../models/api_settings.dart';
 
 final appStorageProvider = Provider<AppStorage>((ref) => LocalAppStorage());
@@ -41,7 +40,18 @@ final uiLogicMatrixProvider = Provider<UiLogicMatrix>(
 
 final modelProfilesProvider = Provider<List<AiModelProfile>>((ref) {
   final manifest = ref.watch(parityManifestProvider);
-  return AiModelProfile.fromManifest(manifest);
+  final manifestProfiles = AiModelProfile.fromManifest(manifest);
+  final ids = manifestProfiles.map((e) => e.id).toSet();
+  final merged = <AiModelProfile>[
+    ...manifestProfiles,
+    ...AiModelProfile.fallbackProfiles.where((p) => !ids.contains(p.id)),
+  ];
+  final order = <String, int>{
+    for (var i = 0; i < AiModelProfile.fallbackProfiles.length; i++)
+      AiModelProfile.fallbackProfiles[i].id: i,
+  };
+  merged.sort((a, b) => (order[a.id] ?? 1000).compareTo(order[b.id] ?? 1000));
+  return merged;
 });
 
 final imageModeOptionsProvider = Provider<List<String>>((ref) {
@@ -68,11 +78,8 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   final manifest = await loadParityManifest();
   ref.read(parityManifestProvider.notifier).state = manifest;
 
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  }
+  final currentUser = await ref.read(authRepositoryProvider).getCurrentUser();
+  ref.read(authUserProvider.notifier).state = currentUser;
 
   final defaults = ApiSettings.fromManifest(manifest);
   final existingKeys = await storage.getString('oa_api_keys_v1');
@@ -89,18 +96,37 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   }
 
   final parityStorage = ref.read(parityStorageProvider);
-  ref.read(selectedModelProvider.notifier).state = await parityStorage.getAiMode();
-  ref.read(selectedUltraPowerProvider.notifier).state =
-      await parityStorage.getUltraPowerLevel();
-  ref.read(selectedImageModelProvider.notifier).state =
-      await parityStorage.getImageMode();
-  ref.read(selectedSearchEngineProvider.notifier).state =
-      await parityStorage.getSearchEngine();
+  ref.read(selectedModelProvider.notifier).state = await parityStorage
+      .getAiMode();
+  ref.read(selectedUltraPowerProvider.notifier).state = await parityStorage
+      .getUltraPowerLevel();
+  ref.read(selectedImageModelProvider.notifier).state = await parityStorage
+      .getImageMode();
+  ref.read(selectedSearchEngineProvider.notifier).state = await parityStorage
+      .getSearchEngine();
 
   final dark = await storage.getBool(WebStorageKeys.darkTheme) ?? false;
-  ref.read(themeModeProvider.notifier).setDirect(
-    dark ? ThemeMode.dark : ThemeMode.light,
-  );
+  final themeRaw = await storage.getString(WebStorageKeys.theme);
+  final resolvedTheme = switch (themeRaw) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => (dark ? ThemeMode.dark : ThemeMode.system),
+  };
+  ref.read(themeModeProvider.notifier).setMode(resolvedTheme);
+
+  final language = await storage.getString(WebStorageKeys.language) ?? 'en';
+  ref.read(appLanguageProvider.notifier).state = language;
+  final languageSelected =
+      await storage.getBool(WebStorageKeys.languageSelected) ?? false;
+  ref.read(showWelcomeProvider.notifier).state = !languageSelected;
+
+  final accentHex = await storage.getString(WebStorageKeys.accentColor);
+  if (accentHex != null && accentHex.isNotEmpty) {
+    final parsed = int.tryParse(accentHex, radix: 16);
+    if (parsed != null) {
+      ref.read(accentColorProvider.notifier).state = parsed;
+    }
+  }
 });
 
 class ThemeModeController extends Notifier<ThemeMode> {
@@ -111,11 +137,21 @@ class ThemeModeController extends Notifier<ThemeMode> {
     state = mode;
   }
 
+  Future<void> setMode(ThemeMode mode) async {
+    state = mode;
+    final storage = ref.read(appStorageProvider);
+    final value = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await storage.setString(WebStorageKeys.theme, value);
+    await storage.setBool(WebStorageKeys.darkTheme, mode == ThemeMode.dark);
+  }
+
   Future<void> toggle() async {
     final next = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    state = next;
-    final storage = ref.read(appStorageProvider);
-    await storage.setBool(WebStorageKeys.darkTheme, next == ThemeMode.dark);
+    await setMode(next);
   }
 }
 
@@ -134,7 +170,9 @@ class ApiSettingsController extends AsyncNotifier<ApiSettings> {
     final rawEndpoints = await storage.getString('oa_api_endpoints_v1');
 
     Map<String, String> keys = Map<String, String>.from(defaults.keys);
-    Map<String, String> endpoints = Map<String, String>.from(defaults.endpoints);
+    Map<String, String> endpoints = Map<String, String>.from(
+      defaults.endpoints,
+    );
 
     if (rawKeys != null && rawKeys.isNotEmpty) {
       final decoded = jsonDecode(rawKeys);
@@ -195,9 +233,8 @@ final retryingHttpClientProvider = Provider<RetryingHttpClient>(
 
 final aiProviderClientProvider = Provider<UnifiedAiProviderClient>((ref) {
   final settings =
-      ref.watch(apiSettingsProvider).value ?? ApiSettings.fromManifest(
-        ref.watch(parityManifestProvider),
-      );
+      ref.watch(apiSettingsProvider).value ??
+      ApiSettings.fromManifest(ref.watch(parityManifestProvider));
   return UnifiedAiProviderClient(
     httpClient: ref.watch(retryingHttpClientProvider),
     modeRouter: ref.watch(modeRouterProvider),
@@ -206,15 +243,15 @@ final aiProviderClientProvider = Provider<UnifiedAiProviderClient>((ref) {
   );
 });
 
-final authRepositoryProvider = Provider<FirebaseAuthRepository>((ref) {
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final manifest = ref.watch(parityManifestProvider);
-  return FirebaseAuthRepository(
-    auth: FirebaseAuth.instance,
-    db: FirebaseFirestore.instance,
+  return LocalOAuthRepository(
     storage: ref.read(appStorageProvider),
     freeLimit: manifest.featureFlags.usageFreeLimit,
   );
 });
+
+final authUserProvider = StateProvider<OAuthProfile?>((ref) => null);
 
 final selectedModelProvider = StateProvider<String>((ref) => 'pro-3');
 final selectedUltraPowerProvider = StateProvider<String>((ref) => 'ultra');
@@ -230,10 +267,8 @@ final compactModeProvider = StateProvider<bool>((ref) => false);
 final assistantModeProvider = StateProvider<bool>((ref) => false);
 
 final accentColorProvider = StateProvider<int>((ref) => 0xFF000000);
-
-final authUserProvider = StreamProvider<User?>(
-  (ref) => FirebaseAuth.instance.authStateChanges(),
-);
+final appLanguageProvider = StateProvider<String>((ref) => 'en');
+final showWelcomeProvider = StateProvider<bool>((ref) => false);
 
 final isLimitedProvider = FutureProvider<bool>((ref) {
   return ref.watch(authRepositoryProvider).isLimited();
@@ -241,10 +276,34 @@ final isLimitedProvider = FutureProvider<bool>((ref) {
 
 final appIconProvider = StateProvider<String>((ref) => 'default');
 
+final chatSessionModeProvider = StateProvider<ChatSessionMode>(
+  (ref) => ChatSessionMode.persistent,
+);
+
+final chatResetCounterProvider = StateProvider<int>((ref) => 0);
+
+final chatImageGenerationModeProvider = StateProvider<bool>((ref) => false);
+
 Future<void> persistAccent(WidgetRef ref) async {
   final storage = ref.read(appStorageProvider);
   final value = ref.read(accentColorProvider).toRadixString(16);
   await storage.setString(WebStorageKeys.accentColor, value);
+}
+
+Future<void> refreshAuthUser(WidgetRef ref) async {
+  final current = await ref.read(authRepositoryProvider).getCurrentUser();
+  ref.read(authUserProvider.notifier).state = current;
+}
+
+Future<void> setAppLanguage(WidgetRef ref, String language) async {
+  ref.read(appLanguageProvider.notifier).state = language;
+  ref.read(showWelcomeProvider.notifier).state = false;
+  await ref
+      .read(appStorageProvider)
+      .setString(WebStorageKeys.language, language);
+  await ref
+      .read(appStorageProvider)
+      .setBool(WebStorageKeys.languageSelected, true);
 }
 
 int _powerOrder(String a, String b) {

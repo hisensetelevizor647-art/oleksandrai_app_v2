@@ -11,61 +11,13 @@ class AuthScreen extends ConsumerStatefulWidget {
 }
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-  final nameController = TextEditingController();
-
-  bool registerMode = false;
   bool loading = false;
   String? error;
 
-  @override
-  void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
-    nameController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
+  Future<void> _signInGoogle() async {
     if (loading) {
       return;
     }
-
-    setState(() {
-      loading = true;
-      error = null;
-    });
-
-    try {
-      final auth = ref.read(authRepositoryProvider);
-      if (registerMode) {
-        await auth.signUpEmail(
-          email: emailController.text.trim(),
-          password: passwordController.text,
-          displayName: nameController.text.trim(),
-        );
-      } else {
-        await auth.signInEmail(
-          email: emailController.text.trim(),
-          password: passwordController.text,
-        );
-      }
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
-    } catch (e) {
-      setState(() => error = e.toString());
-    } finally {
-      setState(() => loading = false);
-    }
-  }
-
-  Future<void> _googleSignIn() async {
-    if (loading) {
-      return;
-    }
-
     setState(() {
       loading = true;
       error = null;
@@ -73,6 +25,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
     try {
       await ref.read(authRepositoryProvider).signInGoogle();
+      await refreshAuthUser(ref);
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -85,80 +38,89 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authUserProvider);
+
     return Scaffold(
-      appBar: AppBar(title: Text(registerMode ? 'Create account' : 'Sign in')),
+      appBar: AppBar(title: const Text('Account')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
+          constraints: const BoxConstraints(maxWidth: 520),
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(10),
-                  child: Image.asset(
-                    'assets/branding/ai-open-icon.png',
-                    height: 96,
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Google OAuth2'),
+                      const SizedBox(height: 10),
+                      Text(
+                        user == null
+                            ? 'You are using guest mode.'
+                            : 'Signed in as ${user.displayName} (${user.email})',
+                      ),
+                      const SizedBox(height: 12),
+                      if (user == null)
+                        FilledButton.icon(
+                          onPressed: loading ? null : _signInGoogle,
+                          icon: const Icon(Icons.login_rounded),
+                          label: loading
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Continue with Google'),
+                        )
+                      else
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await ref.read(authRepositoryProvider).signOut();
+                            await refreshAuthUser(ref);
+                            if (mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                          icon: const Icon(Icons.logout_rounded),
+                          label: const Text('Sign out'),
+                        ),
+                      if (error != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              if (registerMode)
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                ),
-              if (registerMode) const SizedBox(height: 10),
-              TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password'),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: loading ? null : _submit,
-                child: loading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(registerMode ? 'Sign up' : 'Sign in'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: loading ? null : _googleSignIn,
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Continue with Google'),
-              ),
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: loading
-                    ? null
-                    : () => setState(() {
-                        registerMode = !registerMode;
-                      }),
-                child: Text(
-                  registerMode
-                      ? 'Already have an account? Sign in'
-                      : 'No account? Create one',
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text('Google Cloud Console checklist'),
+                      SizedBox(height: 8),
+                      Text(
+                        '1. Enable Google Identity Services.\n'
+                        '2. Configure OAuth consent screen.\n'
+                        '3. Create Android OAuth client for package ai.oleksandrai.app.\n'
+                        '4. Add SHA-1 and SHA-256 of release keystore.\n'
+                        '5. Add app name and support email on consent screen.',
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              if (error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
             ],
           ),
         ),

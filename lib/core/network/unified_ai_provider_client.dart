@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
+
 import '../interfaces/ai_provider_client.dart';
 import '../models/ai_model_profile.dart';
 import '../routing/mode_router.dart';
@@ -26,6 +28,8 @@ class UnifiedAiProviderClient implements AiProviderClient {
     String ultraPowerLevel = 'ultra',
     String? systemPrompt,
     String? imageBase64,
+    CancelToken? cancelToken,
+    void Function(String chunk)? onChunk,
   }) async {
     final route = modeRouter.resolveChatRoute(
       profile.id,
@@ -33,11 +37,16 @@ class UnifiedAiProviderClient implements AiProviderClient {
     );
 
     if (route.provider == RouteProvider.gemini) {
-      return _sendGemini(
+      final response = await _sendGemini(
         prompt: prompt,
         modelName: route.model,
         systemPrompt: systemPrompt,
+        cancelToken: cancelToken,
       );
+      if (onChunk != null && response.isNotEmpty) {
+        onChunk(response);
+      }
+      return response;
     }
 
     final mergedPrompt = (imageBase64 != null && imageBase64.isNotEmpty)
@@ -53,6 +62,8 @@ class UnifiedAiProviderClient implements AiProviderClient {
       temperature: route.temperature,
       maxTokens: route.maxTokens,
       reasoningEffort: route.reasoningEffort,
+      cancelToken: cancelToken,
+      onChunk: onChunk,
       extraHeaders: route.provider == RouteProvider.openrouter
           ? const {
               'HTTP-Referer': 'https://oleksandrai.netlify.app/',
@@ -144,7 +155,10 @@ class UnifiedAiProviderClient implements AiProviderClient {
     final key = getApiKey('searchapi');
 
     final response = await httpClient.get(
-      _endpointOrFallback('searchApi', 'https://www.searchapi.io/api/v1/search'),
+      _endpointOrFallback(
+        'searchApi',
+        'https://www.searchapi.io/api/v1/search',
+      ),
       queryParameters: {
         'engine': engine,
         'q': query,
@@ -238,6 +252,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
     required String prompt,
     required String modelName,
     String? systemPrompt,
+    CancelToken? cancelToken,
   }) async {
     final key = getApiKey('gemini');
     if (key.isEmpty) {
@@ -260,6 +275,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
     final response = await httpClient.postJson(
       endpoint,
       headers: const {},
+      cancelToken: cancelToken,
       body: {
         'contents': [
           {
@@ -310,6 +326,8 @@ class UnifiedAiProviderClient implements AiProviderClient {
     required double temperature,
     required int maxTokens,
     String? reasoningEffort,
+    CancelToken? cancelToken,
+    void Function(String chunk)? onChunk,
     Map<String, String> extraHeaders = const {},
   }) async {
     final apiKey = getApiKey(providerKey);
@@ -329,17 +347,88 @@ class UnifiedAiProviderClient implements AiProviderClient {
     if (reasoningEffort != null) {
       body['reasoning_effort'] = reasoningEffort;
     }
+
+    final wantStream = onChunk != null;
+    if (wantStream) {
+      body['stream'] = true;
+    }
+
     final authHeader = apiKey.isEmpty
         ? null
         : <String, String>{'Authorization': 'Bearer $apiKey'};
 
+    final headers = {...?authHeader, ...extraHeaders};
+
+    if (wantStream) {
+      try {
+        final streamResponse = await httpClient.postJsonStream(
+          endpoint,
+          headers: headers,
+          body: body,
+          cancelToken: cancelToken,
+        );
+
+        if ((streamResponse.statusCode ?? 500) < 200 ||
+            (streamResponse.statusCode ?? 500) >= 300) {
+          throw Exception(
+            'Provider request failed (${streamResponse.statusCode})',
+          );
+        }
+
+        final bodyStream = streamResponse.data;
+        if (bodyStream == null) {
+          return 'No response from provider.';
+        }
+
+        final buffered = StringBuffer();
+        var lineBuffer = '';
+
+        await for (final chunk in bodyStream.stream) {
+          final text = utf8.decode(chunk, allowMalformed: true);
+          lineBuffer += text;
+          final lines = lineBuffer.split('\n');
+          lineBuffer = lines.removeLast();
+
+          for (final raw in lines) {
+            final line = raw.trim();
+            if (!line.startsWith('data:')) {
+              continue;
+            }
+            final payload = line.substring(5).trim();
+            if (payload == '[DONE]') {
+              final value = buffered.toString();
+              if (value.isEmpty) {
+                return 'No response from provider.';
+              }
+              return value;
+            }
+
+            final piece = _readStreamingDelta(payload);
+            if (piece.isNotEmpty) {
+              buffered.write(piece);
+              onChunk(piece);
+            }
+          }
+        }
+
+        final value = buffered.toString();
+        if (value.isNotEmpty) {
+          return value;
+        }
+      } on DioException catch (error) {
+        if (error.type == DioExceptionType.cancel) {
+          rethrow;
+        }
+      } catch (_) {
+        // Stream fallback below.
+      }
+    }
+
     final response = await httpClient.postJson(
       endpoint,
-      headers: {
-        ...?authHeader,
-        ...extraHeaders,
-      },
+      headers: headers,
       body: body,
+      cancelToken: cancelToken,
     );
 
     if ((response.statusCode ?? 500) < 200 ||
@@ -383,11 +472,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
     final response = await httpClient.postJson(
       endpoint,
       headers: {'Authorization': 'Bearer $key'},
-      body: {
-        'model': model,
-        'prompt': prompt,
-        'image_size': aspectRatio,
-      },
+      body: {'model': model, 'prompt': prompt, 'image_size': aspectRatio},
     );
 
     if ((response.statusCode ?? 500) < 200 ||
@@ -397,9 +482,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
 
     final decoded = _map(response.data);
     final data = decoded['data'];
-    if (data is List &&
-        data.isNotEmpty &&
-        data.first is Map<String, dynamic>) {
+    if (data is List && data.isNotEmpty && data.first is Map<String, dynamic>) {
       return ((data.first as Map<String, dynamic>)['url'] ?? '').toString();
     }
     return '';
@@ -421,11 +504,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
         'https://api.hypereal.cloud/api/v1/images/generate',
       ),
       headers: {'Authorization': 'Bearer $key'},
-      body: {
-        'model': model,
-        'prompt': prompt,
-        'aspect_ratio': aspectRatio,
-      },
+      body: {'model': model, 'prompt': prompt, 'aspect_ratio': aspectRatio},
     );
 
     if ((response.statusCode ?? 500) < 200 ||
@@ -448,6 +527,44 @@ class UnifiedAiProviderClient implements AiProviderClient {
     }
     final image = decoded['url'] ?? decoded['image_url'] ?? decoded['imageUrl'];
     return (image ?? '').toString();
+  }
+
+  String _readStreamingDelta(String payload) {
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map<String, dynamic>) {
+        return '';
+      }
+
+      final choices = decoded['choices'];
+      if (choices is! List || choices.isEmpty) {
+        return '';
+      }
+
+      final first = choices.first;
+      if (first is! Map<String, dynamic>) {
+        return '';
+      }
+
+      final delta = first['delta'];
+      if (delta is Map<String, dynamic>) {
+        final direct = delta['content'];
+        if (direct is String) {
+          return direct;
+        }
+      }
+
+      final message = first['message'];
+      if (message is Map<String, dynamic>) {
+        final direct = message['content'];
+        if (direct is String) {
+          return direct;
+        }
+      }
+    } catch (_) {
+      return '';
+    }
+    return '';
   }
 
   String _resolveOpenAiCompatEndpoint(String endpointKey) {

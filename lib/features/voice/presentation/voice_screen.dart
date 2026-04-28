@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -17,12 +18,19 @@ class VoiceScreen extends ConsumerStatefulWidget {
 class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   final speech = SpeechToText();
   final tts = FlutterTts();
+  final promptController = TextEditingController();
+  final imagePicker = ImagePicker();
 
   String transcript = '';
   String response = '';
-
   bool listening = false;
   bool loading = false;
+  bool subtitlesEnabled = true;
+  bool interruptEnabled = true;
+  bool muted = false;
+  bool showTextPanel = false;
+  bool cameraAttached = false;
+  bool screenAnalysisEnabled = false;
 
   @override
   void initState() {
@@ -35,6 +43,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   void dispose() {
     speech.stop();
     tts.stop();
+    promptController.dispose();
     super.dispose();
   }
 
@@ -75,9 +84,29 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     );
   }
 
-  Future<void> _requestReply(String text) async {
-    if (loading) {
+  Future<void> _toggleCamera() async {
+    if (cameraAttached) {
+      setState(() => cameraAttached = false);
       return;
+    }
+    final result = await imagePicker.pickImage(source: ImageSource.camera);
+    if (result == null) {
+      return;
+    }
+    setState(() => cameraAttached = true);
+  }
+
+  Future<void> _requestReply(String text) async {
+    if (loading && !interruptEnabled) {
+      return;
+    }
+
+    if (loading && interruptEnabled) {
+      await tts.stop();
+      setState(() {
+        loading = false;
+        response = '$response\n\n[interrupted by user]';
+      });
     }
 
     setState(() {
@@ -90,11 +119,13 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         ref.read(selectedModelProvider),
         profiles: ref.read(modelProfilesProvider),
       );
+      final prompt =
+          '$text\n\nVoice settings:\nsubtitles=$subtitlesEnabled\nscreen_analysis=$screenAnalysisEnabled\ncamera_attached=$cameraAttached';
       final reply = await ref
           .read(aiProviderClientProvider)
           .sendChat(
             history: const [],
-            prompt: text,
+            prompt: prompt,
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
             systemPrompt:
@@ -102,57 +133,177 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
           );
 
       setState(() => response = reply);
-      await tts.speak(reply);
+      if (!muted) {
+        await tts.speak(reply);
+      }
     } catch (error) {
       setState(() => response = 'Voice request failed: $error');
     } finally {
-      setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+    return Scaffold(
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Subtitles',
+                  onPressed: () =>
+                      setState(() => subtitlesEnabled = !subtitlesEnabled),
+                  icon: Icon(
+                    subtitlesEnabled
+                        ? Icons.subtitles_rounded
+                        : Icons.subtitles_off_rounded,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Text prompt panel',
+                  onPressed: () =>
+                      setState(() => showTextPanel = !showTextPanel),
+                  icon: const Icon(Icons.keyboard_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Interrupt agent and speak',
+                  onPressed: () =>
+                      setState(() => interruptEnabled = !interruptEnabled),
+                  icon: Icon(
+                    interruptEnabled
+                        ? Icons.record_voice_over_rounded
+                        : Icons.record_voice_over_outlined,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Mute voice output',
+                  onPressed: () => setState(() => muted = !muted),
+                  icon: Icon(
+                    muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showTextPanel)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: Row(
                 children: [
-                  const Icon(Icons.record_voice_over_rounded, size: 48),
-                  const SizedBox(height: 12),
-                  Text(
-                    listening ? 'Listening...' : 'Voice mode ready',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    transcript.isEmpty
-                        ? 'Tap microphone and speak.'
-                        : transcript,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _toggleMic,
-                    icon: Icon(
-                      listening ? Icons.stop_rounded : Icons.mic_rounded,
+                  Expanded(
+                    child: TextField(
+                      controller: promptController,
+                      decoration: const InputDecoration(
+                        hintText: 'Type prompt in voice mode...',
+                      ),
                     ),
-                    label: Text(listening ? 'Stop' : 'Start Voice Input'),
                   ),
-                  const SizedBox(height: 14),
-                  if (loading)
-                    const CircularProgressIndicator()
-                  else
-                    SelectableText(response),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: () =>
+                        _requestReply(promptController.text.trim()),
+                    icon: const Icon(Icons.send_rounded),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        listening ? 'Listening...' : 'Voice mode ready',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      if (subtitlesEnabled)
+                        Text(
+                          transcript.isEmpty
+                              ? 'Tap mic and speak. Subtitles will appear here.'
+                              : transcript,
+                        ),
+                      const SizedBox(height: 10),
+                      if (cameraAttached)
+                        const ListTile(
+                          leading: Icon(Icons.photo_camera_rounded),
+                          title: Text('Camera photo attached for analysis'),
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      if (loading)
+                        const LinearProgressIndicator()
+                      else
+                        SelectableText(response),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      label: const Text('Close voice'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(
+                        () => screenAnalysisEnabled = !screenAnalysisEnabled,
+                      ),
+                      icon: Icon(
+                        screenAnalysisEnabled
+                            ? Icons.screen_share_rounded
+                            : Icons.screen_share_outlined,
+                      ),
+                      label: const Text('Analyze screen'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _toggleMic,
+                      icon: Icon(
+                        listening ? Icons.stop_rounded : Icons.mic_rounded,
+                      ),
+                      label: Text(listening ? 'Stop mic' : 'Mic'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _toggleCamera,
+                      icon: Icon(
+                        cameraAttached
+                            ? Icons.photo_camera_rounded
+                            : Icons.photo_camera_outlined,
+                      ),
+                      label: Text(cameraAttached ? 'Remove cam' : 'Camera'),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

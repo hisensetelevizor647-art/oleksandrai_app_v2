@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher_string.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../core/models/ai_model_profile.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -13,8 +14,53 @@ class SearchScreen extends ConsumerStatefulWidget {
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final queryController = TextEditingController();
-  bool loading = false;
-  List<Map<String, dynamic>> results = const [];
+  late final WebViewController webController;
+
+  static const engines = <String, String>{
+    'google': 'https://www.google.com/search?q={q}',
+    'duckduckgo': 'https://duckduckgo.com/?q={q}',
+    'bing': 'https://www.bing.com/search?q={q}',
+    'yandex': 'https://yandex.com/search/?text={q}',
+    'startpage': 'https://www.startpage.com/sp/search?query={q}',
+  };
+
+  String currentEngine = 'google';
+  String currentUrl = 'https://www.google.com';
+  bool summarizing = false;
+  bool loadingPage = false;
+  String pageTitle = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final engine = ref.read(selectedSearchEngineProvider);
+    currentEngine = engines.containsKey(engine) ? engine : 'google';
+
+    webController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (url) {
+            setState(() {
+              currentUrl = url;
+              loadingPage = true;
+            });
+          },
+          onPageFinished: (url) async {
+            final title = await webController.getTitle() ?? '';
+            if (!mounted) {
+              return;
+            }
+            setState(() {
+              currentUrl = url;
+              pageTitle = title;
+              loadingPage = false;
+            });
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(currentUrl));
+  }
 
   @override
   void dispose() {
@@ -22,140 +68,159 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     super.dispose();
   }
 
-  Future<void> _runSearch() async {
-    final query = queryController.text.trim();
-    if (query.isEmpty || loading) {
+  Future<void> _searchOrOpen() async {
+    final raw = queryController.text.trim();
+    if (raw.isEmpty) {
+      return;
+    }
+    final uri = Uri.tryParse(raw);
+    if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+      await webController.loadRequest(uri);
       return;
     }
 
-    setState(() => loading = true);
+    final template = engines[currentEngine] ?? engines['google']!;
+    final encoded = Uri.encodeQueryComponent(raw);
+    final url = template.replaceAll('{q}', encoded);
+    await webController.loadRequest(Uri.parse(url));
+  }
+
+  Future<void> _summarizeCurrentPage() async {
+    if (summarizing) {
+      return;
+    }
+    setState(() => summarizing = true);
+
     try {
-      final engine = ref.read(selectedSearchEngineProvider);
-      final safeEngine = switch (engine) {
-        'google' || 'bing' || 'duckduckgo' => engine,
-        _ => 'bing',
-      };
-      final mode = ref.read(selectedSearchModeProvider);
-      final data = await ref
+      final jsResult = await webController.runJavaScriptReturningResult(
+        'document.body ? document.body.innerText : ""',
+      );
+      final plain = jsResult.toString();
+      final text = plain.length > 14000 ? plain.substring(0, 14000) : plain;
+
+      final model = AiModelProfile.byId(
+        ref.read(selectedModelProvider),
+        profiles: ref.read(modelProfilesProvider),
+      );
+      final summary = await ref
           .read(aiProviderClientProvider)
-          .search(query: query, engine: safeEngine, mode: mode);
-      setState(() => results = data);
+          .sendChat(
+            history: const [],
+            prompt:
+                'Summarize this browser page. Highlight key facts, risks, and next actions.\n\n'
+                'URL: $currentUrl\n'
+                'Title: $pageTitle\n\n'
+                'Content:\n$text',
+            profile: model,
+            ultraPowerLevel: ref.read(selectedUltraPowerProvider),
+          );
+
+      if (!mounted) {
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          minChildSize: 0.4,
+          maxChildSize: 0.95,
+          builder: (context, controller) {
+            return ListView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              children: [
+                Text(
+                  pageTitle.isEmpty ? currentUrl : pageTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(currentUrl, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                SelectableText(summary),
+              ],
+            );
+          },
+        ),
+      );
     } catch (error) {
       if (!mounted) {
         return;
       }
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Search failed: $error')));
+      ).showSnackBar(SnackBar(content: Text('Summary failed: $error')));
     } finally {
-      setState(() => loading = false);
+      if (mounted) {
+        setState(() => summarizing = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    const engines = ['google', 'bing', 'duckduckgo'];
-    final engine = ref.watch(selectedSearchEngineProvider);
-    final searchMode = ref.watch(selectedSearchModeProvider);
-    final safeEngine = engines.contains(engine) ? engine : 'bing';
-    final safeMode = searchMode == 'ai' ? 'ai' : 'web';
+    final safeEngine = engines.containsKey(currentEngine)
+        ? currentEngine
+        : 'google';
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: queryController,
                   decoration: const InputDecoration(
-                    hintText: 'Search the web...',
+                    hintText: 'URL or search query...',
                   ),
-                  onSubmitted: (_) => _runSearch(),
+                  onSubmitted: (_) => _searchOrOpen(),
                 ),
               ),
               const SizedBox(width: 8),
               DropdownButton<String>(
                 value: safeEngine,
-                items: const [
-                  DropdownMenuItem(value: 'google', child: Text('Google')),
-                  DropdownMenuItem(value: 'bing', child: Text('Bing')),
-                  DropdownMenuItem(
-                    value: 'duckduckgo',
-                    child: Text('DuckDuckGo'),
-                  ),
-                ],
+                items: engines.keys
+                    .map(
+                      (engine) =>
+                          DropdownMenuItem(value: engine, child: Text(engine)),
+                    )
+                    .toList(growable: false),
                 onChanged: (value) {
-                  if (value != null) {
-                    ref.read(selectedSearchEngineProvider.notifier).state =
-                        value;
-                    ref.read(parityStorageProvider).setSearchEngine(value);
+                  if (value == null) {
+                    return;
                   }
+                  setState(() => currentEngine = value);
+                  ref.read(selectedSearchEngineProvider.notifier).state = value;
+                  ref.read(parityStorageProvider).setSearchEngine(value);
                 },
               ),
               const SizedBox(width: 8),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'web', label: Text('Web')),
-                  ButtonSegment(value: 'ai', label: Text('AI')),
-                ],
-                selected: {safeMode},
-                onSelectionChanged: (selection) {
-                  final value = selection.isEmpty ? null : selection.first;
-                  if (value != null) {
-                    ref.read(selectedSearchModeProvider.notifier).state = value;
-                  }
-                },
+              IconButton.filled(
+                onPressed: _searchOrOpen,
+                tooltip: 'Open',
+                icon: const Icon(Icons.search_rounded),
               ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: loading ? null : _runSearch,
-                icon: loading
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
+                onPressed: summarizing ? null : _summarizeCurrentPage,
+                tooltip: 'AI summarize page',
+                icon: summarizing
                     ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.search_rounded),
-                label: const Text('Search'),
+                    : const Icon(Icons.auto_awesome_rounded),
               ),
             ],
           ),
         ),
-        const Divider(height: 1),
-        Expanded(
-          child: results.isEmpty
-              ? const Center(child: Text('No results yet.'))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(14),
-                  itemCount: results.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final item = results[index];
-                    final title = (item['title'] ?? item['name'] ?? 'Untitled')
-                        .toString();
-                    final link = (item['link'] ?? item['url'] ?? '').toString();
-                    final snippet =
-                        (item['snippet'] ?? item['description'] ?? '')
-                            .toString();
-
-                    return Card(
-                      child: ListTile(
-                        title: Text(title),
-                        subtitle: Text(snippet),
-                        trailing: const Icon(Icons.open_in_new_rounded),
-                        onTap: link.isEmpty
-                            ? null
-                            : () => launchUrlString(
-                                link,
-                                mode: LaunchMode.externalApplication,
-                              ),
-                      ),
-                    );
-                  },
-                ),
-        ),
+        if (loadingPage) const LinearProgressIndicator(minHeight: 2),
+        Expanded(child: WebViewWidget(controller: webController)),
       ],
     );
   }

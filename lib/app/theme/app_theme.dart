@@ -2,30 +2,38 @@ import 'package:flutter/material.dart';
 
 import 'oa_theme_tokens.dart';
 
-ThemeData buildLightTheme({ColorScheme? dynamicScheme}) {
+ThemeData buildLightTheme({ColorScheme? dynamicScheme, Color? seedColor}) {
   return _buildTheme(
     brightness: Brightness.light,
     dynamicScheme: dynamicScheme,
+    seedColor: seedColor,
   );
 }
 
-ThemeData buildDarkTheme({ColorScheme? dynamicScheme}) {
+ThemeData buildDarkTheme({ColorScheme? dynamicScheme, Color? seedColor}) {
   return _buildTheme(
     brightness: Brightness.dark,
     dynamicScheme: dynamicScheme,
+    seedColor: seedColor,
   );
 }
 
 ThemeData _buildTheme({
   required Brightness brightness,
   ColorScheme? dynamicScheme,
+  Color? seedColor,
 }) {
   final fallbackScheme = ColorScheme.fromSeed(
-    seedColor: Colors.black,
+    seedColor: seedColor ?? Colors.black,
     brightness: brightness,
     dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
   );
-  final colorScheme = dynamicScheme ?? fallbackScheme;
+  final colorScheme = dynamicScheme == null
+      ? fallbackScheme
+      : ColorScheme.fromSeed(
+          seedColor: seedColor ?? dynamicScheme.primary,
+          brightness: brightness,
+        );
   final isDark = brightness == Brightness.dark;
   const baseRadius = 16.0;
 
@@ -63,7 +71,9 @@ ThemeData _buildTheme({
       surfaceTintColor: colorScheme.surfaceTint,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.7)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
       ),
     ),
     drawerTheme: DrawerThemeData(
@@ -89,9 +99,7 @@ ThemeData _buildTheme({
       tileHeight: 52,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return TextStyle(
-            color: colorScheme.onSecondaryContainer,
-          );
+          return TextStyle(color: colorScheme.onSecondaryContainer);
         }
         return TextStyle(color: colorScheme.onSurfaceVariant);
       }),
@@ -148,7 +156,9 @@ ThemeData _buildTheme({
       contentTextStyle: TextStyle(color: colorScheme.onInverseSurface),
       behavior: SnackBarBehavior.floating,
     ),
-    dividerTheme: DividerThemeData(color: colorScheme.outlineVariant.withValues(alpha: 0.55)),
+    dividerTheme: DividerThemeData(
+      color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+    ),
     extensions: <ThemeExtension<dynamic>>[
       OaThemeTokens(
         sidebarCollapsedWidth: 76,

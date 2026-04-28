@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/oa_theme_tokens.dart';
 import '../../../core/enums/app_mode.dart';
+import '../../../core/enums/chat_session_mode.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
@@ -28,13 +29,27 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isTablet = width >= 740 && width < 980;
 
     if (!isDesktop && !isTablet) {
+      final sessionMode = ref.watch(chatSessionModeProvider);
       return Scaffold(
-        appBar: _buildTopBar(context, compactTitle: true),
+        appBar: _buildMobileTopBar(context),
         drawer: _MobileModeDrawer(
           currentMode: widget.mode,
+          sessionMode: sessionMode,
           onNavigate: (mode) {
             Navigator.of(context).pop();
             context.go(mode.route);
+          },
+          onClose: () => Navigator.of(context).pop(),
+          onNewChat: () async {
+            Navigator.of(context).pop();
+            await _handleNewChat(context);
+          },
+          onTemporaryChat: () {
+            ref.read(chatSessionModeProvider.notifier).state =
+                ChatSessionMode.temporary;
+            ref.read(chatResetCounterProvider.notifier).state++;
+            Navigator.of(context).pop();
+            context.go(AppMode.chat.route);
           },
         ),
         body: widget.child,
@@ -42,13 +57,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
 
     final history = _historyForCurrentMode(ref);
-    final showHistoryRail = widget.mode != AppMode.history && history.isNotEmpty;
+    final showHistoryRail =
+        widget.mode != AppMode.history && history.isNotEmpty;
     final tokens = Theme.of(context).extension<OaThemeTokens>();
     final sidePadding = railExtended ? 12.0 : 8.0;
     final trailingWidth = showHistoryRail ? 290.0 : 0.0;
 
     return Scaffold(
-      appBar: _buildTopBar(context),
+      appBar: _buildDesktopTopBar(context),
       body: Row(
         children: [
           AnimatedContainer(
@@ -72,7 +88,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                   const SizedBox(height: 12),
                   IconButton(
                     tooltip: railExtended ? 'Collapse' : 'Expand',
-                    onPressed: () => setState(() => railExtended = !railExtended),
+                    onPressed: () =>
+                        setState(() => railExtended = !railExtended),
                     icon: Icon(
                       railExtended
                           ? Icons.keyboard_double_arrow_left_rounded
@@ -93,7 +110,9 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           VerticalDivider(
             width: 1,
-            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.55),
+            color: Theme.of(
+              context,
+            ).colorScheme.outlineVariant.withValues(alpha: 0.55),
           ),
           Expanded(
             child: AnimatedContainer(
@@ -106,14 +125,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           if (showHistoryRail) ...[
             VerticalDivider(
               width: 1,
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.55),
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: 0.55),
             ),
             SizedBox(
               width: trailingWidth,
-              child: _HistoryRail(
-                mode: widget.mode,
-                records: history,
-              ),
+              child: _HistoryRail(mode: widget.mode, records: history),
             ),
           ],
         ],
@@ -121,75 +139,98 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  PreferredSizeWidget _buildTopBar(
-    BuildContext context, {
-    bool compactTitle = false,
-  }) {
-    final user = ref.watch(authUserProvider).value;
+  PreferredSizeWidget _buildMobileTopBar(BuildContext context) {
+    final profile = ref.watch(authUserProvider);
+    return AppBar(
+      titleSpacing: 8,
+      title: const Text('OleksandrAi', overflow: TextOverflow.ellipsis),
+      actions: [
+        IconButton(
+          tooltip: 'Account',
+          onPressed: () => _openAccountSheet(context),
+          icon: CircleAvatar(
+            radius: 16,
+            backgroundColor: Theme.of(
+              context,
+            ).colorScheme.secondaryContainer.withValues(alpha: 0.65),
+            child: Text(
+              profile?.initial ?? 'OA',
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'New chat',
+          onPressed: () => _handleNewChat(context),
+          icon: const Icon(Icons.add_comment_outlined),
+        ),
+        IconButton(
+          tooltip: 'Widgets',
+          onPressed: () => context.go(AppMode.widgets.route),
+          icon: const Icon(Icons.widgets_outlined),
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  PreferredSizeWidget _buildDesktopTopBar(BuildContext context) {
+    final user = ref.watch(authUserProvider);
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
     final modeItems = AppModeX.shellModes;
 
     return AppBar(
       titleSpacing: 14,
-      title: Row(
-        children: [
-          if (compactTitle) const _LogoBadge(compact: true),
-          if (compactTitle) const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              compactTitle
-                  ? 'OleksandrAi ${widget.mode.title}'
-                  : 'OleksandrAi v2',
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+      title: const Text('OleksandrAi v2'),
       actions: [
-        if (!compactTitle)
-          PopupMenuButton<AppMode>(
-            tooltip: 'Switch mode',
-            initialValue: widget.mode,
-            onSelected: (mode) => context.go(mode.route),
-            itemBuilder: (context) => modeItems
-                .map(
-                  (mode) => PopupMenuItem(
-                    value: mode,
-                    child: Row(
-                      children: [
-                        Icon(mode.icon, size: 18),
-                        const SizedBox(width: 8),
-                        Text(mode.title),
-                      ],
-                    ),
+        PopupMenuButton<AppMode>(
+          tooltip: 'Switch mode',
+          initialValue: widget.mode,
+          onSelected: (mode) => context.go(mode.route),
+          itemBuilder: (context) => modeItems
+              .map(
+                (mode) => PopupMenuItem(
+                  value: mode,
+                  child: Row(
+                    children: [
+                      Icon(mode.icon, size: 18),
+                      const SizedBox(width: 8),
+                      Text(mode.title),
+                    ],
                   ),
-                )
-                .toList(growable: false),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Chip(
-                avatar: Icon(widget.mode.icon, size: 18),
-                label: Text(widget.mode.title),
-              ),
+                ),
+              )
+              .toList(growable: false),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Chip(
+              avatar: Icon(widget.mode.icon, size: 18),
+              label: Text(widget.mode.title),
             ),
           ),
+        ),
         IconButton(
           tooltip: compactMode ? 'Disable compact mode' : 'Enable compact mode',
           onPressed: () =>
               ref.read(compactModeProvider.notifier).state = !compactMode,
           icon: Icon(
-            compactMode ? Icons.view_stream_rounded : Icons.view_agenda_outlined,
+            compactMode
+                ? Icons.view_stream_rounded
+                : Icons.view_agenda_outlined,
           ),
         ),
         IconButton(
-          tooltip: assistantMode ? 'Disable assistant mode' : 'Enable assistant mode',
+          tooltip: assistantMode
+              ? 'Disable assistant mode'
+              : 'Enable assistant mode',
           onPressed: () =>
               ref.read(assistantModeProvider.notifier).state = !assistantMode,
           icon: Icon(
-            assistantMode
-                ? Icons.smart_toy_rounded
-                : Icons.smart_toy_outlined,
+            assistantMode ? Icons.smart_toy_rounded : Icons.smart_toy_outlined,
           ),
         ),
         IconButton(
@@ -209,9 +250,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               context,
             ).colorScheme.secondaryContainer.withValues(alpha: 0.65),
             child: Text(
-              (user?.displayName?.trim().isNotEmpty == true)
-                  ? user!.displayName!.trim().substring(0, 1).toUpperCase()
-                  : 'OA',
+              user?.initial ?? 'OA',
               style: TextStyle(
                 fontSize: 11,
                 color: Theme.of(context).colorScheme.onSecondaryContainer,
@@ -221,6 +260,90 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       ],
     );
+  }
+
+  Future<void> _openAccountSheet(BuildContext context) async {
+    final authRepository = ref.read(authRepositoryProvider);
+    final authUser = ref.read(authUserProvider);
+    final usage = await authRepository.getUsageCount();
+    final limited = await authRepository.isLimited();
+
+    if (!mounted) {
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  authUser == null
+                      ? 'Guest mode'
+                      : 'Signed in as ${authUser.displayName}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  authUser?.email ??
+                      'Sign in with Google OAuth2 to sync profile.',
+                ),
+                const SizedBox(height: 10),
+                Text('Used requests: $usage'),
+                Text('Limit status: ${limited ? 'limited' : 'available'}'),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    if (authUser == null)
+                      FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          context.push('/auth');
+                        },
+                        icon: const Icon(Icons.login_rounded),
+                        label: const Text('Sign in'),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          Navigator.of(sheetContext).pop();
+                          await ref.read(authRepositoryProvider).signOut();
+                          await refreshAuthUser(ref);
+                        },
+                        icon: const Icon(Icons.logout_rounded),
+                        label: const Text('Sign out'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _handleNewChat(BuildContext context) async {
+    final sessionMode = ref.read(chatSessionModeProvider);
+    if (sessionMode == ChatSessionMode.persistent) {
+      await ref.read(chatMessageStoreProvider.notifier).clear();
+    }
+    ref.read(chatSessionModeProvider.notifier).state =
+        ChatSessionMode.persistent;
+    ref.read(chatResetCounterProvider.notifier).state++;
+
+    if (!mounted) {
+      return;
+    }
+    if (widget.mode != AppMode.chat) {
+      context.go(AppMode.chat.route);
+    }
   }
 
   List<AppMessage> _historyForCurrentMode(WidgetRef ref) {
@@ -257,7 +380,11 @@ class _HistoryRail extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.history_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                  Icon(
+                    Icons.history_rounded,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Text('${mode.title} history'),
                 ],
@@ -268,12 +395,17 @@ class _HistoryRail extends StatelessWidget {
                   itemCount: records.length.clamp(0, 28),
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
-                    final item = records.reversed.toList(growable: false)[index];
+                    final item = records.reversed.toList(
+                      growable: false,
+                    )[index];
                     return Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.32),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest
+                            .withValues(alpha: 0.32),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -305,32 +437,175 @@ class _HistoryRail extends StatelessWidget {
 class _MobileModeDrawer extends StatelessWidget {
   const _MobileModeDrawer({
     required this.currentMode,
+    required this.sessionMode,
     required this.onNavigate,
+    required this.onClose,
+    required this.onNewChat,
+    required this.onTemporaryChat,
   });
 
   final AppMode currentMode;
+  final ChatSessionMode sessionMode;
   final ValueChanged<AppMode> onNavigate;
+  final void Function() onClose;
+  final void Function() onNewChat;
+  final void Function() onTemporaryChat;
 
   @override
   Widget build(BuildContext context) {
-    return NavigationDrawer(
-      selectedIndex: AppModeX.shellModes.indexOf(currentMode),
-      onDestinationSelected: (index) =>
-          onNavigate(AppModeX.shellModes[index]),
-      children: [
-        const SizedBox(height: 12),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14),
-          child: _LogoBadge(compact: false),
-        ),
-        const SizedBox(height: 8),
-        ...AppModeX.shellModes.map(
-          (mode) => NavigationDrawerDestination(
-            icon: Icon(mode.icon),
-            label: Text(mode.title),
+    return Drawer(
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _LogoBadge(compact: false)),
+                  IconButton(
+                    tooltip: 'Close panel',
+                    onPressed: onClose,
+                    icon: const Icon(Icons.keyboard_double_arrow_left_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: onNewChat,
+                icon: const Icon(Icons.add_comment_outlined),
+                label: const Text('New chat'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: onTemporaryChat,
+                icon: Icon(
+                  sessionMode == ChatSessionMode.temporary
+                      ? Icons.timer
+                      : Icons.timer_outlined,
+                ),
+                label: const Text('Temporary chat'),
+              ),
+              const SizedBox(height: 14),
+              _DrawerItem(
+                icon: Icons.auto_awesome_rounded,
+                label: 'OleksandrTest',
+                active: currentMode == AppMode.alexander,
+                onTap: () => onNavigate(AppMode.alexander),
+              ),
+              _DrawerItem(
+                icon: Icons.code_rounded,
+                label: 'Code Studio',
+                active: currentMode == AppMode.code,
+                onTap: () => onNavigate(AppMode.code),
+              ),
+              _DrawerItem(
+                icon: Icons.history_rounded,
+                label: 'History',
+                active: currentMode == AppMode.history,
+                onTap: () => onNavigate(AppMode.history),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  _MiniModeIcon(
+                    icon: AppMode.search.icon,
+                    active: currentMode == AppMode.search,
+                    onTap: () => onNavigate(AppMode.search),
+                  ),
+                  const SizedBox(width: 8),
+                  _MiniModeIcon(
+                    icon: AppMode.translator.icon,
+                    active: currentMode == AppMode.translator,
+                    onTap: () => onNavigate(AppMode.translator),
+                  ),
+                  const SizedBox(width: 8),
+                  _MiniModeIcon(
+                    icon: AppMode.images.icon,
+                    active: currentMode == AppMode.images,
+                    onTap: () => onNavigate(AppMode.images),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              _DrawerItem(
+                icon: Icons.settings_outlined,
+                label: 'Settings',
+                active: currentMode == AppMode.settings,
+                onTap: () => onNavigate(AppMode.settings),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _DrawerItem extends StatelessWidget {
+  const _DrawerItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.active,
+  });
+
+  final IconData icon;
+  final String label;
+  final void Function() onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ListTile(
+        onTap: onTap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        tileColor: active
+            ? Theme.of(
+                context,
+              ).colorScheme.secondaryContainer.withValues(alpha: 0.55)
+            : null,
+        leading: Icon(icon),
+        title: Text(label),
+      ),
+    );
+  }
+}
+
+class _MiniModeIcon extends StatelessWidget {
+  const _MiniModeIcon({
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool active;
+  final void Function() onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Ink(
+        width: 44,
+        height: 40,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: active
+              ? Theme.of(
+                  context,
+                ).colorScheme.secondaryContainer.withValues(alpha: 0.6)
+              : Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        ),
+        child: Icon(icon, size: 20),
+      ),
     );
   }
 }
@@ -364,10 +639,7 @@ class _LogoBadge extends StatelessWidget {
         icon,
         const SizedBox(width: 10),
         const Flexible(
-          child: Text(
-            'OleksandrAi',
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text('OleksandrAi', overflow: TextOverflow.ellipsis),
         ),
       ],
     );

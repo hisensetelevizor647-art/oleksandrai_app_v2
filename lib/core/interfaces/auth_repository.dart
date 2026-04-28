@@ -1,17 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import '../models/oauth_profile.dart';
 
 abstract interface class AuthRepository {
-  Future<UserCredential> signInEmail({
-    required String email,
-    required String password,
-  });
-  Future<UserCredential> signUpEmail({
-    required String email,
-    required String password,
-    String? displayName,
-  });
-  Future<UserCredential?> signInGoogle();
+  Future<OAuthProfile?> signInGoogle();
   Future<void> signOut();
+  Future<OAuthProfile?> getCurrentUser();
   Future<int> getUsageCount();
   Future<void> incrementUsage();
   Future<bool> isLimited();

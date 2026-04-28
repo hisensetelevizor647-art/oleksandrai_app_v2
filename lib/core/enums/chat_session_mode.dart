@@ -1,0 +1,1 @@
+enum ChatSessionMode { persistent, temporary }

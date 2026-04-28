@@ -1,16 +1,21 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/web_storage_keys.dart';
+import '../../core/enums/chat_session_mode.dart';
+import '../../core/enums/prompt_action_state.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../shared/models/app_message.dart';
+import '../../shared/models/image_history_record.dart';
 import '../../shared/providers/app_bootstrap_provider.dart';
 import '../../shared/providers/message_store_provider.dart';
 
@@ -21,6 +26,9 @@ class AiConversationScreen extends ConsumerStatefulWidget {
     required this.storeProvider,
     this.systemPrompt,
     this.emptyHint,
+    this.enableTemporaryChat = false,
+    this.enableLearnShortcut = false,
+    this.allowImageGenerationInChat = false,
   });
 
   final String title;
@@ -28,6 +36,9 @@ class AiConversationScreen extends ConsumerStatefulWidget {
   storeProvider;
   final String? systemPrompt;
   final String? emptyHint;
+  final bool enableTemporaryChat;
+  final bool enableLearnShortcut;
+  final bool allowImageGenerationInChat;
 
   @override
   ConsumerState<AiConversationScreen> createState() =>
@@ -42,9 +53,11 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   final uuid = const Uuid();
 
   bool sending = false;
+  bool imageModeEnabled = false;
   String? editingMessageId;
   String? regeneratingAssistantId;
   List<_PickedAttachment> attachments = const [];
+  List<AppMessage> temporaryMessages = const [];
   List<String> templates = const <String>[
     'Summarize this clearly',
     'Explain step by step',
@@ -52,18 +65,31 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     'Review and improve this text',
   ];
 
+  ChatSessionMode previousSessionMode = ChatSessionMode.persistent;
+  int observedResetCounter = 0;
+  CancelToken? activeCancelToken;
+
   @override
   void initState() {
     super.initState();
     _loadTemplates();
+    inputController.addListener(_onInputChanged);
   }
 
   @override
   void dispose() {
+    inputController.removeListener(_onInputChanged);
+    activeCancelToken?.cancel('dispose');
     inputController.dispose();
     inputFocusNode.dispose();
     scrollController.dispose();
     super.dispose();
+  }
+
+  void _onInputChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _loadTemplates() async {
@@ -100,48 +126,40 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
 
-    final availableModelIds = modelProfiles.map((profile) => profile.id).toSet();
+    final sessionMode = widget.enableTemporaryChat
+        ? ref.watch(chatSessionModeProvider)
+        : ChatSessionMode.persistent;
+    final resetCounter = widget.enableTemporaryChat
+        ? ref.watch(chatResetCounterProvider)
+        : 0;
+
+    _syncSessionMode(sessionMode);
+    _syncResetCounter(resetCounter, sessionMode);
+
+    final availableModelIds = modelProfiles
+        .map((profile) => profile.id)
+        .toSet();
     final safeModelId = availableModelIds.contains(modelId)
         ? modelId
         : modelProfiles.first.id;
     final safeUltraPower = ultraPowers.contains(selectedUltraPower)
         ? selectedUltraPower
         : ultraPowers.first;
-    final primaryModelIds = modelProfiles
-        .where(
-          (profile) => const ['pro-3', 'fast-3', 'thinking-3', 'ultra-3']
-              .contains(profile.id),
-        )
-        .map((profile) => profile.id)
-        .toList(growable: false);
-    final legacyModelIds = modelProfiles
-        .where((profile) => !primaryModelIds.contains(profile.id))
-        .map((profile) => profile.id)
-        .toList(growable: false);
+
+    final persistentMessages = messagesAsync.value ?? const <AppMessage>[];
+    final activeMessages = _isTemporarySession(sessionMode)
+        ? temporaryMessages
+        : persistentMessages;
+
+    final actionState = _resolveActionState();
 
     return Column(
       children: [
-        _ModelToolbar(
-          safeModelId: safeModelId,
-          safeUltraPower: safeUltraPower,
-          modelProfiles: modelProfiles,
-          primaryModelIds: primaryModelIds,
-          legacyModelIds: legacyModelIds,
-          ultraPowers: ultraPowers,
-          onModelChanged: (value) {
-            ref.read(selectedModelProvider.notifier).state = value;
-            ref.read(parityStorageProvider).setAiMode(value);
-          },
-          onUltraPowerChanged: (value) {
-            ref.read(selectedUltraPowerProvider.notifier).state = value;
-            ref.read(parityStorageProvider).setUltraPowerLevel(value);
-          },
-        ),
         if (templates.isNotEmpty)
           SizedBox(
             height: compactMode ? 40 : 46,
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               scrollDirection: Axis.horizontal,
               itemCount: templates.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -151,6 +169,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   label: Text(template),
                   onPressed: () {
                     inputController.text = template;
+                    inputController.selection = TextSelection.collapsed(
+                      offset: inputController.text.length,
+                    );
                     inputFocusNode.requestFocus();
                   },
                 );
@@ -159,8 +180,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           ),
         Expanded(
           child: messagesAsync.when(
-            data: (messages) {
-              if (messages.isEmpty) {
+            data: (_) {
+              if (activeMessages.isEmpty) {
                 return Center(
                   child: Text(
                     widget.emptyHint ?? 'No messages yet.',
@@ -172,9 +193,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               return ListView.builder(
                 controller: scrollController,
                 padding: EdgeInsets.all(compactMode ? 12 : 16),
-                itemCount: messages.length,
+                itemCount: activeMessages.length,
                 itemBuilder: (context, index) {
-                  final message = messages[index];
+                  final message = activeMessages[index];
                   final isUser = message.role == 'user';
                   final isRegenerating =
                       regeneratingAssistantId == message.id && sending;
@@ -187,7 +208,11 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                     onCopy: () => _copyMessage(message.content),
                     onEdit: isUser ? () => _editUserMessage(message) : null,
                     onRegenerate: !isUser
-                        ? () => _regenerateFromAssistant(index, messages)
+                        ? () => _regenerateFromAssistant(
+                            index,
+                            List<AppMessage>.from(activeMessages),
+                            sessionMode,
+                          )
                         : null,
                   );
                 },
@@ -199,27 +224,220 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           ),
         ),
         const Divider(height: 1),
+        if (widget.allowImageGenerationInChat && imageModeEnabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(
+                  context,
+                ).colorScheme.tertiaryContainer.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Image generation in chat is enabled'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => imageModeEnabled = false),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         _ComposerPanel(
           compactMode: compactMode,
           sending: sending,
           attachments: attachments,
           editingMessageId: editingMessageId,
+          imageModeEnabled: imageModeEnabled,
           inputController: inputController,
           inputFocusNode: inputFocusNode,
-          onPickImage: _pickImage,
-          onPickFile: _pickFile,
+          actionState: actionState,
+          modelProfiles: modelProfiles,
+          selectedModelId: safeModelId,
+          selectedUltraPower: safeUltraPower,
+          ultraPowerOptions: ultraPowers,
+          onPickAttachments: _showAttachmentPicker,
           onRemoveAttachment: _removeAttachment,
           onCancelEdit: () {
             setState(() => editingMessageId = null);
             inputController.clear();
           },
-          onSend: () => _send(),
+          onActionPressed: () => _handlePrimaryAction(actionState),
+          onOpenLearn: widget.enableLearnShortcut ? _showLearnModal : null,
+          onOpenVoiceMode: () => context.push('/voice'),
+          onToggleImageMode: widget.allowImageGenerationInChat
+              ? () => setState(() => imageModeEnabled = !imageModeEnabled)
+              : null,
+          onModelChanged: (value) {
+            ref.read(selectedModelProvider.notifier).state = value;
+            ref.read(parityStorageProvider).setAiMode(value);
+          },
+          onUltraPowerChanged: (value) {
+            ref.read(selectedUltraPowerProvider.notifier).state = value;
+            ref.read(parityStorageProvider).setUltraPowerLevel(value);
+          },
+          onExpandEditor: _showFullscreenEditor,
         ),
       ],
     );
   }
 
-  Future<void> _pickImage() async {
+  void _syncSessionMode(ChatSessionMode sessionMode) {
+    if (!widget.enableTemporaryChat || previousSessionMode == sessionMode) {
+      return;
+    }
+
+    if (previousSessionMode == ChatSessionMode.temporary &&
+        sessionMode == ChatSessionMode.persistent) {
+      temporaryMessages = const [];
+    }
+    previousSessionMode = sessionMode;
+  }
+
+  void _syncResetCounter(int counter, ChatSessionMode sessionMode) {
+    if (!widget.enableTemporaryChat || counter == observedResetCounter) {
+      return;
+    }
+    observedResetCounter = counter;
+
+    if (_isTemporarySession(sessionMode)) {
+      temporaryMessages = const [];
+      if (mounted) {
+        setState(() {});
+      }
+      return;
+    }
+
+    Future<void>.microtask(() {
+      ref.read(widget.storeProvider.notifier).clear();
+    });
+  }
+
+  PromptActionState _resolveActionState() {
+    if (sending) {
+      return PromptActionState.stop;
+    }
+    final hasInput =
+        inputController.text.trim().isNotEmpty ||
+        attachments.isNotEmpty ||
+        editingMessageId != null;
+    return hasInput ? PromptActionState.send : PromptActionState.mic;
+  }
+
+  bool _isTemporarySession(ChatSessionMode mode) {
+    return widget.enableTemporaryChat && mode == ChatSessionMode.temporary;
+  }
+
+  Future<List<AppMessage>> _readActiveMessages(ChatSessionMode mode) async {
+    if (_isTemporarySession(mode)) {
+      return List<AppMessage>.from(temporaryMessages);
+    }
+    final current =
+        ref.read(widget.storeProvider).value ?? const <AppMessage>[];
+    return List<AppMessage>.from(current);
+  }
+
+  Future<void> _setActiveMessages(
+    ChatSessionMode mode,
+    List<AppMessage> messages,
+  ) async {
+    if (_isTemporarySession(mode)) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => temporaryMessages = messages);
+      return;
+    }
+    await ref.read(widget.storeProvider.notifier).setAll(messages);
+  }
+
+  Future<void> _appendMessage(ChatSessionMode mode, AppMessage message) async {
+    if (_isTemporarySession(mode)) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => temporaryMessages = [...temporaryMessages, message]);
+      return;
+    }
+    await ref.read(widget.storeProvider.notifier).add(message);
+  }
+
+  Future<void> _showAttachmentPicker() async {
+    if (sending) {
+      return;
+    }
+
+    final action = await showModalBottomSheet<_AttachmentMenuAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Camera'),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentMenuAction.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Gallery'),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentMenuAction.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('Files'),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentMenuAction.files),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    switch (action) {
+      case _AttachmentMenuAction.camera:
+        await _pickImageFromCamera();
+        break;
+      case _AttachmentMenuAction.gallery:
+        await _pickImageFromGallery();
+        break;
+      case _AttachmentMenuAction.files:
+        await _pickFile();
+        break;
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _pickImageFromCamera() async {
+    final file = await imagePicker.pickImage(source: ImageSource.camera);
+    if (file == null) {
+      return;
+    }
+    final bytes = await file.readAsBytes();
+    final next = [
+      ...attachments,
+      _PickedAttachment(
+        name: file.name,
+        bytesBase64: base64Encode(bytes),
+        isImage: true,
+      ),
+    ];
+    setState(() => attachments = next);
+  }
+
+  Future<void> _pickImageFromGallery() async {
     final file = await imagePicker.pickImage(source: ImageSource.gallery);
     if (file == null) {
       return;
@@ -262,7 +480,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         _PickedAttachment(
           name: file.name,
           bytesBase64: base64Encode(bytes),
-          isImage: file.extension?.toLowerCase() == 'png' ||
+          isImage:
+              file.extension?.toLowerCase() == 'png' ||
               file.extension?.toLowerCase() == 'jpg' ||
               file.extension?.toLowerCase() == 'jpeg' ||
               file.extension?.toLowerCase() == 'webp',
@@ -285,25 +504,30 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Copied to clipboard')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Copied to clipboard')));
   }
 
   void _editUserMessage(AppMessage message) {
     setState(() => editingMessageId = message.id);
     inputController.text = message.content;
+    inputController.selection = TextSelection.collapsed(
+      offset: inputController.text.length,
+    );
     inputFocusNode.requestFocus();
   }
 
   Future<void> _regenerateFromAssistant(
     int assistantIndex,
     List<AppMessage> messages,
+    ChatSessionMode sessionMode,
   ) async {
     for (var i = assistantIndex - 1; i >= 0; i--) {
       final candidate = messages[i];
       if (candidate.role == 'user') {
         await _send(
+          sessionMode: sessionMode,
           overridePrompt: candidate.content,
           regenerateAssistantId: messages[assistantIndex].id,
         );
@@ -314,11 +538,41 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No source user prompt found for regenerate')),
+      const SnackBar(
+        content: Text('No source user prompt found for regenerate'),
+      ),
     );
   }
 
+  Future<void> _handlePrimaryAction(PromptActionState state) async {
+    switch (state) {
+      case PromptActionState.mic:
+        if (!mounted) {
+          return;
+        }
+        context.push('/voice');
+        break;
+      case PromptActionState.send:
+        final sessionMode = widget.enableTemporaryChat
+            ? ref.read(chatSessionModeProvider)
+            : ChatSessionMode.persistent;
+        await _send(sessionMode: sessionMode);
+        break;
+      case PromptActionState.stop:
+        _cancelActiveRequest();
+        break;
+    }
+  }
+
+  void _cancelActiveRequest() {
+    final token = activeCancelToken;
+    if (token != null && !token.isCancelled) {
+      token.cancel('stopped-by-user');
+    }
+  }
+
   Future<void> _send({
+    required ChatSessionMode sessionMode,
     String? overridePrompt,
     String? regenerateAssistantId,
   }) async {
@@ -339,15 +593,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
-    final store = ref.read(widget.storeProvider.notifier);
     final aiClient = ref.read(aiProviderClientProvider);
     final modelId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
     final profile = AiModelProfile.byId(modelId, profiles: profiles);
     final ultraPowerLevel = ref.read(selectedUltraPowerProvider);
 
-    final existing = ref.read(widget.storeProvider).value ?? const <AppMessage>[];
-    final working = [...existing];
+    final working = await _readActiveMessages(sessionMode);
     AppMessage? userMessage;
 
     if (overridePrompt == null && regenerateAssistantId == null) {
@@ -355,10 +607,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     }
 
     if (editingMessageId != null) {
-      final index = working.indexWhere((message) => message.id == editingMessageId);
+      final index = working.indexWhere(
+        (message) => message.id == editingMessageId,
+      );
       if (index != -1) {
         working[index] = working[index].copyWith(content: text);
-        await store.setAll(working);
+        await _setActiveMessages(sessionMode, working);
       }
       editingMessageId = null;
     } else if (regenerateAssistantId == null) {
@@ -368,83 +622,131 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         content: text,
         timestamp: DateTime.now(),
       );
-      await store.add(userMessage);
+      await _appendMessage(sessionMode, userMessage);
     }
 
     final attachmentSummary = attachments.isEmpty
         ? ''
         : '\n\n[attachments]\n${attachments.map((item) => item.name).join('\n')}';
     final imageAttachments = attachments.where((item) => item.isImage);
-    final firstImage =
-        imageAttachments.isEmpty ? null : imageAttachments.first;
+    final firstImage = imageAttachments.isEmpty ? null : imageAttachments.first;
     final mergedPrompt = '$text$attachmentSummary';
-    final history = (ref.read(widget.storeProvider).value ?? const <AppMessage>[])
+
+    final liveMessages = await _readActiveMessages(sessionMode);
+    final history = liveMessages
         .map((m) => <String, String>{'role': m.role, 'content': m.content})
         .toList(growable: false);
+
+    final assistantId = regenerateAssistantId ?? uuid.v4();
+    if (regenerateAssistantId == null) {
+      await _appendMessage(
+        sessionMode,
+        AppMessage(
+          id: assistantId,
+          role: 'assistant',
+          content: '',
+          timestamp: DateTime.now(),
+        ),
+      );
+    }
+
+    final cancelToken = CancelToken();
+    activeCancelToken = cancelToken;
 
     setState(() {
       sending = true;
       regeneratingAssistantId = regenerateAssistantId;
     });
 
-    try {
-      final response = await aiClient.sendChat(
-        history: history,
-        prompt: mergedPrompt,
-        profile: profile,
-        ultraPowerLevel: ultraPowerLevel,
-        systemPrompt: widget.systemPrompt,
-        imageBase64: firstImage?.bytesBase64,
-      );
-
-      if (regenerateAssistantId != null) {
-        final snapshot = ref.read(widget.storeProvider).value ?? const <AppMessage>[];
-        final index = snapshot.indexWhere((m) => m.id == regenerateAssistantId);
-        if (index != -1) {
-          final replacement = [...snapshot];
-          replacement[index] = replacement[index].copyWith(
-            content: response,
-            timestamp: DateTime.now(),
-          );
-          await store.setAll(replacement);
-        } else {
-          await store.add(
-            AppMessage(
-              id: uuid.v4(),
-              role: 'assistant',
-              content: response,
-              timestamp: DateTime.now(),
-            ),
-          );
-        }
-      } else {
-        await store.add(
-          AppMessage(
-            id: uuid.v4(),
-            role: 'assistant',
-            content: response,
-            timestamp: DateTime.now(),
-          ),
-        );
+    Future<void> patchAssistantContent(String value) async {
+      final snapshot = await _readActiveMessages(sessionMode);
+      final index = snapshot.indexWhere((m) => m.id == assistantId);
+      if (index == -1) {
+        return;
       }
+      final updated = [...snapshot];
+      updated[index] = updated[index].copyWith(
+        content: value,
+        timestamp: DateTime.now(),
+      );
+      await _setActiveMessages(sessionMode, updated);
+    }
+
+    var streamed = '';
+
+    try {
+      if (widget.allowImageGenerationInChat && imageModeEnabled) {
+        final imageMode = ref.read(selectedImageModelProvider);
+        final url = await aiClient.generateImage(
+          prompt: mergedPrompt,
+          imageModel: imageMode,
+          profile: profile,
+        );
+        streamed = url;
+        final storage = ref.read(appStorageProvider);
+        final existingRaw = await storage.getString(
+          WebStorageKeys.imageHistory,
+        );
+        final existing = <ImageHistoryRecord>[];
+        if (existingRaw != null && existingRaw.isNotEmpty) {
+          final decoded = jsonDecode(existingRaw);
+          if (decoded is List) {
+            existing.addAll(decoded.map(ImageHistoryRecord.fromDynamic));
+          }
+        }
+        final record = ImageHistoryRecord(
+          id: uuid.v4(),
+          url: url,
+          prompt: text,
+          createdAt: DateTime.now(),
+          sourceRoute: '/chat',
+        );
+        final next = [record, ...existing].take(80).toList(growable: false);
+        await storage.setString(
+          WebStorageKeys.imageHistory,
+          jsonEncode(next.map((item) => item.toJson()).toList()),
+        );
+      } else {
+        final response = await aiClient.sendChat(
+          history: history,
+          prompt: mergedPrompt,
+          profile: profile,
+          ultraPowerLevel: ultraPowerLevel,
+          systemPrompt: widget.systemPrompt,
+          imageBase64: firstImage?.bytesBase64,
+          cancelToken: cancelToken,
+          onChunk: (chunk) async {
+            streamed += chunk;
+            await patchAssistantContent(streamed);
+          },
+        );
+        if (streamed.isEmpty) {
+          streamed = response;
+        }
+      }
+
+      await patchAssistantContent(streamed);
 
       if (userMessage != null || regenerateAssistantId != null) {
         await ref.read(authRepositoryProvider).incrementUsage();
       }
       setState(() => attachments = const []);
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) {
+        final stoppedText = streamed.trim().isEmpty
+            ? '[stopped]'
+            : '${streamed.trim()}\n\n[stopped]';
+        await patchAssistantContent(stoppedText);
+      } else {
+        await patchAssistantContent('Request failed: ${error.message}');
+      }
     } catch (error) {
-      await store.add(
-        AppMessage(
-          id: uuid.v4(),
-          role: 'assistant',
-          content: 'Request failed: $error',
-          timestamp: DateTime.now(),
-        ),
-      );
+      await patchAssistantContent('Request failed: $error');
     } finally {
       setState(() {
         sending = false;
         regeneratingAssistantId = null;
+        activeCancelToken = null;
       });
       await Future<void>.delayed(const Duration(milliseconds: 80));
       if (scrollController.hasClients) {
@@ -456,112 +758,72 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
     }
   }
-}
 
-class _ModelToolbar extends StatelessWidget {
-  const _ModelToolbar({
-    required this.safeModelId,
-    required this.safeUltraPower,
-    required this.modelProfiles,
-    required this.primaryModelIds,
-    required this.legacyModelIds,
-    required this.ultraPowers,
-    required this.onModelChanged,
-    required this.onUltraPowerChanged,
-  });
-
-  final String safeModelId;
-  final String safeUltraPower;
-  final List<AiModelProfile> modelProfiles;
-  final List<String> primaryModelIds;
-  final List<String> legacyModelIds;
-  final List<String> ultraPowers;
-  final ValueChanged<String> onModelChanged;
-  final ValueChanged<String> onUltraPowerChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final primarySelected = primaryModelIds.contains(safeModelId)
-        ? safeModelId
-        : (primaryModelIds.isNotEmpty ? primaryModelIds.first : safeModelId);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (primaryModelIds.isNotEmpty)
-            SegmentedButton<String>(
-              segments: primaryModelIds
-                  .map(
-                    (id) => ButtonSegment<String>(
-                      value: id,
-                      label: Text(_displayName(modelProfiles, id)),
-                    ),
-                  )
-                  .toList(growable: false),
-              selected: {primarySelected},
-              onSelectionChanged: (selection) {
-                if (selection.isNotEmpty) {
-                  onModelChanged(selection.first);
-                }
-              },
+  Future<void> _showLearnModal() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Learn mode'),
+                const SizedBox(height: 8),
+                const Text(
+                  'Open Learn to build structured notes, tests, and analysis from your text.',
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    this.context.go('/learn');
+                  },
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: const Text('Open Learn'),
+                ),
+              ],
             ),
-          if (legacyModelIds.isNotEmpty)
-            DropdownMenu<String>(
-              label: const Text('Old models'),
-              initialSelection:
-                  legacyModelIds.contains(safeModelId) ? safeModelId : null,
-              dropdownMenuEntries: legacyModelIds
-                  .map(
-                    (id) => DropdownMenuEntry(
-                      value: id,
-                      label: _displayName(modelProfiles, id),
-                    ),
-                  )
-                  .toList(growable: false),
-              onSelected: (value) {
-                if (value != null) {
-                  onModelChanged(value);
-                }
-              },
-            ),
-          if (safeModelId == 'ultra-3')
-            SizedBox(
-              width: 178,
-              child: DropdownButtonFormField<String>(
-                key: ValueKey('ultra-power-$safeUltraPower'),
-                initialValue: safeUltraPower,
-                decoration: const InputDecoration(labelText: 'Ultra power'),
-                items: ultraPowers
-                    .map(
-                      (power) => DropdownMenuItem(
-                        value: power,
-                        child: Text(power),
-                      ),
-                    )
-                    .toList(growable: false),
-                onChanged: (value) {
-                  if (value != null) {
-                    onUltraPowerChanged(value);
-                  }
-                },
-              ),
-            ),
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 
-  static String _displayName(List<AiModelProfile> profiles, String id) {
-    for (final profile in profiles) {
-      if (profile.id == id) {
-        return profile.displayName;
-      }
-    }
-    return id;
+  Future<void> _showFullscreenEditor() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Prompt editor'),
+              actions: [
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                controller: inputController,
+                minLines: 12,
+                maxLines: null,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Write your message...',
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -571,41 +833,82 @@ class _ComposerPanel extends StatelessWidget {
     required this.sending,
     required this.attachments,
     required this.editingMessageId,
+    required this.imageModeEnabled,
     required this.inputController,
     required this.inputFocusNode,
-    required this.onPickImage,
-    required this.onPickFile,
+    required this.actionState,
+    required this.modelProfiles,
+    required this.selectedModelId,
+    required this.selectedUltraPower,
+    required this.ultraPowerOptions,
+    required this.onPickAttachments,
     required this.onRemoveAttachment,
     required this.onCancelEdit,
-    required this.onSend,
+    required this.onActionPressed,
+    required this.onModelChanged,
+    required this.onUltraPowerChanged,
+    required this.onExpandEditor,
+    this.onOpenLearn,
+    this.onOpenVoiceMode,
+    this.onToggleImageMode,
   });
 
   final bool compactMode;
   final bool sending;
   final List<_PickedAttachment> attachments;
   final String? editingMessageId;
+  final bool imageModeEnabled;
   final TextEditingController inputController;
   final FocusNode inputFocusNode;
-  final Function() onPickImage;
-  final Function() onPickFile;
+  final PromptActionState actionState;
+  final List<AiModelProfile> modelProfiles;
+  final String selectedModelId;
+  final String selectedUltraPower;
+  final List<String> ultraPowerOptions;
+  final Future<void> Function() onPickAttachments;
   final ValueChanged<int> onRemoveAttachment;
-  final Function() onCancelEdit;
-  final Function() onSend;
+  final void Function() onCancelEdit;
+  final Future<void> Function() onActionPressed;
+  final ValueChanged<String> onModelChanged;
+  final ValueChanged<String> onUltraPowerChanged;
+  final Future<void> Function() onExpandEditor;
+  final Future<void> Function()? onOpenLearn;
+  final void Function()? onOpenVoiceMode;
+  final void Function()? onToggleImageMode;
 
   @override
   Widget build(BuildContext context) {
+    final selected = modelProfiles.firstWhere(
+      (profile) => profile.id == selectedModelId,
+      orElse: () => modelProfiles.first,
+    );
+
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 10, 12, compactMode ? 8 : 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Row(
+            children: [
+              const Spacer(),
+              IconButton(
+                tooltip: 'Expand editor',
+                onPressed: () {
+                  onExpandEditor();
+                },
+                icon: const Icon(Icons.open_in_full_rounded),
+              ),
+            ],
+          ),
           if (editingMessageId != null)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.35),
+                color: Theme.of(
+                  context,
+                ).colorScheme.secondaryContainer.withValues(alpha: 0.35),
               ),
               child: Row(
                 children: [
@@ -640,45 +943,160 @@ class _ComposerPanel extends StatelessWidget {
             ),
           if (attachments.isNotEmpty) const SizedBox(height: 8),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               IconButton(
-                tooltip: 'Attach image',
-                onPressed: sending ? null : onPickImage,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
+                tooltip: 'Add attachment',
+                onPressed: sending
+                    ? null
+                    : () {
+                        onPickAttachments();
+                      },
+                icon: const Icon(Icons.add_rounded),
               ),
               IconButton(
-                tooltip: 'Attach file',
-                onPressed: sending ? null : onPickFile,
-                icon: const Icon(Icons.attach_file_rounded),
+                tooltip: 'Learn',
+                onPressed: sending || onOpenLearn == null
+                    ? null
+                    : () {
+                        onOpenLearn!();
+                      },
+                icon: const Icon(Icons.menu_book_outlined),
               ),
+              if (onToggleImageMode != null)
+                IconButton(
+                  tooltip: 'Image mode',
+                  onPressed: sending ? null : onToggleImageMode,
+                  color: imageModeEnabled
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                  icon: const Icon(Icons.image_search_outlined),
+                ),
               Expanded(
-                child: TextField(
-                  controller: inputController,
-                  focusNode: inputFocusNode,
-                  minLines: compactMode ? 1 : 2,
-                  maxLines: compactMode ? 4 : 6,
-                  decoration: const InputDecoration(
-                    hintText: 'Write your message...',
+                child: PopupMenuButton<String>(
+                  enabled: !sending,
+                  onSelected: onModelChanged,
+                  itemBuilder: (context) {
+                    return modelProfiles
+                        .map(
+                          (profile) => PopupMenuItem(
+                            value: profile.id,
+                            child: Row(
+                              children: [
+                                if (profile.id == selectedModelId)
+                                  const Icon(Icons.check_rounded, size: 16)
+                                else
+                                  const SizedBox(width: 16),
+                                const SizedBox(width: 8),
+                                Text(profile.displayName),
+                              ],
+                            ),
+                          ),
+                        )
+                        .toList(growable: false);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            selected.displayName,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.expand_more_rounded, size: 18),
+                      ],
+                    ),
                   ),
-                  onSubmitted: (_) => onSend(),
                 ),
               ),
-              const SizedBox(width: 8),
-              sending
-                  ? const SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: CircularProgressIndicator(strokeWidth: 2.2),
-                    )
-                  : IconButton.filled(
-                      onPressed: onSend,
-                      icon: const Icon(Icons.send_rounded),
-                    ),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'Voice mode',
+                onPressed: sending ? null : onOpenVoiceMode,
+                icon: const Icon(Icons.mic_none_rounded),
+              ),
+              const SizedBox(width: 4),
+              _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
+          ),
+          if (selectedModelId == 'ultra-3') ...[
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              key: ValueKey('ultra-power-$selectedUltraPower'),
+              initialValue: selectedUltraPower,
+              decoration: const InputDecoration(labelText: 'Ultra power'),
+              items: ultraPowerOptions
+                  .map(
+                    (power) =>
+                        DropdownMenuItem(value: power, child: Text(power)),
+                  )
+                  .toList(growable: false),
+              onChanged: sending
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        onUltraPowerChanged(value);
+                      }
+                    },
+            ),
+          ],
+          const SizedBox(height: 8),
+          TextField(
+            controller: inputController,
+            focusNode: inputFocusNode,
+            minLines: compactMode ? 1 : 2,
+            maxLines: compactMode ? 4 : 6,
+            decoration: const InputDecoration(
+              hintText: 'Write your message...',
+            ),
+            onSubmitted: (_) => onActionPressed(),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({required this.state, required this.onPressed});
+
+  final PromptActionState state;
+  final Future<void> Function() onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    IconData icon;
+    switch (state) {
+      case PromptActionState.mic:
+        icon = Icons.mic_rounded;
+        break;
+      case PromptActionState.send:
+        icon = Icons.send_rounded;
+        break;
+      case PromptActionState.stop:
+        icon = Icons.stop_rounded;
+        break;
+    }
+
+    return IconButton.filled(
+      onPressed: () {
+        onPressed();
+      },
+      icon: Icon(icon),
     );
   }
 }
@@ -773,7 +1191,9 @@ class _MessageCard extends StatelessWidget {
                             ? const SizedBox(
                                 width: 15,
                                 height: 15,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.refresh_rounded, size: 18),
                       ),
@@ -805,3 +1225,5 @@ class _PickedAttachment {
   final String bytesBase64;
   final bool isImage;
 }
+
+enum _AttachmentMenuAction { camera, gallery, files }

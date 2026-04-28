@@ -38,6 +38,7 @@ dependencies:
   flutter_svg: ^2.2.1
   path: ^1.9.1
   dynamic_color: ^1.7.0
+  webview_flutter: ^4.13.0
 
 dev_dependencies:
   flutter_test:

@@ -1,10 +1,18 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
+import '../../../shared/models/image_history_record.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class ImagesScreen extends ConsumerStatefulWidget {
@@ -16,6 +24,9 @@ class ImagesScreen extends ConsumerStatefulWidget {
 
 class _ImagesScreenState extends ConsumerState<ImagesScreen> {
   final promptController = TextEditingController();
+  final imagePicker = ImagePicker();
+  final uuid = const Uuid();
+
   final styles = const [
     'sketch',
     'festive',
@@ -27,8 +38,12 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   String selectedStyle = '';
   String selectedAspect = '1:1';
+  CameraDevice preferredCamera = CameraDevice.rear;
   bool loading = false;
-  List<String> history = const [];
+  bool stopRequested = false;
+
+  List<_AttachedAsset> attachments = const [];
+  List<ImageHistoryRecord> history = const [];
 
   @override
   void initState() {
@@ -46,8 +61,147 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
     final decoded = jsonDecode(raw);
     if (decoded is List) {
       setState(() {
-        history = decoded.map((e) => e.toString()).toList();
+        history = decoded.map(ImageHistoryRecord.fromDynamic).toList();
       });
+    }
+  }
+
+  Future<void> _persistHistory() async {
+    final storage = ref.read(appStorageProvider);
+    await storage.setString(
+      WebStorageKeys.imageHistory,
+      jsonEncode(history.map((item) => item.toJson()).toList()),
+    );
+  }
+
+  Future<void> _openAttachmentPicker() async {
+    if (loading) {
+      return;
+    }
+    final selected = await showModalBottomSheet<_AttachmentAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take photo'),
+                subtitle: Text(
+                  preferredCamera == CameraDevice.rear
+                      ? 'Rear camera'
+                      : 'Front camera',
+                ),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentAction.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.cameraswitch_outlined),
+                title: const Text('Switch camera'),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentAction.switchCamera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Gallery'),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentAction.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('Files'),
+                onTap: () => Navigator.of(context).pop(_AttachmentAction.files),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    switch (selected) {
+      case _AttachmentAction.camera:
+        await _takePhoto();
+        break;
+      case _AttachmentAction.switchCamera:
+        setState(() {
+          preferredCamera = preferredCamera == CameraDevice.rear
+              ? CameraDevice.front
+              : CameraDevice.rear;
+        });
+        break;
+      case _AttachmentAction.gallery:
+        await _pickGallery();
+        break;
+      case _AttachmentAction.files:
+        await _pickFiles();
+        break;
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    final result = await imagePicker.pickImage(
+      source: ImageSource.camera,
+      preferredCameraDevice: preferredCamera,
+    );
+    if (result == null) {
+      return;
+    }
+    final bytes = await result.readAsBytes();
+    setState(() {
+      attachments = [
+        ...attachments,
+        _AttachedAsset(name: result.name, bytes: bytes, isImage: true),
+      ];
+    });
+  }
+
+  Future<void> _pickGallery() async {
+    final result = await imagePicker.pickImage(source: ImageSource.gallery);
+    if (result == null) {
+      return;
+    }
+    final bytes = await result.readAsBytes();
+    setState(() {
+      attachments = [
+        ...attachments,
+        _AttachedAsset(name: result.name, bytes: bytes, isImage: true),
+      ];
+    });
+  }
+
+  Future<void> _pickFiles() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      withData: true,
+    );
+    if (result == null) {
+      return;
+    }
+
+    final next = <_AttachedAsset>[];
+    for (final file in result.files) {
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        try {
+          bytes = await File(file.path!).readAsBytes();
+        } catch (_) {
+          bytes = null;
+        }
+      }
+      if (bytes == null || bytes.isEmpty) {
+        continue;
+      }
+      final ext = (file.extension ?? '').toLowerCase();
+      final isImage =
+          ext == 'png' || ext == 'jpg' || ext == 'jpeg' || ext == 'webp';
+      next.add(_AttachedAsset(name: file.name, bytes: bytes, isImage: isImage));
+    }
+    if (next.isNotEmpty) {
+      setState(() => attachments = [...attachments, ...next]);
     }
   }
 
@@ -57,7 +211,11 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
       return;
     }
 
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      stopRequested = false;
+    });
+
     try {
       final profiles = ref.read(modelProfilesProvider);
       final profile = AiModelProfile.byId(
@@ -68,23 +226,36 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
       final imageModel = options.contains(ref.read(selectedImageModelProvider))
           ? ref.read(selectedImageModelProvider)
           : options.first;
+
+      final attachmentHint = attachments.isEmpty
+          ? ''
+          : '\n\nReference attachments:\n${attachments.map((e) => e.name).join('\n')}';
       final url = await ref
           .read(aiProviderClientProvider)
           .generateImage(
-            prompt: prompt,
+            prompt: '$prompt$attachmentHint',
             imageModel: imageModel,
             style: selectedStyle,
             aspectRatio: selectedAspect,
             profile: profile,
           );
 
-      final next = [url, ...history].take(40).toList();
-      setState(() {
-        history = next;
-      });
+      if (stopRequested) {
+        return;
+      }
 
-      final storage = ref.read(appStorageProvider);
-      await storage.setString(WebStorageKeys.imageHistory, jsonEncode(next));
+      final record = ImageHistoryRecord(
+        id: uuid.v4(),
+        url: url,
+        prompt: prompt,
+        createdAt: DateTime.now(),
+        sourceRoute: '/images',
+      );
+      setState(() {
+        history = [record, ...history].take(80).toList();
+        attachments = const [];
+      });
+      await _persistHistory();
     } catch (error) {
       if (!mounted) {
         return;
@@ -93,8 +264,81 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
         SnackBar(content: Text('Image generation failed: $error')),
       );
     } finally {
-      setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
+  }
+
+  void _stopGeneration() {
+    setState(() {
+      stopRequested = true;
+      loading = false;
+    });
+  }
+
+  Future<void> _saveImageToDevice(ImageHistoryRecord record) async {
+    try {
+      final response = await http.get(Uri.parse(record.url));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('HTTP ${response.statusCode}');
+      }
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save image',
+        fileName: 'oleksandrai_${record.id}.png',
+        type: FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (path == null) {
+        return;
+      }
+      await File(path).writeAsBytes(response.bodyBytes);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Saved to $path')));
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Save failed: $error')));
+    }
+  }
+
+  Future<void> _openImageFullscreen(ImageHistoryRecord record) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _ImageFullscreenDialog(
+        record: record,
+        onSave: () => _saveImageToDevice(record),
+        onImprove: (notes) async {
+          final improved = await ref
+              .read(aiProviderClientProvider)
+              .generateImage(
+                prompt:
+                    'Improve this image based on selected areas and notes.\nOriginal prompt: ${record.prompt}\nNotes: $notes',
+                imageModel: ref.read(selectedImageModelProvider),
+                style: selectedStyle,
+                aspectRatio: selectedAspect,
+              );
+          final updated = ImageHistoryRecord(
+            id: uuid.v4(),
+            url: improved,
+            prompt: '${record.prompt}\n[improved] $notes',
+            createdAt: DateTime.now(),
+            sourceRoute: '/images',
+          );
+          setState(() {
+            history = [updated, ...history].take(80).toList();
+          });
+          await _persistHistory();
+        },
+      ),
+    );
   }
 
   @override
@@ -114,7 +358,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             children: [
               TextField(
@@ -125,15 +369,13 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                   hintText: 'Describe image you want to generate...',
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: selectedAspect,
-                      decoration: const InputDecoration(
-                        labelText: 'Aspect ratio',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Aspect'),
                       items: const [
                         DropdownMenuItem(value: '1:1', child: Text('1:1')),
                         DropdownMenuItem(value: '16:9', child: Text('16:9')),
@@ -147,12 +389,12 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       key: ValueKey('image-model-$safeImageMode'),
                       initialValue: safeImageMode,
-                      decoration: const InputDecoration(labelText: 'Image model'),
+                      decoration: const InputDecoration(labelText: 'Model'),
                       items: imageModeOptions
                           .map(
                             (mode) => DropdownMenuItem(
@@ -171,7 +413,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: selectedStyle.isEmpty
@@ -190,95 +432,242 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                           ),
                         ),
                       ],
-                      onChanged: (value) {
-                        setState(() => selectedStyle = value ?? '');
-                      },
+                      onChanged: (value) => setState(() {
+                        selectedStyle = value ?? '';
+                      }),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton.icon(
-                    onPressed: loading ? null : _generate,
-                    icon: loading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_fix_high_rounded),
-                    label: const Text('Generate'),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 74,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: styles.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final style = styles[index];
-                    final selected = selectedStyle == style;
-                    return GestureDetector(
-                      onTap: () => setState(() => selectedStyle = style),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 120),
-                        width: 120,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: selected
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).dividerColor,
-                          ),
+              if (attachments.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 42,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: attachments.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final item = attachments[index];
+                      return InputChip(
+                        label: Text(item.name),
+                        avatar: Icon(
+                          item.isImage
+                              ? Icons.image_outlined
+                              : Icons.attach_file_rounded,
+                          size: 16,
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(9),
-                          child: Image.asset(
-                            'assets/web/styles/previews/style_$style.png',
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Center(child: Text(style)),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                        onDeleted: () {
+                          final next = [...attachments]..removeAt(index);
+                          setState(() => attachments = next);
+                        },
+                      );
+                    },
+                  ),
                 ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: _openAttachmentPicker,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                  IconButton(
+                    onPressed: () => context.push('/voice'),
+                    icon: const Icon(Icons.mic_rounded),
+                  ),
+                  const Spacer(),
+                  if (loading)
+                    IconButton.filled(
+                      onPressed: _stopGeneration,
+                      icon: const Icon(Icons.stop_rounded),
+                    )
+                  else
+                    IconButton.filled(
+                      onPressed: _generate,
+                      icon: const Icon(Icons.send_rounded),
+                    ),
+                ],
               ),
             ],
           ),
         ),
         const Divider(height: 1),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(14),
-            itemCount: history.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1,
-            ),
-            itemBuilder: (context, index) {
-              final item = history[index];
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  item,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: Theme.of(context).cardColor,
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.broken_image_outlined),
+          child: history.isEmpty
+              ? const Center(child: Text('No generated images yet.'))
+              : GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: history.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1,
                   ),
+                  itemBuilder: (context, index) {
+                    final record = history[index];
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          InkWell(
+                            onTap: () => _openImageFullscreen(record),
+                            child: Image.network(
+                              record.url,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(Icons.broken_image_outlined),
+                                  ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 6,
+                            top: 6,
+                            child: IconButton.filledTonal(
+                              onPressed: () => _saveImageToDevice(record),
+                              icon: const Icon(Icons.download_rounded),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );
   }
 }
+
+class _ImageFullscreenDialog extends StatefulWidget {
+  const _ImageFullscreenDialog({
+    required this.record,
+    required this.onSave,
+    required this.onImprove,
+  });
+
+  final ImageHistoryRecord record;
+  final Future<void> Function() onSave;
+  final Future<void> Function(String notes) onImprove;
+
+  @override
+  State<_ImageFullscreenDialog> createState() => _ImageFullscreenDialogState();
+}
+
+class _ImageFullscreenDialogState extends State<_ImageFullscreenDialog> {
+  final notesController = TextEditingController();
+  bool improving = false;
+
+  @override
+  void dispose() {
+    notesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Image Viewer'),
+          actions: [
+            IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: InteractiveViewer(
+                child: Center(
+                  child: Image.network(
+                    widget.record.url,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const Icon(Icons.broken_image_outlined, size: 44),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: notesController,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Mark areas and describe what to improve...',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: widget.onSave,
+                          icon: const Icon(Icons.download_rounded),
+                          label: const Text('Save to device'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: improving
+                              ? null
+                              : () async {
+                                  setState(() => improving = true);
+                                  try {
+                                    await widget.onImprove(
+                                      notesController.text.trim(),
+                                    );
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => improving = false);
+                                    }
+                                  }
+                                },
+                          icon: improving
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.auto_fix_high_rounded),
+                          label: const Text('Improve'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AttachedAsset {
+  const _AttachedAsset({
+    required this.name,
+    required this.bytes,
+    required this.isImage,
+  });
+
+  final String name;
+  final Uint8List bytes;
+  final bool isImage;
+}
+
+enum _AttachmentAction { camera, switchCamera, gallery, files }

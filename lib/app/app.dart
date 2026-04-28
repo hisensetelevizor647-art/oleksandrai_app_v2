@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 
+import '../features/auth/presentation/welcome_screen.dart';
 import '../shared/providers/app_bootstrap_provider.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
@@ -17,14 +18,36 @@ class OleksandrAiApp extends ConsumerWidget {
       data: (_) {
         final router = ref.watch(appRouterProvider);
         final themeMode = ref.watch(themeModeProvider);
+        final showWelcome = ref.watch(showWelcomeProvider);
+        final accent = Color(ref.watch(accentColorProvider));
 
         return DynamicColorBuilder(
           builder: (lightDynamic, darkDynamic) {
+            final theme = buildLightTheme(
+              dynamicScheme: lightDynamic,
+              seedColor: accent,
+            );
+            final darkTheme = buildDarkTheme(
+              dynamicScheme: darkDynamic,
+              seedColor: accent,
+            );
+
+            if (showWelcome) {
+              return MaterialApp(
+                title: 'OleksandrAi',
+                debugShowCheckedModeBanner: false,
+                theme: theme,
+                darkTheme: darkTheme,
+                themeMode: themeMode,
+                home: const WelcomeScreen(),
+              );
+            }
+
             return MaterialApp.router(
               title: 'OleksandrAi',
               debugShowCheckedModeBanner: false,
-              theme: buildLightTheme(dynamicScheme: lightDynamic),
-              darkTheme: buildDarkTheme(dynamicScheme: darkDynamic),
+              theme: theme,
+              darkTheme: darkTheme,
               themeMode: themeMode,
               routerConfig: router,
             );

@@ -14,6 +14,9 @@ class ChatScreen extends StatelessWidget {
       systemPrompt:
           'You are OleksandrAi chat assistant. Reply clearly and directly.',
       emptyHint: 'Start a new chat in OleksandrAi.',
+      enableTemporaryChat: true,
+      enableLearnShortcut: true,
+      allowImageGenerationInChat: true,
     );
   }
 }

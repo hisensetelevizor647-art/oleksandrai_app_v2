@@ -1,4 +1,13 @@
+import 'package:dio/dio.dart';
+
 import '../models/ai_model_profile.dart';
+
+abstract interface class CancellableAiRequest {
+  Future<String> start();
+  void cancel();
+  void onChunk(String chunk);
+  void onDone(String fullText);
+}
 
 abstract interface class AiProviderClient {
   Future<String> sendChat({
@@ -8,6 +17,8 @@ abstract interface class AiProviderClient {
     String ultraPowerLevel = 'ultra',
     String? systemPrompt,
     String? imageBase64,
+    CancelToken? cancelToken,
+    void Function(String chunk)? onChunk,
   });
 
   Future<String> generateImage({

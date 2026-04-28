@@ -1,9 +1,9 @@
-import '../../features/auth/data/firebase_auth_repository.dart';
+import '../interfaces/auth_repository.dart';
 
 class AuthUsagePolicy {
   const AuthUsagePolicy(this.repository);
 
-  final FirebaseAuthRepository repository;
+  final AuthRepository repository;
 
   Future<bool> checkAllowed() async {
     return !(await repository.isLimited());
