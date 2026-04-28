@@ -1,0 +1,205 @@
+{
+  "generatedAt": "2026-04-28T16:28:41.793254Z",
+  "webRoot": "C:\\Users\\sasun\\Downloads\\3.2",
+  "providers": {
+    "openai": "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",
+    "gemini": "AIzaSyD2p4kcS3pK5B7WEi7S5hyWjmHidoG3gQk",
+    "groq": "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",
+    "pollinations": "sk_gD1oAmDEY1HOCzJqO5KzBd5pfnPTsKjU",
+    "openrouter": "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",
+    "siliconflow": "sk-adlyqotxguwhiwmgzmqzmetcttorbpqnnwdvdjzbmbobowph",
+    "hypereal": "ck_ccd3ef5cec8e4ded2cf88a329527c894a43c1c6fab8cd784958467a6f044b3eb",
+    "searchapi": "SA8aHbUqoyUXmwuEvZGfK1a1",
+    "nvidia": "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",
+    "json2video": "xEyudAbYdGbPjcEUEPLiOgu7IEgSWDS2IAsBrF4v",
+    "heygenDefaults": [
+      "sk_V2_hgu_kBCsSnsuicB_lYkgwnfWtuz6LFkqR18vEjL2ZJ9dsb6C",
+      "sk_V2_hgu_kVztBtcoyLu_nf2jLF0vY9EoWc2ERBGTvTwjZ424EM2p"
+    ],
+    "firebase": {
+      "apiKey": "AIzaSyC9LEhBI--8tzwRy61XZbafupcP0NcnIi4",
+      "authDomain": "oleksandrai-f5565.firebaseapp.com",
+      "projectId": "oleksandrai-f5565",
+      "storageBucket": "oleksandrai-f5565.firebasestorage.app",
+      "messagingSenderId": "1034187669203",
+      "appId": "1:1034187669203:web:dfff76fe755ccf9cb15e26"
+    }
+  },
+  "endpoints": {
+    "groqChat": "https://api.groq.com/openai/v1/chat/completions",
+    "groqTranscribe": "https://api.groq.com/openai/v1/audio/transcriptions",
+    "pollinationsChat": "https://gen.pollinations.ai/v1/chat/completions",
+    "pollinationsText": "https://text.pollinations.ai/",
+    "geminiGenerateContent": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
+    "openRouterChat": "https://openrouter.ai/api/v1/chat/completions",
+    "nvidiaChat": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "searchApi": "https://www.searchapi.io/api/v1/search?engine=bing",
+    "siliconFlowImage": "https://api.siliconflow.com/v1/images/generations",
+    "hyperealImage": "https://api.hypereal.cloud/api/v1/images/generate",
+    "json2videoV2": "https://api.json2video.com/v2/movies",
+    "json2videoV1": "https://api.json2video.com/v1/movies",
+    "heygenBase": "https://api.heygen.com/v3",
+    "julesBase": "https://jules.googleapis.com/v1alpha",
+    "openMeteo": "https://api.open-meteo.com/v1/forecast",
+    "nominatimSearch": "https://nominatim.openstreetmap.org/search",
+    "nominatimReverse": "https://nominatim.openstreetmap.org/reverse",
+    "rss2json": "https://api.rss2json.com/v1/api.json"
+  },
+  "modelProfiles": {
+    "pro-3": {
+      "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+      "temperature": 1.0,
+      "maxTokens": 8192
+    },
+    "fast-3": {
+      "model": "qwen/qwen3-32b",
+      "temperature": 0.6,
+      "maxTokens": 4096
+    },
+    "thinking-3": {
+      "model": "openai/gpt-oss-120b",
+      "temperature": 1.0,
+      "maxTokens": 8192
+    },
+    "ultra-3": {
+      "model": "minimax/minimax-m2.5:free",
+      "temperature": 0.7,
+      "maxTokens": 8192
+    },
+    "jules": {
+      "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+      "temperature": 0.9,
+      "maxTokens": 8192
+    },
+    "pro": {
+      "model": "kimi",
+      "temperature": 0.7,
+      "maxTokens": 4096
+    },
+    "flash": {
+      "model": "deepseek",
+      "temperature": 0.5,
+      "maxTokens": 4096
+    },
+    "thinking": {
+      "model": "openai",
+      "temperature": 1.0,
+      "maxTokens": 4096
+    }
+  },
+  "modeRouting": {
+    "chatModes": [
+      "auto",
+      "chat",
+      "chatgpt",
+      "design-1-2",
+      "fast-3",
+      "flash",
+      "gemini",
+      "jules",
+      "learn",
+      "manual",
+      "pro",
+      "pro-3",
+      "thinking",
+      "thinking-3",
+      "ultra-3"
+    ],
+    "imageModes": [
+      "fast",
+      "pro",
+      "ultra"
+    ],
+    "imageModelMap": {
+      "fast": "black-forest-labs/FLUX.1-schnell",
+      "pro": "black-forest-labs/FLUX.1-dev",
+      "ultra": "nano-banana-t2i"
+    },
+    "openRouterPower": {
+      "ultra": "openai/gpt-oss-120b:free",
+      "high": "meta-llama/llama-3.3-70b-instruct:free",
+      "medium": "google/gemma-4-26b-a4b-it:free",
+      "low": "nvidia/nemotron-3-nano-30b-a3b:free"
+    },
+    "openRouterDesignModel": "nousresearch/hermes-3-llama-3.1-405b:free",
+    "groqModelRouting": {
+      "pro-3": "meta-llama/llama-4-scout-17b-16e-instruct",
+      "fast-3": "qwen/qwen3-32b",
+      "thinking-3": "openai/gpt-oss-120b",
+      "jules": "meta-llama/llama-4-scout-17b-16e-instruct"
+    },
+    "pollinationsModelRouting": {
+      "pro": "kimi",
+      "flash": "deepseek",
+      "thinking": "openai",
+      "search": "sonar-reasoning"
+    },
+    "legacyModeMap": {
+      "pro": "pro-3",
+      "flash": "fast-3",
+      "thinking": "thinking-3"
+    }
+  },
+  "storageKeys": [
+    "accentColor",
+    "aiMode",
+    "alexanderLang",
+    "appIcon",
+    "assistantMode",
+    "auraEnabled",
+    "chatHistory",
+    "compactMode",
+    "customPromptTemplates",
+    "customSystemPrompt",
+    "darkTheme",
+    "foldersFlyoutView",
+    "imageHistory",
+    "interruptionEnabled",
+    "language",
+    "languageSelected",
+    "oa_announcement_seen_version",
+    "oa_chat_model_profiles_v1",
+    "oa_code_history",
+    "oa_code_model",
+    "oa_fast3_seen_v2",
+    "oa_learn_seen_v1",
+    "oa_load_latest",
+    "oa_privacy_policy_version",
+    "oa_pro3_seen_v2",
+    "oa_services_badge_seen",
+    "oa_thinking3_seen_v2",
+    "oa_ultra3_seen_v1",
+    "oa_ultra_power_level",
+    "olbook_lang",
+    "olbook_search_engine",
+    "onboardingCompleted",
+    "projectFolders",
+    "savedTests",
+    "searchEngine",
+    "showInputPanel",
+    "showSubtitles",
+    "temp_chat_image_model",
+    "testResults",
+    "theme",
+    "videoGenEnabled",
+    "voiceAvatar",
+    "voiceLanguage",
+    "widget-settings",
+    "widgets",
+    "widgets-lang"
+  ],
+  "uiTokens": {
+    "rounded-radius": "12px",
+    "pill-radius": "999px",
+    "accent-color": "#000000",
+    "accent-color-rgb": "0, 0, 0",
+    "accent-color-light": "rgba(0, 0, 0, 0.1)",
+    "accent-color-hover": "#333333"
+  },
+  "featureFlags": {
+    "videoGenEnabledDefaultTrue": true,
+    "auraEnabledDefaultFalse": false,
+    "privacyPolicyVersion": "2026-03-privacy-v1",
+    "usageFreeLimit": 10
+  }
+}

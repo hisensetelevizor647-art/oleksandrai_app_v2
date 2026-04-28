@@ -1,0 +1,45 @@
+class ApiDefaults {
+  static const endpoints = {
+    'openai': 'https://api.openai.com/v1/chat/completions',
+    'geminiBase': 'https://generativelanguage.googleapis.com/v1beta/models',
+    'geminiGenerateContent':
+        'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}',
+    'groq': 'https://api.groq.com/openai/v1/chat/completions',
+    'groqChat': 'https://api.groq.com/openai/v1/chat/completions',
+    'groqTranscribe': 'https://api.groq.com/openai/v1/audio/transcriptions',
+    'pollinations': 'https://gen.pollinations.ai/v1/chat/completions',
+    'pollinationsChat': 'https://gen.pollinations.ai/v1/chat/completions',
+    'pollinationsText': 'https://text.pollinations.ai/',
+    'openrouter': 'https://openrouter.ai/api/v1/chat/completions',
+    'openRouterChat': 'https://openrouter.ai/api/v1/chat/completions',
+    'siliconflowImage': 'https://api.siliconflow.com/v1/images/generations',
+    'siliconFlowImage': 'https://api.siliconflow.com/v1/images/generations',
+    'hyperealImage': 'https://api.hypereal.cloud/api/v1/images/generate',
+    'heygenBase': 'https://api.heygen.com/v3',
+    'searchApi': 'https://www.searchapi.io/api/v1/search',
+    'nvidia': 'https://integrate.api.nvidia.com/v1/chat/completions',
+    'nvidiaChat': 'https://integrate.api.nvidia.com/v1/chat/completions',
+    'json2video': 'https://api.json2video.com/v2/movies',
+    'json2videoV2': 'https://api.json2video.com/v2/movies',
+    'json2videoV1': 'https://api.json2video.com/v1/movies',
+    'julesBase': 'https://jules.googleapis.com/v1alpha',
+    'openMeteo': 'https://api.open-meteo.com/v1/forecast',
+    'rss2json': 'https://api.rss2json.com/v1/api.json',
+    'nominatimSearch': 'https://nominatim.openstreetmap.org/search',
+    'nominatimReverse': 'https://nominatim.openstreetmap.org/reverse',
+  };
+
+  static const keys = {
+    'gemini': 'AIzaSyD2p4kcS3pK5B7WEi7S5hyWjmHidoG3gQk',
+    'openai': '',
+    'groq': '',
+    'openrouter': '',
+    'pollinations': '',
+    'siliconflow': '',
+    'hypereal': '',
+    'heygen': '',
+    'searchapi': '',
+    'nvidia': '',
+    'json2video': '',
+  };
+}

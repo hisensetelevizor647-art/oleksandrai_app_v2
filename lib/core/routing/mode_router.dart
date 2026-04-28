@@ -1,0 +1,209 @@
+import '../parity/web_parity_manifest.dart';
+
+enum RouteProvider {
+  groq,
+  pollinations,
+  openrouter,
+  gemini,
+  siliconflow,
+  hypereal,
+  searchapi,
+}
+
+class ChatRouteContext {
+  const ChatRouteContext({
+    this.ultraPowerLevel = 'ultra',
+    this.designMode = false,
+  });
+
+  final String ultraPowerLevel;
+  final bool designMode;
+}
+
+class ChatRoute {
+  const ChatRoute({
+    required this.provider,
+    required this.endpointKey,
+    required this.providerKey,
+    required this.model,
+    required this.temperature,
+    required this.maxTokens,
+    this.reasoningEffort,
+  });
+
+  final RouteProvider provider;
+  final String endpointKey;
+  final String providerKey;
+  final String model;
+  final double temperature;
+  final int maxTokens;
+  final String? reasoningEffort;
+}
+
+class ImageRoute {
+  const ImageRoute({
+    required this.model,
+    required this.primaryProvider,
+    required this.fallbackProviders,
+  });
+
+  final String model;
+  final RouteProvider primaryProvider;
+  final List<RouteProvider> fallbackProviders;
+}
+
+class SearchRoute {
+  const SearchRoute({
+    required this.aiSearchMode,
+    required this.provider,
+    required this.endpointKey,
+    this.model,
+  });
+
+  final bool aiSearchMode;
+  final RouteProvider provider;
+  final String endpointKey;
+  final String? model;
+}
+
+class ModeRouter {
+  const ModeRouter(this.manifest);
+
+  final WebParityManifest manifest;
+
+  ChatRoute resolveChatRoute(String aiMode, ChatRouteContext context) {
+    final normalized = manifest.modeRouting.legacyModeMap[aiMode] ?? aiMode;
+    final profiles = manifest.modelProfiles;
+    final profile = profiles[normalized] ?? profiles['pro-3'];
+
+    if (normalized == 'ultra-3') {
+      final selectedPower = manifest.modeRouting.openRouterPower.containsKey(
+        context.ultraPowerLevel,
+      )
+          ? context.ultraPowerLevel
+          : 'ultra';
+      final model =
+          manifest.modeRouting.openRouterPower[selectedPower] ??
+          profile?.model ??
+          'openai/gpt-oss-120b:free';
+
+      return ChatRoute(
+        provider: RouteProvider.openrouter,
+        endpointKey: 'openRouterChat',
+        providerKey: 'openrouter',
+        model: model,
+        temperature: profile?.temperature ?? 0.7,
+        maxTokens: profile?.maxTokens ?? 8192,
+      );
+    }
+
+    if (normalized == 'design-1-2' || context.designMode) {
+      return ChatRoute(
+        provider: RouteProvider.openrouter,
+        endpointKey: 'openRouterChat',
+        providerKey: 'openrouter',
+        model:
+            manifest.modeRouting.openRouterDesignModel.isNotEmpty
+                ? manifest.modeRouting.openRouterDesignModel
+                : 'nousresearch/hermes-3-llama-3.1-405b:free',
+        temperature: 0.6,
+        maxTokens: 8192,
+      );
+    }
+
+    if (normalized == 'pro-3' ||
+        normalized == 'fast-3' ||
+        normalized == 'thinking-3' ||
+        normalized == 'jules') {
+      final mappedModel =
+          manifest.modeRouting.groqModelRouting[normalized] ??
+          profile?.model ??
+          'meta-llama/llama-4-scout-17b-16e-instruct';
+
+      return ChatRoute(
+        provider: RouteProvider.groq,
+        endpointKey: 'groqChat',
+        providerKey: 'groq',
+        model: mappedModel,
+        temperature: profile?.temperature ?? 0.7,
+        maxTokens: profile?.maxTokens ?? 4096,
+        reasoningEffort: normalized == 'thinking-3' ? 'medium' : null,
+      );
+    }
+
+    if (normalized == 'pro' || normalized == 'flash' || normalized == 'thinking') {
+      final mappedModel =
+          manifest.modeRouting.pollinationsModelRouting[normalized] ??
+          profile?.model ??
+          'openai';
+      return ChatRoute(
+        provider: RouteProvider.pollinations,
+        endpointKey: 'pollinationsChat',
+        providerKey: 'pollinations',
+        model: mappedModel,
+        temperature: profile?.temperature ?? 0.7,
+        maxTokens: profile?.maxTokens ?? 4096,
+      );
+    }
+
+    if (normalized == 'gemini') {
+      return ChatRoute(
+        provider: RouteProvider.gemini,
+        endpointKey: 'geminiGenerateContent',
+        providerKey: 'gemini',
+        model: profile?.model.isNotEmpty == true
+            ? profile!.model
+            : 'gemini-2.0-flash-exp',
+        temperature: profile?.temperature ?? 0.7,
+        maxTokens: profile?.maxTokens ?? 4096,
+      );
+    }
+
+    return resolveChatRoute('pro-3', context);
+  }
+
+  ImageRoute resolveImageRoute(String imageModel, {bool preferHypereal = false}) {
+    final normalized = manifest.modeRouting.imageModelMap.containsKey(imageModel)
+        ? imageModel
+        : 'fast';
+    final model = manifest.modeRouting.imageModelMap[normalized] ??
+        'black-forest-labs/FLUX.1-schnell';
+
+    if (preferHypereal || normalized == 'ultra') {
+      return ImageRoute(
+        model: model,
+        primaryProvider: RouteProvider.hypereal,
+        fallbackProviders: const [
+          RouteProvider.siliconflow,
+          RouteProvider.gemini,
+        ],
+      );
+    }
+
+    return ImageRoute(
+      model: model,
+      primaryProvider: RouteProvider.siliconflow,
+      fallbackProviders: const [RouteProvider.hypereal, RouteProvider.gemini],
+    );
+  }
+
+  SearchRoute resolveSearchRoute(String mode) {
+    if (mode == 'ai') {
+      final model =
+          manifest.modeRouting.pollinationsModelRouting['search'] ??
+          'sonar-reasoning';
+      return SearchRoute(
+        aiSearchMode: true,
+        provider: RouteProvider.pollinations,
+        endpointKey: 'pollinationsChat',
+        model: model,
+      );
+    }
+
+    return const SearchRoute(
+      aiSearchMode: false,
+      provider: RouteProvider.searchapi,
+      endpointKey: 'searchApi',
+    );
+  }
+}
