@@ -247,11 +247,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     final selected = <_PickedAttachment>[];
     for (final file in result.files) {
-      final bytes =
-          file.bytes ??
-          (file.path == null
-              ? null
-              : await File(file.path!).readAsBytes().catchError((_) => null));
+      List<int>? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        try {
+          bytes = await File(file.path!).readAsBytes();
+        } catch (_) {
+          bytes = null;
+        }
+      }
       if (bytes == null || bytes.isEmpty) {
         continue;
       }
