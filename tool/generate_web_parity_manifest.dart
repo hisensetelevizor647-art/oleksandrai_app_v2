@@ -32,7 +32,19 @@ void main(List<String> args) {
   }
 
   if (fileContents.isEmpty) {
-    stderr.writeln('No source files found. Web root: $webRoot');
+    final existingManifest = File(
+      p.join(projectRoot, 'assets', 'parity', 'web_parity_manifest.json'),
+    );
+    if (existingManifest.existsSync()) {
+      stdout.writeln(
+        'No source files found at $webRoot. Keeping existing parity manifest.',
+      );
+      return;
+    }
+
+    stderr.writeln(
+      'No source files found and no existing parity manifest. Web root: $webRoot',
+    );
     exitCode = 1;
     return;
   }
