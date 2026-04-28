@@ -1,3 +1,5 @@
+import 'ui_element_logic_record.dart';
+
 class WebParityManifest {
   WebParityManifest({
     required this.generatedAt,
@@ -9,6 +11,10 @@ class WebParityManifest {
     required this.storageKeys,
     required this.uiTokens,
     required this.featureFlags,
+    required this.uiElements,
+    required this.stateTransitions,
+    required this.actionHandlers,
+    required this.modeBehavior,
   });
 
   final DateTime generatedAt;
@@ -20,18 +26,27 @@ class WebParityManifest {
   final List<String> storageKeys;
   final Map<String, String> uiTokens;
   final ManifestFeatureFlags featureFlags;
+  final List<UiElementLogicRecord> uiElements;
+  final Map<String, List<String>> stateTransitions;
+  final Map<String, List<String>> actionHandlers;
+  final Map<String, dynamic> modeBehavior;
 
   factory WebParityManifest.fromJson(Map<String, dynamic> json) {
-    final providersJson = (json['providers'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
-    final endpointsJson = (json['endpoints'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
-    final profileJson = (json['modelProfiles'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
-    final routingJson = (json['modeRouting'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
-    final uiTokensJson = (json['uiTokens'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
+    final providersJson =
+        (json['providers'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+    final endpointsJson =
+        (json['endpoints'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+    final profileJson =
+        (json['modelProfiles'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+    final routingJson =
+        (json['modeRouting'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+    final uiTokensJson =
+        (json['uiTokens'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
     final featureFlagsJson =
         (json['featureFlags'] as Map?)?.cast<String, dynamic>() ??
             const <String, dynamic>{};
@@ -52,6 +67,13 @@ class WebParityManifest {
       }
     }
 
+    final uiElements = ((json['uiElements'] as List?) ?? const <dynamic>[])
+        .whereType<Map>()
+        .map(
+          (entry) => UiElementLogicRecord.fromJson(entry.cast<String, dynamic>()),
+        )
+        .toList(growable: false);
+
     return WebParityManifest(
       generatedAt: DateTime.tryParse((json['generatedAt'] ?? '').toString()) ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
@@ -62,8 +84,7 @@ class WebParityManifest {
       ),
       modelProfiles: parsedProfiles,
       modeRouting: ManifestModeRouting.fromJson(routingJson),
-      storageKeys:
-          (json['storageKeys'] as List?)
+      storageKeys: (json['storageKeys'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
@@ -71,6 +92,12 @@ class WebParityManifest {
         (key, value) => MapEntry(key, (value ?? '').toString()),
       ),
       featureFlags: ManifestFeatureFlags.fromJson(featureFlagsJson),
+      uiElements: uiElements,
+      stateTransitions: _toStringListMap(json['stateTransitions']),
+      actionHandlers: _toStringListMap(json['actionHandlers']),
+      modeBehavior:
+          (json['modeBehavior'] as Map?)?.cast<String, dynamic>() ??
+              const <String, dynamic>{},
     );
   }
 
@@ -153,6 +180,30 @@ class WebParityManifest {
         videoGenEnabledDefaultTrue: true,
         auraEnabledDefaultFalse: false,
       ),
+      uiElements: const [
+        UiElementLogicRecord(
+          page: 'index.html',
+          selector: '#combined-chat-btn',
+          action: 'click',
+          stateBefore: 'chat mode inactive',
+          stateAfter: 'chat mode active',
+          storageKeys: ['aiMode'],
+          apiCalls: [],
+          flutterTarget: 'AppShell/navigation',
+          edgeCases: ['mobile drawer closed'],
+        ),
+      ],
+      stateTransitions: const {
+        'aiMode': ['pro-3', 'fast-3', 'thinking-3', 'ultra-3', 'jules'],
+        'theme': ['light', 'dark'],
+      },
+      actionHandlers: const {
+        'chat': ['sendMessage', 'regenerate', 'editMessage', 'copyMessage'],
+        'images': ['generateImage', 'saveImage', 'shareImage'],
+      },
+      modeBehavior: const {
+        'chat': {'entry': 'open_latest_history', 'exit': 'persist_history'},
+      },
     );
   }
 
@@ -185,8 +236,7 @@ class ManifestProviders {
 
     return ManifestProviders(
       keys: keys,
-      heygenDefaults:
-          (json['heygenDefaults'] as List?)
+      heygenDefaults: (json['heygenDefaults'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
@@ -293,13 +343,11 @@ class ManifestModeRouting {
 
   factory ManifestModeRouting.fromJson(Map<String, dynamic> json) {
     return ManifestModeRouting(
-      chatModes:
-          (json['chatModes'] as List?)
+      chatModes: (json['chatModes'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
-      imageModes:
-          (json['imageModes'] as List?)
+      imageModes: (json['imageModes'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
@@ -394,4 +442,21 @@ Map<String, String> _toStringMap(dynamic value) {
   return value.map(
     (key, val) => MapEntry(key.toString(), (val ?? '').toString()),
   );
+}
+
+Map<String, List<String>> _toStringListMap(dynamic value) {
+  if (value is! Map) {
+    return const <String, List<String>>{};
+  }
+  final map = <String, List<String>>{};
+  for (final entry in value.entries) {
+    final key = entry.key.toString();
+    final val = entry.value;
+    if (val is List) {
+      map[key] = val.map((item) => item.toString()).toList(growable: false);
+    } else {
+      map[key] = const <String>[];
+    }
+  }
+  return map;
 }

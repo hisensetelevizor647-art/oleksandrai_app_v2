@@ -2,114 +2,161 @@ import 'package:flutter/material.dart';
 
 import 'oa_theme_tokens.dart';
 
-ThemeData buildLightTheme() {
-  const accent = Colors.black;
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: accent,
+ThemeData buildLightTheme({ColorScheme? dynamicScheme}) {
+  return _buildTheme(
     brightness: Brightness.light,
-    primary: accent,
-    secondary: Colors.blueGrey.shade800,
-  );
-
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: colorScheme,
-    scaffoldBackgroundColor: Colors.grey.shade50,
-    appBarTheme: const AppBarTheme(
-      centerTitle: false,
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-    ),
-    cardTheme: CardThemeData(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.grey.shade200, width: 1),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.blueGrey.shade900, width: 1.5),
-      ),
-    ),
-    extensions: const <ThemeExtension<dynamic>>[
-      OaThemeTokens(
-        sidebarCollapsedWidth: 70,
-        sidebarExpandedWidth: 280,
-        roundedRadius: 12,
-        pillRadius: 999,
-        surfaceMuted: 0xFFF3F4F6,
-        surfaceStrong: 0xFFE5E7EB,
-      ),
-    ],
+    dynamicScheme: dynamicScheme,
   );
 }
 
-ThemeData buildDarkTheme() {
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: Colors.lightBlue.shade200,
+ThemeData buildDarkTheme({ColorScheme? dynamicScheme}) {
+  return _buildTheme(
     brightness: Brightness.dark,
-    primary: Colors.white,
-    secondary: Colors.lightBlue.shade200,
+    dynamicScheme: dynamicScheme,
+  );
+}
+
+ThemeData _buildTheme({
+  required Brightness brightness,
+  ColorScheme? dynamicScheme,
+}) {
+  final fallbackScheme = ColorScheme.fromSeed(
+    seedColor: Colors.black,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+  );
+  final colorScheme = dynamicScheme ?? fallbackScheme;
+  final isDark = brightness == Brightness.dark;
+  const baseRadius = 16.0;
+
+  final inputBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(baseRadius),
+    borderSide: BorderSide(color: colorScheme.outlineVariant),
+  );
+  final focusedInputBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(baseRadius),
+    borderSide: BorderSide(color: colorScheme.primary, width: 1.4),
   );
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: Colors.grey.shade900,
-    appBarTheme: const AppBarTheme(
+    visualDensity: VisualDensity.standard,
+    scaffoldBackgroundColor: colorScheme.surface,
+    appBarTheme: AppBarTheme(
       centerTitle: false,
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
       elevation: 0,
+      scrolledUnderElevation: 1,
+      backgroundColor: colorScheme.surface,
+      surfaceTintColor: colorScheme.surfaceTint,
+      titleTextStyle: TextStyle(
+        color: colorScheme.onSurface,
+        fontSize: 19,
+        letterSpacing: 0.15,
+      ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: Colors.blueGrey.shade900,
+      color: colorScheme.surfaceContainerLow,
+      surfaceTintColor: colorScheme.surfaceTint,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.blueGrey.shade800, width: 1),
+        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.7)),
       ),
+    ),
+    drawerTheme: DrawerThemeData(
+      backgroundColor: colorScheme.surfaceContainerLow,
+      surfaceTintColor: colorScheme.surfaceTint,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      minWidth: 76,
+      minExtendedWidth: 286,
+      selectedLabelTextStyle: TextStyle(
+        color: colorScheme.onSecondaryContainer,
+      ),
+      unselectedLabelTextStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+      backgroundColor: colorScheme.surfaceContainerLow,
+      indicatorColor: colorScheme.secondaryContainer,
+      selectedIconTheme: IconThemeData(color: colorScheme.onSecondaryContainer),
+      unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
+    ),
+    navigationDrawerTheme: NavigationDrawerThemeData(
+      backgroundColor: colorScheme.surfaceContainerLow,
+      indicatorColor: colorScheme.secondaryContainer,
+      tileHeight: 52,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return TextStyle(
+            color: colorScheme.onSecondaryContainer,
+          );
+        }
+        return TextStyle(color: colorScheme.onSurfaceVariant);
+      }),
+    ),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      iconColor: colorScheme.onSurfaceVariant,
+      textColor: colorScheme.onSurface,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.blueGrey.shade900,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.blueGrey.shade700),
+      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+      border: inputBorder,
+      enabledBorder: inputBorder,
+      focusedBorder: focusedInputBorder,
+      errorBorder: inputBorder.copyWith(
+        borderSide: BorderSide(color: colorScheme.error),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.blueGrey.shade700),
+      focusedErrorBorder: focusedInputBorder.copyWith(
+        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.grey.shade400, width: 1.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      isDense: true,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
-    extensions: const <ThemeExtension<dynamic>>[
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+    ),
+    chipTheme: ChipThemeData.fromDefaults(
+      secondaryColor: colorScheme.secondaryContainer,
+      brightness: brightness,
+      labelStyle: TextStyle(color: colorScheme.onSurface),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: colorScheme.inverseSurface,
+      contentTextStyle: TextStyle(color: colorScheme.onInverseSurface),
+      behavior: SnackBarBehavior.floating,
+    ),
+    dividerTheme: DividerThemeData(color: colorScheme.outlineVariant.withValues(alpha: 0.55)),
+    extensions: <ThemeExtension<dynamic>>[
       OaThemeTokens(
-        sidebarCollapsedWidth: 70,
-        sidebarExpandedWidth: 280,
-        roundedRadius: 12,
+        sidebarCollapsedWidth: 76,
+        sidebarExpandedWidth: 286,
+        roundedRadius: baseRadius,
         pillRadius: 999,
-        surfaceMuted: 0xFF1F2937,
-        surfaceStrong: 0xFF374151,
+        surfaceMuted: isDark ? 0xFF1E232B : 0xFFF0F2F8,
+        surfaceStrong: isDark ? 0xFF2A2F38 : 0xFFE7EAF3,
       ),
     ],
   );

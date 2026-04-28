@@ -66,6 +66,22 @@ class SearchRoute {
   final String? model;
 }
 
+class ModeBehavior {
+  const ModeBehavior({
+    required this.mode,
+    required this.entry,
+    required this.exit,
+    required this.fallback,
+    required this.actions,
+  });
+
+  final String mode;
+  final String entry;
+  final String exit;
+  final String fallback;
+  final List<String> actions;
+}
+
 class ModeRouter {
   const ModeRouter(this.manifest);
 
@@ -205,5 +221,28 @@ class ModeRouter {
       provider: RouteProvider.searchapi,
       endpointKey: 'searchApi',
     );
+  }
+
+  ModeBehavior resolveModeBehavior(String mode) {
+    final normalized = mode.toLowerCase();
+    final modeData = manifest.modeBehavior[normalized];
+    final modeMap = modeData is Map ? modeData.cast<String, dynamic>() : const <String, dynamic>{};
+    final actions = manifest.actionHandlers.entries
+        .where((entry) => entry.key.toLowerCase().contains(normalized))
+        .expand((entry) => entry.value)
+        .toSet()
+        .toList(growable: false);
+
+    return ModeBehavior(
+      mode: mode,
+      entry: (modeMap['entry'] ?? 'persist-selection').toString(),
+      exit: (modeMap['exit'] ?? 'save-state').toString(),
+      fallback: (modeMap['fallback'] ?? 'pro-3').toString(),
+      actions: actions,
+    );
+  }
+
+  List<String> resolveStateTransitions(String key) {
+    return manifest.stateTransitions[key] ?? const <String>[];
   }
 }

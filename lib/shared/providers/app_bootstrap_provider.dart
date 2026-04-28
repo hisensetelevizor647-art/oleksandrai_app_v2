@@ -12,6 +12,7 @@ import '../../core/models/ai_model_profile.dart';
 import '../../core/network/retrying_http_client.dart';
 import '../../core/network/unified_ai_provider_client.dart';
 import '../../core/parity/parity_manifest_loader.dart';
+import '../../core/parity/ui_logic_matrix.dart';
 import '../../core/parity/web_parity_manifest.dart';
 import '../../core/routing/mode_router.dart';
 import '../../core/storage/local_app_storage.dart';
@@ -32,6 +33,10 @@ final parityManifestProvider = StateProvider<WebParityManifest>(
 
 final modeRouterProvider = Provider<ModeRouter>(
   (ref) => ModeRouter(ref.watch(parityManifestProvider)),
+);
+
+final uiLogicMatrixProvider = Provider<UiLogicMatrix>(
+  (ref) => UiLogicMatrix(ref.watch(parityManifestProvider).uiElements),
 );
 
 final modelProfilesProvider = Provider<List<AiModelProfile>>((ref) {

@@ -1,0 +1,2975 @@
+{
+  "generatedAt": "2026-04-28T17:36:32.595210Z",
+  "webRoot": "C:\\Users\\sasun\\Downloads\\3.2",
+  "records": [
+    {
+      "page": "alexander.html",
+      "selector": "#ai-item-fast-3",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#ai-item-flash",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#ai-item-jules",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#ai-item-pro",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#ai-item-pro-3",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#ai-item-thinking",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#submitBtn",
+      "action": "submitTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "#submitBtn",
+      "action": "submitFillTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".attach-item",
+      "action": "openCamera",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".attach-item",
+      "action": "triggerFileUpload",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".back-to-chat-btn",
+      "action": "showScreen",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".btn-primary",
+      "action": "resetFillTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".btn-primary",
+      "action": "resetTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".copy-btn",
+      "action": "copyCode",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".flashcard",
+      "action": "toggle",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".lang-btn-splash",
+      "action": "selectSplashLanguage",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".mode-item",
+      "action": "setMode",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".option-item",
+      "action": "selectOption",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": ".splash-btn",
+      "action": "startFromSplash",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"fast-3\"]",
+      "action": "setMode:fast-3",
+      "stateBefore": "mode != fast-3",
+      "stateAfter": "mode == fast-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"flash\"]",
+      "action": "setMode:flash",
+      "stateBefore": "mode != flash",
+      "stateAfter": "mode == flash",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"jules\"]",
+      "action": "setMode:jules",
+      "stateBefore": "mode != jules",
+      "stateAfter": "mode == jules",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"pro\"]",
+      "action": "setMode:pro",
+      "stateBefore": "mode != pro",
+      "stateAfter": "mode == pro",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"pro-3\"]",
+      "action": "setMode:pro-3",
+      "stateBefore": "mode != pro-3",
+      "stateAfter": "mode == pro-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"thinking\"]",
+      "action": "setMode:thinking",
+      "stateBefore": "mode != thinking",
+      "stateAfter": "mode == thinking",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "[data-mode=\"thinking-3\"]",
+      "action": "setMode:thinking-3",
+      "stateBefore": "mode != thinking-3",
+      "stateAfter": "mode == thinking-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "inline:1756",
+      "action": "setAiModel",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "inline:1765",
+      "action": "toggleOldAiModels",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "alexander.html",
+      "selector": "inline:3891",
+      "action": "writeText",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AlexanderScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "#oa-header-login-btn",
+      "action": "showModal",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "#oa-qr-start-btn",
+      "action": "startQRScanner",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "#oa-submit-btn",
+      "action": "loginEmail",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "#oa-sync-btn",
+      "action": "executeSync",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "#oa-user-profile",
+      "action": "toggleProfileMenu",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-auth-btn",
+      "action": "prepareSyncSource",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-auth-btn",
+      "action": "prepareSyncTarget",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-auth-btn",
+      "action": "showSyncMain",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-close-btn",
+      "action": "hideModal",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-close-btn",
+      "action": "hideSyncModal",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-dropdown-item",
+      "action": "handleShareApp",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-dropdown-item",
+      "action": "hideProfileMenu",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-dropdown-item",
+      "action": "startQRFromMenu",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-dropdown-item",
+      "action": "showQRCodeFromMenu",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-dropdown-item",
+      "action": "logout",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-dropdown-item",
+      "action": "showSyncModal",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-limit-link",
+      "action": "showModal",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": ".oa-social-btn",
+      "action": "loginGoogle",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "inline:478",
+      "action": "toggleMode",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "inline:743",
+      "action": "toggleMode",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "inline:749",
+      "action": "toggleMode",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "auth.js",
+      "selector": "inline:768",
+      "action": "toggleMode",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "chatHistory",
+        "compactMode",
+        "imageHistory",
+        "language"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "code.html",
+      "selector": ".ph",
+      "action": "clearAttachment",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "oa_code_history",
+        "oa_code_model",
+        "oa_load_latest",
+        "oa_ultra_power_level"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://stitch.googleapis.com/mcp?key=${STITCH_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "code.html",
+      "selector": ".ph",
+      "action": "deleteProject",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "oa_code_history",
+        "oa_code_model",
+        "oa_load_latest",
+        "oa_ultra_power_level"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://stitch.googleapis.com/mcp?key=${STITCH_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "#copy-panel-btn",
+      "action": "copyPanelCode",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "#open-studio-panel-btn",
+      "action": "openInCodeStudio",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "#other-services-btn",
+      "action": "markOtherServicesVisitedAndOpen",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "#share-panel-btn",
+      "action": "shareHtmlCode",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "#temp-chat-btn",
+      "action": "open",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".code-tab",
+      "action": "switchPanelTab",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".dropdown-item",
+      "action": "setApplicationMode",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".max-w-full",
+      "action": "open",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".panel-icon-btn",
+      "action": "closeCodePanel",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".prompt-mode-toggle",
+      "action": "toggleModeMenu",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".source-item-delete",
+      "action": "deleteLearnSource",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": ".text-xs",
+      "action": "open",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"chat\"]",
+      "action": "setMode:chat",
+      "stateBefore": "mode != chat",
+      "stateAfter": "mode == chat",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"chatgpt\"]",
+      "action": "setMode:chatgpt",
+      "stateBefore": "mode != chatgpt",
+      "stateAfter": "mode == chatgpt",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"design-1-2\"]",
+      "action": "setMode:design-1-2",
+      "stateBefore": "mode != design-1-2",
+      "stateAfter": "mode == design-1-2",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AuthScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"fast-3\"]",
+      "action": "setAiMode",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"fast-3\"]",
+      "action": "setMode:fast-3",
+      "stateBefore": "mode != fast-3",
+      "stateAfter": "mode == fast-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"flash\"]",
+      "action": "setMode:flash",
+      "stateBefore": "mode != flash",
+      "stateAfter": "mode == flash",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"gemini\"]",
+      "action": "setMode:gemini",
+      "stateBefore": "mode != gemini",
+      "stateAfter": "mode == gemini",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"jules\"]",
+      "action": "setMode:jules",
+      "stateBefore": "mode != jules",
+      "stateAfter": "mode == jules",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"jules\"]",
+      "action": "setAiMode",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"learn\"]",
+      "action": "setMode:learn",
+      "stateBefore": "mode != learn",
+      "stateAfter": "mode == learn",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"pro\"]",
+      "action": "setMode:pro",
+      "stateBefore": "mode != pro",
+      "stateAfter": "mode == pro",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"pro-3\"]",
+      "action": "setAiMode",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"pro-3\"]",
+      "action": "setMode:pro-3",
+      "stateBefore": "mode != pro-3",
+      "stateAfter": "mode == pro-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"thinking\"]",
+      "action": "setMode:thinking",
+      "stateBefore": "mode != thinking",
+      "stateAfter": "mode == thinking",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"thinking-3\"]",
+      "action": "setAiMode",
+      "stateBefore": "current mode differs",
+      "stateAfter": "mode switched",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"thinking-3\"]",
+      "action": "setMode:thinking-3",
+      "stateBefore": "mode != thinking-3",
+      "stateAfter": "mode == thinking-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"ultra-3\"]",
+      "action": "setMode:ultra-3",
+      "stateBefore": "mode != ultra-3",
+      "stateAfter": "mode == ultra-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "button",
+      "action": "click",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "inline:6211",
+      "action": "openSettings",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "SettingsScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "inline:6222",
+      "action": "getElementById",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "inline:6233",
+      "action": "getElementById",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "inline:6570",
+      "action": "setItem",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "accentColor",
+        "aiMode",
+        "appIcon",
+        "assistantMode",
+        "auraEnabled",
+        "chatHistory"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.openai.com/v1/chat/completions",
+        "https://api.siliconflow.com/v1/images/generations",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${GEMINI_API_KEY}"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#close-studio-btn",
+      "action": "closePanel",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#hist-save-btn",
+      "action": "saveCurrentNotebook",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#lang-trigger",
+      "action": "togglePopup",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#mnav-chat",
+      "action": "mobileTab",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#mnav-sources",
+      "action": "mobileTab",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#mnav-studio",
+      "action": "mobileTab",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#model-trigger",
+      "action": "togglePopup",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#new-chat-btn",
+      "action": "newChat",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#panel-overlay",
+      "action": "closePanels",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "#studio-toggle-btn",
+      "action": "togglePanel",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".hdr-icon-btn",
+      "action": "saveCurrentNotebook",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".hist-del-btn",
+      "action": "deleteNotebook",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".hist-item-name",
+      "action": "loadNotebook",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".lang-btn",
+      "action": "setLang",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".pp-item",
+      "action": "selectModel",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".pp-item",
+      "action": "selectLang",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".source-del",
+      "action": "deleteSource",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": ".studio-card",
+      "action": "runStudio",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "inline:2066",
+      "action": "toggleHistory",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "learn.html",
+      "selector": "inline:2171",
+      "action": "newChat",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "assistantMode",
+        "compactMode",
+        "olbook_lang"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://gen.pollinations.ai/v1/chat/completions",
+        "https://text.pollinations.ai/"
+      ],
+      "flutterTarget": "LearnScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#chip-image",
+      "action": "toggleMode",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "ImagesScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#chip-search",
+      "action": "toggleMode",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "SearchScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#current-lang-btn",
+      "action": "toggleLanguageMenu",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#mic-btn",
+      "action": "toggleRecording",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#plus-btn",
+      "action": "toggleAttachmentMenu",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#send-btn",
+      "action": "handleSendClick",
+      "stateBefore": "ready",
+      "stateAfter": "message dispatched",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "empty prompt",
+        "rate limit",
+        "network error"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "#settings-btn",
+      "action": "toggleSettingsMenu",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "SettingsScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".back-btn",
+      "action": "returnToMainChat",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".lang-option",
+      "action": "changeLanguage",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".menu-item",
+      "action": "openGallery",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".menu-item",
+      "action": "startCamera",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".menu-item",
+      "action": "selectFile",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".menu-item",
+      "action": "generateVideo",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "provider timeout",
+        "unsafe prompt",
+        "quota exceeded"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".message-action-btn",
+      "action": "copyMessage",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".message-action-btn",
+      "action": "regenerateMessage",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "provider timeout",
+        "unsafe prompt",
+        "quota exceeded"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "inline:1096",
+      "action": "closeCamera",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": "inline:1097",
+      "action": "capturePhoto",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": "#submitBtn",
+      "action": "submitTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": "#submitBtn",
+      "action": "submitFillTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": ".btn-primary",
+      "action": "resetTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": ".btn-primary",
+      "action": "resetFillTest",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": ".copy-btn",
+      "action": "copyCode",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "CodeScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": ".flashcard",
+      "action": "toggle",
+      "stateBefore": "flag=false",
+      "stateAfter": "flag=true",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": ".option-item",
+      "action": "selectOption",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "temp.js",
+      "selector": "inline:1918",
+      "action": "writeText",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "alexanderLang",
+        "auraEnabled",
+        "darkTheme",
+        "oa_chat_model_profiles_v1",
+        "savedTests"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "voice.html",
+      "selector": ".absolute",
+      "action": "removeLink",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "interruptionEnabled",
+        "showInputPanel",
+        "showSubtitles",
+        "voiceAvatar",
+        "voiceLanguage"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "VoiceScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "voice.html",
+      "selector": ".absolute",
+      "action": "removeMedia",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "interruptionEnabled",
+        "showInputPanel",
+        "showSubtitles",
+        "voiceAvatar",
+        "voiceLanguage"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/chat/completions"
+      ],
+      "flutterTarget": "VoiceScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "widgets.html",
+      "selector": "#save-settings",
+      "action": "click",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "widget-settings",
+        "widgets-lang"
+      ],
+      "apiCalls": [
+        "https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true",
+        "https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}",
+        "https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(widgetSettings.manualCity)}"
+      ],
+      "flutterTarget": "WidgetsScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "widgets.html",
+      "selector": ".toggle-switch",
+      "action": "click",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "widget-settings",
+        "widgets-lang"
+      ],
+      "apiCalls": [
+        "https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true",
+        "https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}",
+        "https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(widgetSettings.manualCity)}"
+      ],
+      "flutterTarget": "WidgetsScreen",
+      "edgeCases": [
+        "unexpected state"
+      ]
+    },
+    {
+      "page": "widgets.html",
+      "selector": "[data-mode=\"auto\"]",
+      "action": "setMode:auto",
+      "stateBefore": "mode != auto",
+      "stateAfter": "mode == auto",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "WidgetsScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "widgets.html",
+      "selector": "[data-mode=\"manual\"]",
+      "action": "setMode:manual",
+      "stateBefore": "mode != manual",
+      "stateAfter": "mode == manual",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "WidgetsScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    }
+  ],
+  "summary": {
+    "records": 138,
+    "uniqueActions": 98,
+    "storageKeys": 46,
+    "modes": 15,
+    "imageModes": 3
+  }
+}

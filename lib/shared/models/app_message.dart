@@ -11,6 +11,20 @@ class AppMessage {
   final String content;
   final DateTime timestamp;
 
+  AppMessage copyWith({
+    String? id,
+    String? role,
+    String? content,
+    DateTime? timestamp,
+  }) {
+    return AppMessage(
+      id: id ?? this.id,
+      role: role ?? this.role,
+      content: content ?? this.content,
+      timestamp: timestamp ?? this.timestamp,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
