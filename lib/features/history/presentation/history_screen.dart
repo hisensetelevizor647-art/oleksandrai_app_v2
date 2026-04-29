@@ -9,11 +9,15 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../shared/models/app_message.dart';
+import '../../../shared/models/chat_folders_state.dart';
 import '../../../shared/models/image_history_record.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 
 enum _HistorySection { chat, code, learn, images }
+
+enum _ChatMessageAction { pinToggle, addToFolder, removeFromFolder }
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -25,6 +29,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   _HistorySection section = _HistorySection.chat;
   List<ImageHistoryRecord> imageHistory = const [];
+  String _lastSyncedIdsKey = '';
 
   @override
   void initState() {
@@ -142,6 +147,161 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
+  void _syncChatMetadata(List<AppMessage> chatHistory) {
+    final ids = chatHistory.map((message) => message.id).join('|');
+    if (ids == _lastSyncedIdsKey) {
+      return;
+    }
+    _lastSyncedIdsKey = ids;
+    Future<void>.microtask(() async {
+      await ref
+          .read(chatFoldersProvider.notifier)
+          .purgeMissingMessageIds(chatHistory.map((item) => item.id).toSet());
+    });
+  }
+
+  Future<void> _togglePinned(AppMessage message) async {
+    await ref.read(chatFoldersProvider.notifier).togglePinned(message.id);
+  }
+
+  Future<void> _removeFromFolder(AppMessage message) async {
+    await ref
+        .read(chatFoldersProvider.notifier)
+        .removeMessageFromFolder(message.id);
+  }
+
+  Future<String?> _showCreateFolderDialog() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Create folder'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Folder name'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(controller.text.trim()),
+              child: const Text('Create'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    return value?.trim();
+  }
+
+  Future<void> _createFolderFlow() async {
+    final name = await _showCreateFolderDialog();
+    if (name == null || name.isEmpty) {
+      return;
+    }
+    await ref.read(chatFoldersProvider.notifier).createFolder(name);
+  }
+
+  Future<void> _addMessageToFolderFlow(
+    AppMessage message,
+    ChatFoldersState foldersState,
+  ) async {
+    if (foldersState.folders.isEmpty) {
+      final name = await _showCreateFolderDialog();
+      if (name == null || name.isEmpty) {
+        return;
+      }
+      await ref.read(chatFoldersProvider.notifier).createFolder(name);
+    }
+
+    final current = ref.read(chatFoldersProvider).value ?? foldersState;
+    final folderId = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Select folder')),
+              ...current.folders.map(
+                (folder) => ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(folder.name),
+                  onTap: () => Navigator.of(sheetContext).pop(folder.id),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.create_new_folder_outlined),
+                title: const Text('Create new folder'),
+                onTap: () => Navigator.of(sheetContext).pop('__create__'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (folderId == null || folderId.isEmpty) {
+      return;
+    }
+    if (folderId == '__create__') {
+      final name = await _showCreateFolderDialog();
+      if (name == null || name.isEmpty) {
+        return;
+      }
+      await ref.read(chatFoldersProvider.notifier).createFolder(name);
+      final refreshed = ref.read(chatFoldersProvider).value;
+      final created = refreshed?.folders.firstWhere(
+        (folder) => folder.name.toLowerCase() == name.toLowerCase(),
+        orElse: () => const ChatFolder(id: '', name: '', createdAtIso: ''),
+      );
+      if (created == null || created.id.isEmpty) {
+        return;
+      }
+      await ref
+          .read(chatFoldersProvider.notifier)
+          .assignMessageToFolder(messageId: message.id, folderId: created.id);
+      return;
+    }
+
+    await ref
+        .read(chatFoldersProvider.notifier)
+        .assignMessageToFolder(messageId: message.id, folderId: folderId);
+  }
+
+  Future<void> _deleteFolderFlow(ChatFolder folder) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete folder'),
+          content: Text('Delete "${folder.name}"?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await ref.read(chatFoldersProvider.notifier).deleteFolder(folder.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final chatHistory =
@@ -150,6 +310,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ref.watch(codeMessageStoreProvider).value ?? const <AppMessage>[];
     final learnHistory =
         ref.watch(learnMessageStoreProvider).value ?? const <AppMessage>[];
+    final foldersState =
+        ref.watch(chatFoldersProvider).value ?? ChatFoldersState.empty;
+
+    _syncChatMetadata(chatHistory);
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -175,9 +339,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           const SizedBox(height: 10),
           Expanded(
             child: switch (section) {
-              _HistorySection.chat => _historySection(
-                'Main Chat History',
+              _HistorySection.chat => _chatHistorySection(
                 chatHistory,
+                foldersState,
               ),
               _HistorySection.code => _historySection(
                 'Code History',
@@ -192,6 +356,204 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _chatHistorySection(
+    List<AppMessage> items,
+    ChatFoldersState foldersState,
+  ) {
+    final newestFirst = [...items]
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    final pinnedMessages = newestFirst
+        .where((message) => foldersState.isPinned(message.id))
+        .toList(growable: false);
+
+    return ListView(
+      children: [
+        if (pinnedMessages.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Pinned chats'),
+                  const SizedBox(height: 10),
+                  ...pinnedMessages
+                      .take(40)
+                      .map(
+                        (message) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.push_pin_rounded),
+                          title: Text(
+                            message.content,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${message.role} | ${message.timestamp.toLocal()}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Unpin',
+                            onPressed: () => _togglePinned(message),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Chat folders')),
+                    IconButton(
+                      tooltip: 'Create folder',
+                      onPressed: _createFolderFlow,
+                      icon: const Icon(Icons.create_new_folder_outlined),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (foldersState.folders.isEmpty)
+                  const Text('No folders yet.')
+                else
+                  ...foldersState.folders.map((folder) {
+                    final folderMessages = newestFirst
+                        .where(
+                          (message) =>
+                              foldersState.folderIdForMessage(message.id) ==
+                              folder.id,
+                        )
+                        .toList(growable: false);
+                    return ExpansionTile(
+                      key: ValueKey(folder.id),
+                      leading: const Icon(Icons.folder_rounded),
+                      title: Text(folder.name),
+                      subtitle: Text('${folderMessages.length} chats'),
+                      trailing: IconButton(
+                        tooltip: 'Delete folder',
+                        onPressed: () => _deleteFolderFlow(folder),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                      children: [
+                        if (folderMessages.isEmpty)
+                          const ListTile(
+                            dense: true,
+                            title: Text('Folder is empty'),
+                          )
+                        else
+                          ...folderMessages.map(
+                            (message) => ListTile(
+                              dense: true,
+                              title: Text(
+                                message.content,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '${message.role} | ${message.timestamp.toLocal()}',
+                              ),
+                              trailing: IconButton(
+                                tooltip: 'Remove from folder',
+                                onPressed: () => _removeFromFolder(message),
+                                icon: const Icon(
+                                  Icons.remove_circle_outline_rounded,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Main Chat History'),
+                const SizedBox(height: 10),
+                if (items.isEmpty)
+                  const Text('No records yet.')
+                else
+                  ...newestFirst.take(80).map((message) {
+                    final folderId = foldersState.folderIdForMessage(
+                      message.id,
+                    );
+                    String? folderName;
+                    for (final folder in foldersState.folders) {
+                      if (folder.id == folderId) {
+                        folderName = folder.name;
+                        break;
+                      }
+                    }
+                    final isPinned = foldersState.isPinned(message.id);
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: isPinned
+                          ? const Icon(Icons.push_pin_rounded)
+                          : const SizedBox(width: 24),
+                      title: Text(
+                        message.content,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        folderName == null
+                            ? '${message.role} | ${message.timestamp.toLocal()}'
+                            : '$folderName | ${message.role} | ${message.timestamp.toLocal()}',
+                      ),
+                      trailing: PopupMenuButton<_ChatMessageAction>(
+                        onSelected: (action) {
+                          switch (action) {
+                            case _ChatMessageAction.pinToggle:
+                              _togglePinned(message);
+                              break;
+                            case _ChatMessageAction.addToFolder:
+                              _addMessageToFolderFlow(message, foldersState);
+                              break;
+                            case _ChatMessageAction.removeFromFolder:
+                              _removeFromFolder(message);
+                              break;
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: _ChatMessageAction.pinToggle,
+                            child: Text(isPinned ? 'Unpin chat' : 'Pin chat'),
+                          ),
+                          const PopupMenuItem(
+                            value: _ChatMessageAction.addToFolder,
+                            child: Text('Add to folder'),
+                          ),
+                          if (folderId != null)
+                            const PopupMenuItem(
+                              value: _ChatMessageAction.removeFromFolder,
+                              child: Text('Remove from folder'),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

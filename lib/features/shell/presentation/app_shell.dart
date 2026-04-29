@@ -7,6 +7,7 @@ import '../../../core/enums/app_mode.dart';
 import '../../../core/enums/chat_session_mode.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -61,6 +62,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     if (!isDesktop && !isTablet) {
       final sessionMode = ref.watch(chatSessionModeProvider);
+      final foldersState = ref.watch(chatFoldersProvider).value;
       return Scaffold(
         appBar: _buildMobileTopBar(context),
         drawer: _MobileModeDrawer(
@@ -68,6 +70,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           sessionMode: sessionMode,
           chatHistoryLane:
               ref.watch(chatMessageStoreProvider).value ?? const [],
+          pinnedMessageIds: foldersState?.pinnedMessageIds ?? const <String>{},
           onNavigate: (mode) {
             Navigator.of(context).pop();
             context.go(mode.route);
@@ -469,6 +472,7 @@ class _MobileModeDrawer extends StatelessWidget {
     required this.currentMode,
     required this.sessionMode,
     required this.chatHistoryLane,
+    required this.pinnedMessageIds,
     required this.onNavigate,
     required this.onClose,
     required this.onNewChat,
@@ -478,6 +482,7 @@ class _MobileModeDrawer extends StatelessWidget {
   final AppMode currentMode;
   final ChatSessionMode sessionMode;
   final List<AppMessage> chatHistoryLane;
+  final Set<String> pinnedMessageIds;
   final ValueChanged<AppMode> onNavigate;
   final void Function() onClose;
   final void Function() onNewChat;
@@ -485,6 +490,16 @@ class _MobileModeDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sortedLane = [...chatHistoryLane]
+      ..sort((a, b) {
+        final aPinned = pinnedMessageIds.contains(a.id);
+        final bPinned = pinnedMessageIds.contains(b.id);
+        if (aPinned != bPinned) {
+          return aPinned ? -1 : 1;
+        }
+        return b.timestamp.compareTo(a.timestamp);
+      });
+
     return Drawer(
       child: SafeArea(
         child: Padding(
@@ -597,13 +612,14 @@ class _MobileModeDrawer extends StatelessWidget {
                           )
                         : ListView.separated(
                             scrollDirection: Axis.horizontal,
-                            itemCount: chatHistoryLane.length.clamp(0, 20),
+                            itemCount: sortedLane.length.clamp(0, 20),
                             separatorBuilder: (_, _) =>
                                 const SizedBox(width: 8),
                             itemBuilder: (context, index) {
-                              final message = chatHistoryLane.reversed.toList(
-                                growable: false,
-                              )[index];
+                              final message = sortedLane[index];
+                              final pinned = pinnedMessageIds.contains(
+                                message.id,
+                              );
                               return Container(
                                 width: 170,
                                 padding: const EdgeInsets.symmetric(
@@ -617,11 +633,29 @@ class _MobileModeDrawer extends StatelessWidget {
                                       .surfaceContainerHighest
                                       .withValues(alpha: 0.35),
                                 ),
-                                child: Text(
-                                  message.content,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall,
+                                child: Row(
+                                  children: [
+                                    if (pinned) ...[
+                                      Icon(
+                                        Icons.push_pin_rounded,
+                                        size: 14,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        message.content,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               );
                             },
