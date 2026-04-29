@@ -72,6 +72,76 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Text('Assistant integrations'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final ok = await ref
+                            .read(assistantIntegrationServiceProvider)
+                            .requestAssistantRole();
+                        if (!context.mounted) {
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Assistant role request opened.'
+                                  : 'Assistant role unavailable on this device.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.assistant_rounded),
+                      label: const Text('Assistant role'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final granted = await ref
+                            .read(assistantIntegrationServiceProvider)
+                            .requestOverlayPermission();
+                        if (!context.mounted) {
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              granted
+                                  ? 'Overlay permission is granted.'
+                                  : 'Overlay permission screen opened.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.layers_rounded),
+                      label: const Text('Overlay permission'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        await ref
+                            .read(assistantIntegrationServiceProvider)
+                            .openOverlayPrompt();
+                      },
+                      icon: const Icon(Icons.open_in_new_rounded),
+                      label: const Text('Open prompt'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 const Text('Appearance'),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<ThemeMode>(
@@ -168,7 +238,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-Color _accentFromValue(int value) {
+dynamic _accentFromValue(int value) {
   switch (value) {
     case 0xFF1565C0:
       return Colors.blue.shade800;

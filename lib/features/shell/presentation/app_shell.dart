@@ -23,6 +23,37 @@ class _AppShellState extends ConsumerState<AppShell> {
   bool railExtended = true;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _consumeOpenRouteIntent();
+    });
+  }
+
+  Future<void> _consumeOpenRouteIntent() async {
+    if (!mounted) {
+      return;
+    }
+    final service = ref.read(assistantIntegrationServiceProvider);
+    final payload = await service.readPendingIntentPayload();
+    if (!mounted || payload == null) {
+      return;
+    }
+    if ((payload['type'] ?? '').toString() != 'open_route') {
+      return;
+    }
+    final route = (payload['route'] ?? '').toString().trim();
+    if (route.isEmpty) {
+      return;
+    }
+    await service.clearPendingIntentPayload();
+    if (!mounted) {
+      return;
+    }
+    context.go(route);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= 980;

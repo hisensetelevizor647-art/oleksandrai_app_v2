@@ -25,8 +25,12 @@ class LocalAssistantIntegrationService implements AssistantIntegrationService {
   }
 
   @override
-  Future<void> captureScreenshotFlow() async {
-    await _channel.invokeMethod('captureScreenshotFlow');
+  Future<Map<String, dynamic>?> captureScreenshotFlow() async {
+    final result = await _channel.invokeMethod<dynamic>('captureScreenshotFlow');
+    if (result is Map) {
+      return result.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
   }
 
   @override

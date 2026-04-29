@@ -1,24 +1,56 @@
 package ai.oleksandrai.app
 
+import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ResultReceiver
 import android.provider.Settings
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.NonNull
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.permission.PermissionController
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.lifecycle.lifecycleScope
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 class MainActivity : FlutterActivity() {
   private lateinit var assistantChannel: MethodChannel
   private lateinit var healthChannel: MethodChannel
+  private lateinit var widgetsChannel: MethodChannel
+  private lateinit var healthPermissionLauncher: ActivityResultLauncher<Set<String>>
+  private lateinit var screenshotLauncher: ActivityResultLauncher<Intent>
+  private var pendingHealthPermissionResult: MethodChannel.Result? = null
+  private var pendingScreenshotResult: MethodChannel.Result? = null
 
   companion object {
     private const val ASSISTANT_CHANNEL = "ai.oleksandrai.app/assistant"
     private const val HEALTH_CHANNEL = "ai.oleksandrai.app/health"
+    private const val WIDGETS_CHANNEL = "ai.oleksandrai.app/widgets"
+    private const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
     private var pendingIntentPayload: Map<String, Any?>? = null
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    registerLaunchers()
   }
 
   override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
@@ -44,13 +76,33 @@ class MainActivity : FlutterActivity() {
         }
 
         "captureScreenshotFlow" -> {
-          // Placeholder consent entry point. Full MediaProjection flow can be
-          // extended here without breaking the Flutter contract.
-          result.success(false)
+          startScreenshotCapture(result)
         }
 
         "readPendingIntentPayload" -> {
           result.success(pendingIntentPayload)
+        }
+
+        "handleProcessTextIntent" -> {
+          val args = call.arguments as? Map<*, *>
+          val text = args?.get("text")?.toString()
+          pendingIntentPayload = mapOf(
+            "type" to "process_text",
+            "text" to text,
+          )
+          result.success(true)
+        }
+
+        "handleShareIntent" -> {
+          val args = call.arguments as? Map<*, *>
+          val text = args?.get("text")?.toString()
+          val files = (args?.get("files") as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+          pendingIntentPayload = mapOf(
+            "type" to "share",
+            "text" to text,
+            "files" to files,
+          )
+          result.success(true)
         }
 
         "clearPendingIntentPayload" -> {
@@ -66,22 +118,51 @@ class MainActivity : FlutterActivity() {
     healthChannel.setMethodCallHandler { call, result ->
       when (call.method) {
         "checkAvailability" -> {
-          val available = packageManager.getLaunchIntentForPackage(
-            "com.google.android.apps.healthdata",
-          ) != null
-          result.success(available)
+          result.success(isHealthConnectAvailable())
         }
 
         "requestPermissions" -> {
-          result.success(false)
+          requestHealthPermissions(result)
         }
 
         "readSteps" -> {
-          result.success(null)
+          readSteps(result)
         }
 
         "readSleep" -> {
-          result.success(null)
+          readSleepHours(result)
+        }
+
+        else -> result.notImplemented()
+      }
+    }
+
+    widgetsChannel = MethodChannel(
+      flutterEngine.dartExecutor.binaryMessenger,
+      WIDGETS_CHANNEL,
+    )
+    widgetsChannel.setMethodCallHandler { call, result ->
+      when (call.method) {
+        "updateWidgetPayload" -> {
+          val args = call.arguments as? Map<*, *>
+          val chatSubtitle = args?.get("chat")?.toString()
+          val weatherSubtitle = args?.get("weather")?.toString()
+          val remindersSubtitle = args?.get("reminders")?.toString()
+          val healthSubtitle = args?.get("health")?.toString()
+          WidgetPayloadStore.writeSubtitles(
+            context = this,
+            chat = chatSubtitle,
+            weather = weatherSubtitle,
+            reminders = remindersSubtitle,
+            health = healthSubtitle,
+          )
+          refreshAllWidgets()
+          result.success(true)
+        }
+
+        "refreshWidgets" -> {
+          refreshAllWidgets()
+          result.success(true)
         }
 
         else -> result.notImplemented()
@@ -111,6 +192,244 @@ class MainActivity : FlutterActivity() {
     return false
   }
 
+  private fun registerLaunchers() {
+    healthPermissionLauncher = registerForActivityResult(
+      PermissionController.createRequestPermissionResultContract(),
+    ) { granted ->
+      val completed = granted.containsAll(requiredHealthPermissions())
+      pendingHealthPermissionResult?.success(completed)
+      pendingHealthPermissionResult = null
+    }
+
+    screenshotLauncher = registerForActivityResult(
+      ActivityResultContracts.StartActivityForResult(),
+    ) { response ->
+      val pending = pendingScreenshotResult ?: return@registerForActivityResult
+      if (response.resultCode != Activity.RESULT_OK || response.data == null) {
+        pending.success(
+          mapOf(
+            "captured" to false,
+            "cancelled" to true,
+          ),
+        )
+        pendingScreenshotResult = null
+        return@registerForActivityResult
+      }
+
+      val serviceIntent = Intent(this, MediaProjectionCaptureService::class.java).apply {
+        putExtra(
+          MediaProjectionCaptureService.EXTRA_RESULT_CODE,
+          response.resultCode,
+        )
+        putExtra(
+          MediaProjectionCaptureService.EXTRA_RESULT_DATA,
+          response.data,
+        )
+        putExtra(
+          MediaProjectionCaptureService.EXTRA_RESULT_RECEIVER,
+          buildScreenshotReceiver(),
+        )
+      }
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          startForegroundService(serviceIntent)
+        } else {
+          startService(serviceIntent)
+        }
+      } catch (error: Throwable) {
+        pending.error(
+          "screenshot_service_start_failed",
+          error.message ?: "Unable to start screenshot service.",
+          null,
+        )
+        pendingScreenshotResult = null
+      }
+    }
+  }
+
+  private fun buildScreenshotReceiver(): ResultReceiver {
+    return object : ResultReceiver(Handler(Looper.getMainLooper())) {
+      override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+        val pending = pendingScreenshotResult ?: return
+        val captured = resultData?.getBoolean("captured", false) ?: false
+        val cancelled = resultData?.getBoolean("cancelled", false) ?: false
+        val path = resultData?.getString("path")
+        val width = resultData?.getInt("width") ?: 0
+        val height = resultData?.getInt("height") ?: 0
+        val error = resultData?.getString("error")
+
+        pending.success(
+          mapOf(
+            "captured" to captured,
+            "cancelled" to cancelled,
+            "path" to path,
+            "width" to width,
+            "height" to height,
+            "error" to error,
+          ),
+        )
+        pendingScreenshotResult = null
+      }
+    }
+  }
+
+  private fun startScreenshotCapture(result: MethodChannel.Result) {
+    if (pendingScreenshotResult != null) {
+      result.error(
+        "screenshot_in_progress",
+        "Screenshot capture is already running.",
+        null,
+      )
+      return
+    }
+
+    val manager =
+      getSystemService(android.media.projection.MediaProjectionManager::class.java)
+        ?: run {
+          result.error("screenshot_unavailable", "MediaProjection unavailable.", null)
+          return
+        }
+
+    pendingScreenshotResult = result
+    screenshotLauncher.launch(manager.createScreenCaptureIntent())
+  }
+
+  private fun isHealthConnectAvailable(): Boolean {
+    return try {
+      HealthConnectClient.getSdkStatus(this, HEALTH_CONNECT_PACKAGE) ==
+        HealthConnectClient.SDK_AVAILABLE
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun requiredHealthPermissions(): Set<String> {
+    return setOf(
+      HealthPermission.getReadPermission(StepsRecord::class),
+      HealthPermission.getReadPermission(SleepSessionRecord::class),
+    )
+  }
+
+  private fun healthClientOrNull(): HealthConnectClient? {
+    if (!isHealthConnectAvailable()) {
+      return null
+    }
+    return try {
+      HealthConnectClient.getOrCreate(this, HEALTH_CONNECT_PACKAGE)
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun requestHealthPermissions(result: MethodChannel.Result) {
+    val client = healthClientOrNull()
+    if (client == null) {
+      result.success(false)
+      return
+    }
+
+    lifecycleScope.launch {
+      try {
+        val granted = client.permissionController.getGrantedPermissions()
+        val required = requiredHealthPermissions()
+        if (granted.containsAll(required)) {
+          result.success(true)
+          return@launch
+        }
+        if (pendingHealthPermissionResult != null) {
+          result.error(
+            "health_permissions_in_progress",
+            "Another health permissions request is already running.",
+            null,
+          )
+          return@launch
+        }
+        pendingHealthPermissionResult = result
+        healthPermissionLauncher.launch(required)
+      } catch (error: Throwable) {
+        result.error(
+          "health_permissions_failed",
+          error.message ?: "Health permission request failed.",
+          null,
+        )
+      }
+    }
+  }
+
+  private fun readSteps(result: MethodChannel.Result) {
+    val client = healthClientOrNull()
+    if (client == null) {
+      result.success(null)
+      return
+    }
+
+    lifecycleScope.launch {
+      try {
+        val granted = client.permissionController.getGrantedPermissions()
+        val required = requiredHealthPermissions()
+        if (!granted.containsAll(required)) {
+          result.success(null)
+          return@launch
+        }
+
+        val end = Instant.now()
+        val start = end.minus(1, ChronoUnit.DAYS)
+        val response = client.aggregate(
+          AggregateRequest(
+            metrics = setOf(StepsRecord.COUNT_TOTAL),
+            timeRangeFilter = TimeRangeFilter.between(start, end),
+          ),
+        )
+        val steps = response[StepsRecord.COUNT_TOTAL] ?: 0L
+        result.success(steps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+      } catch (error: Throwable) {
+        result.error(
+          "health_read_steps_failed",
+          error.message ?: "Unable to read steps.",
+          null,
+        )
+      }
+    }
+  }
+
+  private fun readSleepHours(result: MethodChannel.Result) {
+    val client = healthClientOrNull()
+    if (client == null) {
+      result.success(null)
+      return
+    }
+
+    lifecycleScope.launch {
+      try {
+        val granted = client.permissionController.getGrantedPermissions()
+        val required = requiredHealthPermissions()
+        if (!granted.containsAll(required)) {
+          result.success(null)
+          return@launch
+        }
+
+        val end = Instant.now()
+        val start = end.minus(1, ChronoUnit.DAYS)
+        val response = client.aggregate(
+          AggregateRequest(
+            metrics = setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL),
+            timeRangeFilter = TimeRangeFilter.between(start, end),
+          ),
+        )
+        val duration = response[SleepSessionRecord.SLEEP_DURATION_TOTAL]
+        val hours = duration?.toMinutes()?.toDouble()?.div(60.0) ?: 0.0
+        val rounded = (hours * 10.0).roundToInt() / 10.0
+        result.success(rounded)
+      } catch (error: Throwable) {
+        result.error(
+          "health_read_sleep_failed",
+          error.message ?: "Unable to read sleep data.",
+          null,
+        )
+      }
+    }
+  }
+
   private fun requestOverlayPermission(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
       return true
@@ -134,11 +453,38 @@ class MainActivity : FlutterActivity() {
     }
   }
 
+  private fun refreshAllWidgets() {
+    val appWidgetManager = AppWidgetManager.getInstance(this)
+    val providers = listOf(
+      Pair(ChatLauncherWidgetProvider::class.java, ChatLauncherWidgetProvider()),
+      Pair(WeatherWidgetProvider::class.java, WeatherWidgetProvider()),
+      Pair(RemindersWidgetProvider::class.java, RemindersWidgetProvider()),
+      Pair(HealthWidgetProvider::class.java, HealthWidgetProvider()),
+    )
+
+    providers.forEach { (clazz, provider) ->
+      val ids = appWidgetManager.getAppWidgetIds(ComponentName(this, clazz))
+      if (ids.isNotEmpty()) {
+        provider.onUpdate(this, appWidgetManager, ids)
+      }
+    }
+  }
+
   private fun captureIncomingIntent(intent: Intent?) {
     if (intent == null) {
       return
     }
     when (intent.action) {
+      Intent.ACTION_VIEW -> {
+        val route = intent.getStringExtra("initial_route")
+        if (!route.isNullOrBlank()) {
+          pendingIntentPayload = mapOf(
+            "type" to "open_route",
+            "route" to route,
+          )
+        }
+      }
+
       Intent.ACTION_PROCESS_TEXT -> {
         val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
         pendingIntentPayload = mapOf(

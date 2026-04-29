@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/providers/app_bootstrap_provider.dart';
@@ -13,12 +15,21 @@ class WidgetsScreen extends ConsumerStatefulWidget {
 }
 
 class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
+  static const _widgetsChannel = MethodChannel('ai.oleksandrai.app/widgets');
+
   final cityController = TextEditingController(text: 'Kyiv');
   final reminderController = TextEditingController();
-  final workoutController = TextEditingController();
+  final workoutGoalController = TextEditingController();
+
   bool weatherLoading = false;
   bool newsLoading = false;
-  int dailySteps = 0;
+  bool healthLoading = false;
+
+  bool healthAvailable = false;
+  bool healthConnected = false;
+  int stepsToday = 0;
+  double sleepHours = 0;
+  int dailyStepsGoal = 8000;
 
   Map<String, dynamic>? weather;
   List<Map<String, dynamic>> news = const [];
@@ -27,30 +38,37 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadLocalCards();
-    _loadWeather();
-    _loadNews();
+    _bootstrap();
   }
 
   @override
   void dispose() {
     cityController.dispose();
     reminderController.dispose();
-    workoutController.dispose();
+    workoutGoalController.dispose();
     super.dispose();
+  }
+
+  Future<void> _bootstrap() async {
+    await _loadLocalCards();
+    await _initHealthConnect();
+    await _loadWeather();
+    await _loadNews();
+    await _syncHomeWidgets();
   }
 
   Future<void> _loadLocalCards() async {
     final storage = ref.read(appStorageProvider);
     final rawReminders = await storage.getString('oa_widget_reminders_v1');
-    final rawSteps = await storage.getString('oa_widget_steps_v1');
+    final rawGoal = await storage.getString('oa_widget_steps_goal_v1');
     if (rawReminders != null && rawReminders.isNotEmpty) {
       final decoded = jsonDecode(rawReminders);
       if (decoded is List) {
         reminders = decoded.map((item) => item.toString()).toList();
       }
     }
-    dailySteps = int.tryParse(rawSteps ?? '0') ?? 0;
+    dailyStepsGoal = int.tryParse(rawGoal ?? '') ?? dailyStepsGoal;
+    workoutGoalController.text = '$dailyStepsGoal';
     if (mounted) {
       setState(() {});
     }
@@ -59,7 +77,127 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   Future<void> _saveLocalCards() async {
     final storage = ref.read(appStorageProvider);
     await storage.setString('oa_widget_reminders_v1', jsonEncode(reminders));
-    await storage.setString('oa_widget_steps_v1', '$dailySteps');
+    await storage.setString('oa_widget_steps_goal_v1', '$dailyStepsGoal');
+    await _syncHomeWidgets();
+  }
+
+  Future<void> _initHealthConnect() async {
+    final repo = ref.read(healthConnectRepositoryProvider);
+    healthAvailable = await repo.checkAvailability();
+    if (!healthAvailable) {
+      healthConnected = false;
+      if (mounted) {
+        setState(() {});
+      }
+      return;
+    }
+    final granted = await repo.requestPermissions();
+    healthConnected = granted;
+    if (granted) {
+      await _readHealthMetrics(showErrors: false);
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _connectHealth() async {
+    if (healthLoading) {
+      return;
+    }
+    setState(() => healthLoading = true);
+    try {
+      final repo = ref.read(healthConnectRepositoryProvider);
+      final available = await repo.checkAvailability();
+      if (!available) {
+        healthAvailable = false;
+        healthConnected = false;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Health Connect is not available.')),
+          );
+        }
+        return;
+      }
+
+      healthAvailable = true;
+      final granted = await repo.requestPermissions();
+      healthConnected = granted;
+      if (!granted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Health permissions were not granted.'),
+            ),
+          );
+        }
+        return;
+      }
+      await _readHealthMetrics(showErrors: true);
+    } finally {
+      if (mounted) {
+        setState(() => healthLoading = false);
+      }
+      await _syncHomeWidgets();
+    }
+  }
+
+  Future<void> _readHealthMetrics({required bool showErrors}) async {
+    final repo = ref.read(healthConnectRepositoryProvider);
+    try {
+      final steps = await repo.readSteps();
+      final sleep = await repo.readSleep();
+      stepsToday = steps ?? 0;
+      sleepHours = sleep ?? 0;
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (error) {
+      if (showErrors && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Health read error: $error')));
+      }
+    }
+  }
+
+  Future<void> _refreshHealth() async {
+    if (!healthConnected || healthLoading) {
+      return;
+    }
+    setState(() => healthLoading = true);
+    await _readHealthMetrics(showErrors: true);
+    if (mounted) {
+      setState(() => healthLoading = false);
+    }
+    await _syncHomeWidgets();
+  }
+
+  Future<void> _syncHomeWidgets() async {
+    final temperature = weather?['temperature'];
+    final wind = weather?['windspeed'];
+    final weatherText = weather == null
+        ? 'No weather data'
+        : '$temperature°C · $wind km/h';
+    final remindersText = reminders.isEmpty
+        ? 'No reminders'
+        : '${reminders.length} reminders';
+    final healthText = !healthAvailable
+        ? 'Health Connect unavailable'
+        : (!healthConnected
+              ? 'Tap to connect'
+              : 'Steps $stepsToday · Sleep ${sleepHours.toStringAsFixed(1)}h');
+
+    try {
+      await _widgetsChannel.invokeMethod<void>('updateWidgetPayload', {
+        'chat': 'Tap to open chat',
+        'weather': weatherText,
+        'reminders': remindersText,
+        'health': healthText,
+      });
+    } catch (_) {
+      // Ignore widget sync errors on unsupported platforms.
+    }
   }
 
   Future<void> _loadWeather() async {
@@ -117,6 +255,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
       setState(
         () => weather = decoded['current_weather'] as Map<String, dynamic>?,
       );
+      await _syncHomeWidgets();
     } catch (error) {
       if (!mounted) {
         return;
@@ -125,7 +264,9 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text('Weather error: $error')));
     } finally {
-      setState(() => weatherLoading = false);
+      if (mounted) {
+        setState(() => weatherLoading = false);
+      }
     }
   }
 
@@ -161,16 +302,25 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
         news = const [];
       });
     } finally {
-      setState(() => newsLoading = false);
+      if (mounted) {
+        setState(() => newsLoading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final progress = dailyStepsGoal <= 0
+        ? 0.0
+        : (stepsToday / dailyStepsGoal).clamp(0, 1).toDouble();
+
     return RefreshIndicator(
       onRefresh: () async {
         await _loadWeather();
         await _loadNews();
+        if (healthConnected) {
+          await _refreshHealth();
+        }
       },
       child: ListView(
         padding: const EdgeInsets.all(14),
@@ -326,8 +476,60 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                 children: [
                   const Text('Workout / Health Widget'),
                   const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        healthAvailable
+                            ? Icons.favorite_rounded
+                            : Icons.health_and_safety_outlined,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          !healthAvailable
+                              ? 'Health Connect is unavailable on this device.'
+                              : (healthConnected
+                                    ? 'Health Connect linked.'
+                                    : 'Health Connect available, tap Connect.'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      FilledButton.icon(
+                        onPressed: healthLoading ? null : _connectHealth,
+                        icon: healthLoading
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.link_rounded),
+                        label: const Text('Connect'),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed:
+                            healthLoading ||
+                                !healthConnected ||
+                                !healthAvailable
+                            ? null
+                            : _refreshHealth,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Refresh'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Steps today: $stepsToday'),
+                  Text('Sleep (last 24h): ${sleepHours.toStringAsFixed(1)} h'),
+                  const SizedBox(height: 10),
                   TextField(
-                    controller: workoutController,
+                    controller: workoutGoalController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       hintText: 'Daily steps goal',
@@ -340,18 +542,28 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                         child: FilledButton(
                           onPressed: () async {
                             final parsed =
-                                int.tryParse(workoutController.text.trim()) ??
-                                0;
-                            setState(() => dailySteps = parsed);
+                                int.tryParse(
+                                  workoutGoalController.text.trim(),
+                                ) ??
+                                dailyStepsGoal;
+                            setState(
+                              () => dailyStepsGoal = math.max(0, parsed),
+                            );
                             await _saveLocalCards();
                           },
-                          child: const Text('Update steps'),
+                          child: const Text('Save goal'),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text('Steps: $dailySteps'),
+                  LinearProgressIndicator(value: progress),
+                  const SizedBox(height: 6),
+                  Text(
+                    dailyStepsGoal <= 0
+                        ? 'Goal is not set.'
+                        : '${(progress * 100).toStringAsFixed(0)}% of goal',
+                  ),
                 ],
               ),
             ),

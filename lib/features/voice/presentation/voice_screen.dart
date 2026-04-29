@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -30,7 +33,12 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   bool muted = false;
   bool showTextPanel = false;
   bool cameraAttached = false;
+  bool screenshotAttached = false;
+  bool screenshotCapturing = false;
   bool screenAnalysisEnabled = false;
+  String? cameraImageBase64;
+  String? screenshotPath;
+  String? screenshotImageBase64;
 
   @override
   void initState() {
@@ -86,14 +94,81 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
 
   Future<void> _toggleCamera() async {
     if (cameraAttached) {
-      setState(() => cameraAttached = false);
+      setState(() {
+        cameraAttached = false;
+        cameraImageBase64 = null;
+      });
       return;
     }
     final result = await imagePicker.pickImage(source: ImageSource.camera);
     if (result == null) {
       return;
     }
-    setState(() => cameraAttached = true);
+    final bytes = await result.readAsBytes();
+    setState(() {
+      cameraAttached = true;
+      cameraImageBase64 = base64Encode(bytes);
+    });
+  }
+
+  Future<void> _captureScreenForAnalysis() async {
+    if (screenshotCapturing) {
+      return;
+    }
+    setState(() => screenshotCapturing = true);
+    try {
+      final service = ref.read(assistantIntegrationServiceProvider);
+      final capture = await service.captureScreenshotFlow();
+      if (capture == null) {
+        throw Exception('No capture result');
+      }
+      final captured = capture['captured'] == true;
+      final cancelled = capture['cancelled'] == true;
+      final path = (capture['path'] ?? '').toString();
+      final error = (capture['error'] ?? '').toString();
+
+      if (!captured || path.isEmpty) {
+        if (cancelled) {
+          if (!mounted) {
+            return;
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Screen capture cancelled.')),
+          );
+          return;
+        }
+        throw Exception(error.isEmpty ? 'Screen capture failed' : error);
+      }
+
+      final file = File(path);
+      if (!await file.exists()) {
+        throw Exception('Screenshot file not found');
+      }
+      final bytes = await file.readAsBytes();
+      setState(() {
+        screenshotPath = path;
+        screenshotAttached = true;
+        screenAnalysisEnabled = true;
+        screenshotImageBase64 = base64Encode(bytes);
+      });
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Screenshot captured for analysis.')),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Capture failed: $error')));
+    } finally {
+      if (mounted) {
+        setState(() => screenshotCapturing = false);
+      }
+    }
   }
 
   Future<void> _requestReply(String text) async {
@@ -119,6 +194,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         ref.read(selectedModelProvider),
         profiles: ref.read(modelProfilesProvider),
       );
+      final imagePayload = screenshotImageBase64 ?? cameraImageBase64;
       final prompt =
           '$text\n\nVoice settings:\nsubtitles=$subtitlesEnabled\nscreen_analysis=$screenAnalysisEnabled\ncamera_attached=$cameraAttached';
       final reply = await ref
@@ -130,6 +206,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
             systemPrompt:
                 'You are voice mode assistant. Keep responses concise and conversational.',
+            imageBase64: imagePayload,
           );
 
       setState(() => response = reply);
@@ -240,6 +317,20 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                         ),
+                      if (screenshotAttached)
+                        ListTile(
+                          leading: const Icon(Icons.screenshot_monitor_rounded),
+                          title: const Text('Screenshot attached for analysis'),
+                          subtitle: screenshotPath == null
+                              ? null
+                              : Text(
+                                  screenshotPath!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
                       if (loading)
                         const LinearProgressIndicator()
                       else
@@ -264,11 +355,13 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                   const SizedBox(width: 8),
                   IconButton.filledTonal(
                     tooltip: 'Analyze screen',
-                    onPressed: () => setState(
-                      () => screenAnalysisEnabled = !screenAnalysisEnabled,
-                    ),
+                    onPressed: screenshotCapturing
+                        ? null
+                        : _captureScreenForAnalysis,
                     icon: Icon(
-                      screenAnalysisEnabled
+                      screenshotCapturing
+                          ? Icons.hourglass_top_rounded
+                          : screenAnalysisEnabled
                           ? Icons.screen_share_rounded
                           : Icons.screen_share_outlined,
                     ),
