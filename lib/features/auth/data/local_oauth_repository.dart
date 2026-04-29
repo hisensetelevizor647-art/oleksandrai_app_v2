@@ -12,7 +12,7 @@ class LocalOAuthRepository implements AuthRepository {
     required this.storage,
     this.freeLimit = 10,
     this.googleServerClientId =
-        '1034187669203-7skeuj6labqihgurnmj57mts4okhf33q.apps.googleusercontent.com',
+        '1034187669203-7ssee2rn0ldvhv1c6q7pmrkckj9evvd6.apps.googleusercontent.com',
     GoogleSignIn? googleSignIn,
   }) : googleSignIn = googleSignIn ?? GoogleSignIn.instance;
 
