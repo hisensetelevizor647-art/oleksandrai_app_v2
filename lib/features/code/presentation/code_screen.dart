@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -80,7 +81,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen>
     }
 
     final extension = _extensionForLanguage(state.language);
-    final bytes = code.codeUnits;
+    final bytes = base64Decode(base64Encode(code.codeUnits));
     final filePath = await FilePicker.platform.saveFile(
       dialogTitle: 'Save generated code',
       fileName: 'oleksandrai_code.$extension',

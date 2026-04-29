@@ -168,7 +168,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-Object _accentFromValue(int value) {
+Color _accentFromValue(int value) {
   switch (value) {
     case 0xFF1565C0:
       return Colors.blue.shade800;
