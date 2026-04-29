@@ -11,7 +11,7 @@ class LocalOAuthRepository implements AuthRepository {
   LocalOAuthRepository({
     required this.storage,
     this.freeLimit = 10,
-    this.googleClientId =
+    this.googleServerClientId =
         '1034187669203-7skeuj6labqihgurnmj57mts4okhf33q.apps.googleusercontent.com',
     GoogleSignIn? googleSignIn,
   }) : googleSignIn = googleSignIn ?? GoogleSignIn.instance;
@@ -20,7 +20,7 @@ class LocalOAuthRepository implements AuthRepository {
 
   final AppStorage storage;
   final GoogleSignIn googleSignIn;
-  final String googleClientId;
+  final String googleServerClientId;
   final int freeLimit;
 
   OAuthProfile? _current;
@@ -53,23 +53,27 @@ class LocalOAuthRepository implements AuthRepository {
   @override
   Future<OAuthProfile?> signInGoogle() async {
     await initialize();
-    await _ensureGoogleConfigured();
-    final account = await googleSignIn.authenticate();
-    final authData = account.authentication;
-    final profile = OAuthProfile(
-      id: account.id,
-      email: account.email,
-      displayName: account.displayName ?? account.email,
-      photoUrl: account.photoUrl,
-      accessTokenMeta: <String, dynamic>{
-        'hasIdToken': authData.idToken != null,
-        'signedInAt': DateTime.now().toIso8601String(),
-        'authMethod': 'google_oauth2',
-      },
-    );
-    _current = profile;
-    await storage.setString(_profileKey, jsonEncode(profile.toJson()));
-    return profile;
+    try {
+      await _ensureGoogleConfigured();
+      final account = await googleSignIn.authenticate();
+      final authData = account.authentication;
+      final profile = OAuthProfile(
+        id: account.id,
+        email: account.email,
+        displayName: account.displayName ?? account.email,
+        photoUrl: account.photoUrl,
+        accessTokenMeta: <String, dynamic>{
+          'hasIdToken': authData.idToken != null,
+          'signedInAt': DateTime.now().toIso8601String(),
+          'authMethod': 'google_oauth2',
+        },
+      );
+      _current = profile;
+      await storage.setString(_profileKey, jsonEncode(profile.toJson()));
+      return profile;
+    } on GoogleSignInException catch (error) {
+      throw StateError(_mapGoogleError(error));
+    }
   }
 
   @override
@@ -132,9 +136,20 @@ class LocalOAuthRepository implements AuthRepository {
       return;
     }
     _googleInitialized = true;
-    await googleSignIn.initialize(
-      clientId: googleClientId,
-      serverClientId: googleClientId,
-    );
+    await googleSignIn.initialize(serverClientId: googleServerClientId);
+  }
+
+  String _mapGoogleError(GoogleSignInException error) {
+    final code = error.code.name;
+    if (code == 'clientConfigurationError' || code == 'unknown') {
+      return 'Google login configuration error. Check Android OAuth package/SHA and Web client ID.';
+    }
+    if (code == 'canceled') {
+      return 'Google sign in was cancelled.';
+    }
+    if (code == 'interrupted') {
+      return 'Google sign in was interrupted. Try again.';
+    }
+    return 'Google sign in failed: ${error.description ?? code}.';
   }
 }
