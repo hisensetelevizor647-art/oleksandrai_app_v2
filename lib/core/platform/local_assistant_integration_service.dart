@@ -1,0 +1,63 @@
+import 'package:flutter/services.dart';
+
+import '../interfaces/assistant_integration_service.dart';
+
+class LocalAssistantIntegrationService implements AssistantIntegrationService {
+  static const _channel = MethodChannel('ai.oleksandrai.app/assistant');
+
+  @override
+  Future<bool> requestAssistantRole() async {
+    final result = await _channel.invokeMethod<bool>('requestAssistantRole');
+    return result ?? false;
+  }
+
+  @override
+  Future<bool> requestOverlayPermission() async {
+    final result = await _channel.invokeMethod<bool>(
+      'requestOverlayPermission',
+    );
+    return result ?? false;
+  }
+
+  @override
+  Future<void> openOverlayPrompt() async {
+    await _channel.invokeMethod('openOverlayPrompt');
+  }
+
+  @override
+  Future<void> captureScreenshotFlow() async {
+    await _channel.invokeMethod('captureScreenshotFlow');
+  }
+
+  @override
+  Future<void> handleProcessTextIntent(String text) async {
+    await _channel.invokeMethod('handleProcessTextIntent', {'text': text});
+  }
+
+  @override
+  Future<void> handleShareIntent({
+    String? text,
+    List<String>? filePaths,
+  }) async {
+    await _channel.invokeMethod('handleShareIntent', {
+      'text': text,
+      'files': filePaths ?? const <String>[],
+    });
+  }
+
+  @override
+  Future<Map<String, dynamic>?> readPendingIntentPayload() async {
+    final result = await _channel.invokeMethod<dynamic>(
+      'readPendingIntentPayload',
+    );
+    if (result is Map) {
+      return result.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
+  }
+
+  @override
+  Future<void> clearPendingIntentPayload() async {
+    await _channel.invokeMethod('clearPendingIntentPayload');
+  }
+}

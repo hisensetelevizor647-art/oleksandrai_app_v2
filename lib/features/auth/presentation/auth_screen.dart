@@ -12,7 +12,11 @@ class AuthScreen extends ConsumerStatefulWidget {
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool loading = false;
+  bool createMode = false;
   String? error;
+
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
 
   Future<void> _signInGoogle() async {
     if (loading) {
@@ -32,8 +36,52 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     } catch (e) {
       setState(() => error = e.toString());
     } finally {
-      setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
+  }
+
+  Future<void> _submitEmail() async {
+    if (loading) {
+      return;
+    }
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => error = 'Enter email and password.');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      error = null;
+    });
+
+    try {
+      if (createMode) {
+        await ref.read(authRepositoryProvider).signUpEmail(email, password);
+      } else {
+        await ref.read(authRepositoryProvider).signInEmail(email, password);
+      }
+      await refreshAuthUser(ref);
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      setState(() => error = e.toString());
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -54,7 +102,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Google OAuth2'),
+                      const Text('Google sign in (primary)'),
                       const SizedBox(height: 10),
                       Text(
                         user == null
@@ -88,15 +136,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           icon: const Icon(Icons.logout_rounded),
                           label: const Text('Sign out'),
                         ),
-                      if (error != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -107,16 +146,48 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text('Google Cloud Console checklist'),
-                      SizedBox(height: 8),
-                      Text(
-                        '1. Enable Google Identity Services.\n'
-                        '2. Configure OAuth consent screen.\n'
-                        '3. Create Android OAuth client for package ai.oleksandrai.app.\n'
-                        '4. Add SHA-1 and SHA-256 of release keystore.\n'
-                        '5. Add app name and support email on consent screen.',
+                    children: [
+                      const Text('Email/password fallback'),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          hintText: 'name@gmail.com',
+                        ),
                       ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: passwordController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Password',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: loading ? null : _submitEmail,
+                        icon: const Icon(Icons.email_outlined),
+                        label: Text(createMode ? 'Create account' : 'Sign in'),
+                      ),
+                      TextButton(
+                        onPressed: loading
+                            ? null
+                            : () => setState(() => createMode = !createMode),
+                        child: Text(
+                          createMode
+                              ? 'Already have account? Sign in'
+                              : 'Need account? Create with email',
+                        ),
+                      ),
+                      if (error != null)
+                        Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
                     ],
                   ),
                 ),

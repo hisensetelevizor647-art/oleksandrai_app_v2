@@ -35,6 +35,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         drawer: _MobileModeDrawer(
           currentMode: widget.mode,
           sessionMode: sessionMode,
+          chatHistoryLane:
+              ref.watch(chatMessageStoreProvider).value ?? const [],
           onNavigate: (mode) {
             Navigator.of(context).pop();
             context.go(mode.route);
@@ -290,10 +292,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  authUser?.email ??
-                      'Sign in with Google OAuth2 to sync profile.',
-                ),
+                Text(authUser?.email ?? 'Sign in to unlock higher limits.'),
                 const SizedBox(height: 10),
                 Text('Used requests: $usage'),
                 Text('Limit status: ${limited ? 'limited' : 'available'}'),
@@ -438,6 +437,7 @@ class _MobileModeDrawer extends StatelessWidget {
   const _MobileModeDrawer({
     required this.currentMode,
     required this.sessionMode,
+    required this.chatHistoryLane,
     required this.onNavigate,
     required this.onClose,
     required this.onNewChat,
@@ -446,6 +446,7 @@ class _MobileModeDrawer extends StatelessWidget {
 
   final AppMode currentMode;
   final ChatSessionMode sessionMode;
+  final List<AppMessage> chatHistoryLane;
   final ValueChanged<AppMode> onNavigate;
   final void Function() onClose;
   final void Function() onNewChat;
@@ -466,25 +467,49 @@ class _MobileModeDrawer extends StatelessWidget {
                   IconButton(
                     tooltip: 'Close panel',
                     onPressed: onClose,
-                    icon: const Icon(Icons.keyboard_double_arrow_left_rounded),
+                    icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: onNewChat,
-                icon: const Icon(Icons.add_comment_outlined),
-                label: const Text('New chat'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: onTemporaryChat,
-                icon: Icon(
-                  sessionMode == ChatSessionMode.temporary
-                      ? Icons.timer
-                      : Icons.timer_outlined,
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: Theme.of(context).colorScheme.primaryContainer,
                 ),
-                label: const Text('Temporary chat'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: onNewChat,
+                        icon: const Icon(Icons.add_comment_outlined),
+                        label: const Text('New chat'),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Chat mode',
+                      icon: Icon(
+                        sessionMode == ChatSessionMode.temporary
+                            ? Icons.timer
+                            : Icons.timer_outlined,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'new') {
+                          onNewChat();
+                          return;
+                        }
+                        onTemporaryChat();
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'new', child: Text('New chat')),
+                        PopupMenuItem(
+                          value: 'temporary',
+                          child: Text('Temporary chat'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               _DrawerItem(
@@ -527,6 +552,51 @@ class _MobileModeDrawer extends StatelessWidget {
                     onTap: () => onNavigate(AppMode.images),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: SizedBox(
+                    height: 48,
+                    child: chatHistoryLane.isEmpty
+                        ? const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text('Main chat history is empty'),
+                          )
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: chatHistoryLane.length.clamp(0, 20),
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, index) {
+                              final message = chatHistoryLane.reversed.toList(
+                                growable: false,
+                              )[index];
+                              return Container(
+                                width: 170,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.35),
+                                ),
+                                child: Text(
+                                  message.content,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ),
               ),
               const Spacer(),
               _DrawerItem(

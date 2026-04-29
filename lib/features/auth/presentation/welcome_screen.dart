@@ -46,27 +46,27 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 560),
           child: Card(
             margin: const EdgeInsets.all(20),
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Welcome to OleksandrAi',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 10),
-                  const Text('Select app language'),
+                  const Text('Choose app language'),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
                     segments: const [
                       ButtonSegment(value: 'en', label: Text('English')),
-                      ButtonSegment(value: 'uk', label: Text('Українська')),
-                      ButtonSegment(value: 'sk', label: Text('Slovenčina')),
+                      ButtonSegment(value: 'uk', label: Text('??????????')),
+                      ButtonSegment(value: 'sk', label: Text('Slovencina')),
                     ],
                     selected: {language},
                     onSelectionChanged: (selection) {
@@ -78,7 +78,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    'You can register now or skip and continue in guest mode.',
+                    'Register now or skip and continue in guest mode.',
                   ),
                   const SizedBox(height: 14),
                   FilledButton.icon(

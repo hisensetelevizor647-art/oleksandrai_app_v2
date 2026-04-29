@@ -1,1 +1,8 @@
-enum ComposerAttachmentAction { camera, gallery, files, learn }
+enum ComposerAttachmentAction {
+  camera,
+  gallery,
+  files,
+  learn,
+  addLink,
+  toggleImageMode,
+}

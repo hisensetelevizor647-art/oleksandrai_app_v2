@@ -80,18 +80,22 @@ class _CodeScreenState extends ConsumerState<CodeScreen>
     }
 
     final extension = _extensionForLanguage(state.language);
+    final bytes = code.codeUnits;
     final filePath = await FilePicker.platform.saveFile(
       dialogTitle: 'Save generated code',
       fileName: 'oleksandrai_code.$extension',
       type: FileType.custom,
       allowedExtensions: [extension],
+      bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
     );
 
     if (filePath == null) {
       return;
     }
 
-    await File(filePath).writeAsString(code);
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      await File(filePath).writeAsString(code);
+    }
     if (!mounted) {
       return;
     }

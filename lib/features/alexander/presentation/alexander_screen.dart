@@ -114,21 +114,18 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
   }
 
   List<_TestQuestion> _parseQuestions(String raw) {
-    try {
-      final cleaned = raw.trim();
-      final decoded = jsonDecode(cleaned);
-      if (decoded is List) {
-        final parsed = decoded
-            .whereType<Map<String, dynamic>>()
-            .map(_TestQuestion.fromJson)
-            .where((q) => q.options.length >= 2)
-            .toList(growable: false);
-        if (parsed.isNotEmpty) {
-          return parsed;
-        }
+    final variants = <String>[
+      raw.trim(),
+      _extractJsonArray(raw),
+      _stripCodeFence(raw),
+      _extractJsonArray(_stripCodeFence(raw)),
+    ].where((item) => item.isNotEmpty).toList(growable: false);
+
+    for (final candidate in variants) {
+      final parsed = _tryParseQuestionList(candidate);
+      if (parsed.isNotEmpty) {
+        return parsed;
       }
-    } catch (_) {
-      // fallback below
     }
     return [
       _TestQuestion(
@@ -137,6 +134,39 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
         correctIndex: 0,
       ),
     ];
+  }
+
+  List<_TestQuestion> _tryParseQuestionList(String candidate) {
+    try {
+      final decoded = jsonDecode(candidate);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .map(_TestQuestion.fromJson)
+            .where((q) => q.options.length >= 2)
+            .toList(growable: false);
+      }
+    } catch (_) {
+      return const [];
+    }
+    return const [];
+  }
+
+  String _stripCodeFence(String input) {
+    return input
+        .replaceAll('```json', '')
+        .replaceAll('```JSON', '')
+        .replaceAll('```', '')
+        .trim();
+  }
+
+  String _extractJsonArray(String input) {
+    final first = input.indexOf('[');
+    final last = input.lastIndexOf(']');
+    if (first == -1 || last == -1 || last <= first) {
+      return '';
+    }
+    return input.substring(first, last + 1).trim();
   }
 
   int _score() {
@@ -218,13 +248,17 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
                 leading: const Icon(Icons.download_rounded),
                 title: const Text('Save HTML'),
                 onTap: () async {
+                  final bytes = utf8.encode(html);
                   final path = await FilePicker.platform.saveFile(
                     dialogTitle: 'Save test result html',
                     fileName: 'oleksandrai_test_result.html',
                     type: FileType.custom,
                     allowedExtensions: const ['html'],
+                    bytes: (Platform.isAndroid || Platform.isIOS)
+                        ? bytes
+                        : null,
                   );
-                  if (path != null) {
+                  if (path != null && !Platform.isAndroid && !Platform.isIOS) {
                     await File(path).writeAsString(html);
                   }
                   if (context.mounted) {
@@ -255,7 +289,7 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
         '<li><b>${_escapeHtml(q.question)}</b><br/>'
         'Your answer: ${_escapeHtml(selectedLabel)}<br/>'
         'Correct answer: ${_escapeHtml(correct)}<br/>'
-        '<span style=\"color:${ok ? 'green' : 'red'}\">${ok ? 'Correct' : 'Wrong'}</span>'
+        '<span style="color:${ok ? 'green' : 'red'}">${ok ? 'Correct' : 'Wrong'}</span>'
         '</li><hr/>',
       );
     }
@@ -410,9 +444,11 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
                           color: highlightCorrect
-                              ? Colors.green.withValues(alpha: 0.12)
+                              ? Theme.of(context).colorScheme.tertiaryContainer
+                                    .withValues(alpha: 0.5)
                               : highlightWrong
-                              ? Colors.red.withValues(alpha: 0.12)
+                              ? Theme.of(context).colorScheme.errorContainer
+                                    .withValues(alpha: 0.6)
                               : null,
                         ),
                         child: RadioListTile<int>(
@@ -435,7 +471,6 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
                         isCorrect ? 'Correct' : 'Wrong',
                         style: TextStyle(
                           color: isCorrect ? Colors.green : Colors.red,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                   ],
@@ -453,7 +488,7 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
                 children: [
                   Text(
                     'Result: $score / ${questions.length}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(),
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
@@ -477,10 +512,7 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
         Row(
           children: [
             const Expanded(
-              child: Text(
-                'Saved tests (local device)',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+              child: Text('Saved tests (local device)', style: TextStyle()),
             ),
             IconButton.filledTonal(
               onPressed: _deleteAllSaved,

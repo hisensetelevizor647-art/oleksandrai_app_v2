@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -68,18 +69,23 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   ChatSessionMode previousSessionMode = ChatSessionMode.persistent;
   int observedResetCounter = 0;
   CancelToken? activeCancelToken;
+  Timer? thinkingTimer;
+  int thinkingSeconds = 0;
+  bool oldModelsExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _loadTemplates();
     inputController.addListener(_onInputChanged);
+    _consumePendingAssistantIntent();
   }
 
   @override
   void dispose() {
     inputController.removeListener(_onInputChanged);
     activeCancelToken?.cancel('dispose');
+    thinkingTimer?.cancel();
     inputController.dispose();
     inputFocusNode.dispose();
     scrollController.dispose();
@@ -114,6 +120,31 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     } catch (_) {
       // Keep defaults when JSON payload is malformed.
     }
+  }
+
+  Future<void> _consumePendingAssistantIntent() async {
+    if (!widget.enableTemporaryChat) {
+      return;
+    }
+    final service = ref.read(assistantIntegrationServiceProvider);
+    final payload = await service.readPendingIntentPayload();
+    if (payload == null) {
+      return;
+    }
+    final text = (payload['text'] ?? '').toString().trim();
+    final files = payload['files'];
+    final fileCount = files is List ? files.length : 0;
+    final prefix = fileCount > 0 ? '[Shared files: $fileCount]\n' : '';
+    if (text.isNotEmpty || fileCount > 0) {
+      inputController.text = '$prefix$text'.trim();
+      inputController.selection = TextSelection.collapsed(
+        offset: inputController.text.length,
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    }
+    await service.clearPendingIntentPayload();
   }
 
   @override
@@ -223,7 +254,32 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 Center(child: Text('Error loading messages: $error')),
           ),
         ),
-        const Divider(height: 1),
+        const SizedBox(height: 4),
+        if (sending)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: Theme.of(
+                  context,
+                ).colorScheme.secondaryContainer.withValues(alpha: 0.4),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Thinking... ${thinkingSeconds}s'),
+                ],
+              ),
+            ),
+          ),
         if (widget.allowImageGenerationInChat && imageModeEnabled)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -249,40 +305,46 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               ),
             ),
           ),
-        _ComposerPanel(
-          compactMode: compactMode,
-          sending: sending,
-          attachments: attachments,
-          editingMessageId: editingMessageId,
-          imageModeEnabled: imageModeEnabled,
-          inputController: inputController,
-          inputFocusNode: inputFocusNode,
-          actionState: actionState,
-          modelProfiles: modelProfiles,
-          selectedModelId: safeModelId,
-          selectedUltraPower: safeUltraPower,
-          ultraPowerOptions: ultraPowers,
-          onPickAttachments: _showAttachmentPicker,
-          onRemoveAttachment: _removeAttachment,
-          onCancelEdit: () {
-            setState(() => editingMessageId = null);
-            inputController.clear();
-          },
-          onActionPressed: () => _handlePrimaryAction(actionState),
-          onOpenLearn: widget.enableLearnShortcut ? _showLearnModal : null,
-          onOpenVoiceMode: () => context.push('/voice'),
-          onToggleImageMode: widget.allowImageGenerationInChat
-              ? () => setState(() => imageModeEnabled = !imageModeEnabled)
-              : null,
-          onModelChanged: (value) {
-            ref.read(selectedModelProvider.notifier).state = value;
-            ref.read(parityStorageProvider).setAiMode(value);
-          },
-          onUltraPowerChanged: (value) {
-            ref.read(selectedUltraPowerProvider.notifier).state = value;
-            ref.read(parityStorageProvider).setUltraPowerLevel(value);
-          },
-          onExpandEditor: _showFullscreenEditor,
+        Padding(
+          padding: EdgeInsets.fromLTRB(12, 8, 12, compactMode ? 8 : 12),
+          child: Material(
+            elevation: 8,
+            borderRadius: BorderRadius.circular(24),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: _ComposerPanel(
+              compactMode: compactMode,
+              sending: sending,
+              attachments: attachments,
+              editingMessageId: editingMessageId,
+              imageModeEnabled: imageModeEnabled,
+              inputController: inputController,
+              inputFocusNode: inputFocusNode,
+              actionState: actionState,
+              modelProfiles: modelProfiles,
+              selectedModelId: safeModelId,
+              selectedUltraPower: safeUltraPower,
+              ultraPowerOptions: ultraPowers,
+              onPickAttachments: _showAttachmentPicker,
+              onRemoveAttachment: _removeAttachment,
+              onCancelEdit: () {
+                setState(() => editingMessageId = null);
+                inputController.clear();
+              },
+              onActionPressed: () => _handlePrimaryAction(actionState),
+              onOpenLearn: widget.enableLearnShortcut ? _showLearnModal : null,
+              onOpenVoiceMode: () => context.push('/voice'),
+              onModelMenuTap: _showModelPicker,
+              onModelChanged: (value) {
+                ref.read(selectedModelProvider.notifier).state = value;
+                ref.read(parityStorageProvider).setAiMode(value);
+              },
+              onUltraPowerChanged: (value) {
+                ref.read(selectedUltraPowerProvider.notifier).state = value;
+                ref.read(parityStorageProvider).setUltraPowerLevel(value);
+              },
+              onExpandEditor: _showFullscreenEditor,
+            ),
+          ),
         ),
       ],
     );
@@ -399,6 +461,28 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 onTap: () =>
                     Navigator.of(context).pop(_AttachmentMenuAction.files),
               ),
+              if (widget.allowImageGenerationInChat)
+                ListTile(
+                  leading: Icon(
+                    imageModeEnabled
+                        ? Icons.image_not_supported_outlined
+                        : Icons.image_search_outlined,
+                  ),
+                  title: Text(
+                    imageModeEnabled
+                        ? 'Disable image generation mode'
+                        : 'Enable image generation mode',
+                  ),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pop(_AttachmentMenuAction.toggleImageMode),
+                ),
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: const Text('Add link for analysis'),
+                onTap: () =>
+                    Navigator.of(context).pop(_AttachmentMenuAction.addLink),
+              ),
             ],
           ),
         );
@@ -415,9 +499,57 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       case _AttachmentMenuAction.files:
         await _pickFile();
         break;
+      case _AttachmentMenuAction.toggleImageMode:
+        setState(() => imageModeEnabled = !imageModeEnabled);
+        break;
+      case _AttachmentMenuAction.addLink:
+        await _promptForLink();
+        break;
       case null:
         break;
     }
+  }
+
+  Future<void> _promptForLink() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Add link'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: 'https://example.com/article',
+            ),
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(context).pop(controller.text.trim()),
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+
+    final link = result?.trim() ?? '';
+    if (link.isEmpty) {
+      return;
+    }
+    final next = inputController.text.trim();
+    inputController.text = next.isEmpty ? link : '$next\n$link';
+    inputController.selection = TextSelection.collapsed(
+      offset: inputController.text.length,
+    );
+    inputFocusNode.requestFocus();
   }
 
   Future<void> _pickImageFromCamera() async {
@@ -656,6 +788,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     setState(() {
       sending = true;
       regeneratingAssistantId = regenerateAssistantId;
+      thinkingSeconds = 0;
+    });
+    thinkingTimer?.cancel();
+    thinkingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !sending) {
+        return;
+      }
+      setState(() => thinkingSeconds += 1);
     });
 
     Future<void> patchAssistantContent(String value) async {
@@ -743,10 +883,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     } catch (error) {
       await patchAssistantContent('Request failed: $error');
     } finally {
+      thinkingTimer?.cancel();
       setState(() {
         sending = false;
         regeneratingAssistantId = null;
         activeCancelToken = null;
+        thinkingSeconds = 0;
       });
       await Future<void>.delayed(const Duration(milliseconds: 80));
       if (scrollController.hasClients) {
@@ -757,6 +899,100 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         );
       }
     }
+  }
+
+  Future<void> _showModelPicker() async {
+    final profiles = ref.read(modelProfilesProvider);
+    final selectedId = ref.read(selectedModelProvider);
+    final modern = profiles
+        .where(
+          (profile) =>
+              profile.id.endsWith('-3') ||
+              profile.id == 'jules' ||
+              profile.id == 'design-1-2',
+        )
+        .toList(growable: false);
+    final old = profiles
+        .where(
+          (profile) =>
+              profile.id == 'pro' ||
+              profile.id == 'flash' ||
+              profile.id == 'thinking',
+        )
+        .toList(growable: false);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                children: [
+                  const ListTile(title: Text('Select model')),
+                  ...modern.map(
+                    (profile) => ListTile(
+                      leading: Icon(
+                        profile.id == selectedId
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                      ),
+                      title: Text(profile.displayName),
+                      subtitle: Text(profile.id),
+                      onTap: () {
+                        ref.read(selectedModelProvider.notifier).state =
+                            profile.id;
+                        ref.read(parityStorageProvider).setAiMode(profile.id);
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+                  if (old.isNotEmpty)
+                    ListTile(
+                      leading: Icon(
+                        oldModelsExpanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                      ),
+                      title: const Text('Use old models'),
+                      onTap: () {
+                        setModalState(() {
+                          oldModelsExpanded = !oldModelsExpanded;
+                        });
+                      },
+                    ),
+                  if (oldModelsExpanded)
+                    ...old.map(
+                      (profile) => ListTile(
+                        contentPadding: const EdgeInsets.only(
+                          left: 30,
+                          right: 8,
+                        ),
+                        leading: Icon(
+                          profile.id == selectedId
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                        ),
+                        title: Text(profile.displayName),
+                        subtitle: Text(profile.id),
+                        onTap: () {
+                          ref.read(selectedModelProvider.notifier).state =
+                              profile.id;
+                          ref.read(parityStorageProvider).setAiMode(profile.id);
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _showLearnModal() async {
@@ -846,11 +1082,11 @@ class _ComposerPanel extends StatelessWidget {
     required this.onCancelEdit,
     required this.onActionPressed,
     required this.onModelChanged,
+    required this.onModelMenuTap,
     required this.onUltraPowerChanged,
     required this.onExpandEditor,
     this.onOpenLearn,
     this.onOpenVoiceMode,
-    this.onToggleImageMode,
   });
 
   final bool compactMode;
@@ -870,11 +1106,11 @@ class _ComposerPanel extends StatelessWidget {
   final void Function() onCancelEdit;
   final Future<void> Function() onActionPressed;
   final ValueChanged<String> onModelChanged;
+  final Future<void> Function() onModelMenuTap;
   final ValueChanged<String> onUltraPowerChanged;
   final Future<void> Function() onExpandEditor;
   final Future<void> Function()? onOpenLearn;
   final void Function()? onOpenVoiceMode;
-  final void Function()? onToggleImageMode;
 
   @override
   Widget build(BuildContext context) {
@@ -884,7 +1120,7 @@ class _ComposerPanel extends StatelessWidget {
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 10, 12, compactMode ? 8 : 12),
+      padding: EdgeInsets.fromLTRB(14, 10, 14, compactMode ? 10 : 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -893,9 +1129,7 @@ class _ComposerPanel extends StatelessWidget {
               const Spacer(),
               IconButton(
                 tooltip: 'Expand editor',
-                onPressed: () {
-                  onExpandEditor();
-                },
+                onPressed: onExpandEditor,
                 icon: const Icon(Icons.open_in_full_rounded),
               ),
             ],
@@ -920,7 +1154,18 @@ class _ComposerPanel extends StatelessWidget {
                 ],
               ),
             ),
-          if (attachments.isNotEmpty)
+          TextField(
+            controller: inputController,
+            focusNode: inputFocusNode,
+            minLines: compactMode ? 2 : 3,
+            maxLines: compactMode ? 5 : 8,
+            decoration: const InputDecoration(
+              hintText: 'Write your message...',
+            ),
+            onSubmitted: (_) => onActionPressed(),
+          ),
+          if (attachments.isNotEmpty) ...[
+            const SizedBox(height: 8),
             SizedBox(
               height: 52,
               child: ListView.separated(
@@ -941,85 +1186,27 @@ class _ComposerPanel extends StatelessWidget {
                 },
               ),
             ),
-          if (attachments.isNotEmpty) const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 8),
           Row(
             children: [
               IconButton(
                 tooltip: 'Add attachment',
-                onPressed: sending
-                    ? null
-                    : () {
-                        onPickAttachments();
-                      },
+                onPressed: sending ? null : onPickAttachments,
                 icon: const Icon(Icons.add_rounded),
               ),
               IconButton(
                 tooltip: 'Learn',
-                onPressed: sending || onOpenLearn == null
-                    ? null
-                    : () {
-                        onOpenLearn!();
-                      },
-                icon: const Icon(Icons.menu_book_outlined),
+                onPressed: sending || onOpenLearn == null ? null : onOpenLearn,
+                icon: const Icon(Icons.school_rounded),
               ),
-              if (onToggleImageMode != null)
-                IconButton(
-                  tooltip: 'Image mode',
-                  onPressed: sending ? null : onToggleImageMode,
-                  color: imageModeEnabled
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                  icon: const Icon(Icons.image_search_outlined),
-                ),
               Expanded(
-                child: PopupMenuButton<String>(
-                  enabled: !sending,
-                  onSelected: onModelChanged,
-                  itemBuilder: (context) {
-                    return modelProfiles
-                        .map(
-                          (profile) => PopupMenuItem(
-                            value: profile.id,
-                            child: Row(
-                              children: [
-                                if (profile.id == selectedModelId)
-                                  const Icon(Icons.check_rounded, size: 16)
-                                else
-                                  const SizedBox(width: 16),
-                                const SizedBox(width: 8),
-                                Text(profile.displayName),
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList(growable: false);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            selected.displayName,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.expand_more_rounded, size: 18),
-                      ],
-                    ),
+                child: OutlinedButton.icon(
+                  onPressed: sending ? null : onModelMenuTap,
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(
+                    selected.displayName,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
@@ -1027,7 +1214,7 @@ class _ComposerPanel extends StatelessWidget {
               IconButton(
                 tooltip: 'Voice mode',
                 onPressed: sending ? null : onOpenVoiceMode,
-                icon: const Icon(Icons.mic_none_rounded),
+                icon: const Icon(Icons.graphic_eq_rounded),
               ),
               const SizedBox(width: 4),
               _ActionButton(state: actionState, onPressed: onActionPressed),
@@ -1054,17 +1241,6 @@ class _ComposerPanel extends StatelessWidget {
                     },
             ),
           ],
-          const SizedBox(height: 8),
-          TextField(
-            controller: inputController,
-            focusNode: inputFocusNode,
-            minLines: compactMode ? 1 : 2,
-            maxLines: compactMode ? 4 : 6,
-            decoration: const InputDecoration(
-              hintText: 'Write your message...',
-            ),
-            onSubmitted: (_) => onActionPressed(),
-          ),
         ],
       ),
     );
@@ -1226,4 +1402,4 @@ class _PickedAttachment {
   final bool isImage;
 }
 
-enum _AttachmentMenuAction { camera, gallery, files }
+enum _AttachmentMenuAction { camera, gallery, files, toggleImageMode, addLink }

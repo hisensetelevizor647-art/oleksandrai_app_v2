@@ -23,6 +23,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     'yandex': 'https://yandex.com/search/?text={q}',
     'startpage': 'https://www.startpage.com/sp/search?query={q}',
   };
+  static const engineHome = <String, String>{
+    'google': 'https://www.google.com',
+    'duckduckgo': 'https://duckduckgo.com',
+    'bing': 'https://www.bing.com',
+    'yandex': 'https://yandex.com',
+    'startpage': 'https://www.startpage.com',
+  };
 
   String currentEngine = 'google';
   String currentUrl = 'https://www.google.com';
@@ -35,6 +42,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     super.initState();
     final engine = ref.read(selectedSearchEngineProvider);
     currentEngine = engines.containsKey(engine) ? engine : 'google';
+    currentUrl = engineHome[currentEngine] ?? 'https://www.google.com';
 
     webController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -196,6 +204,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   setState(() => currentEngine = value);
                   ref.read(selectedSearchEngineProvider.notifier).state = value;
                   ref.read(parityStorageProvider).setSearchEngine(value);
+                  queryController.clear();
+                  final home = engineHome[value] ?? 'https://www.google.com';
+                  webController.loadRequest(Uri.parse(home));
                 },
               ),
               const SizedBox(width: 8),

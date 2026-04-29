@@ -19,7 +19,7 @@ class OleksandrAiApp extends ConsumerWidget {
         final router = ref.watch(appRouterProvider);
         final themeMode = ref.watch(themeModeProvider);
         final showWelcome = ref.watch(showWelcomeProvider);
-        final accent = Color(ref.watch(accentColorProvider));
+        final accent = _accentFromValue(ref.watch(accentColorProvider));
 
         return DynamicColorBuilder(
           builder: (lightDynamic, darkDynamic) {
@@ -70,5 +70,23 @@ class OleksandrAiApp extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+Object _accentFromValue(int value) {
+  switch (value) {
+    case 0xFF1565C0:
+      return Colors.blue.shade800;
+    case 0xFF2E7D32:
+      return Colors.green.shade800;
+    case 0xFF6A1B9A:
+      return Colors.purple.shade800;
+    case 0xFFEF6C00:
+      return Colors.orange.shade800;
+    case 0xFF00897B:
+      return Colors.teal.shade600;
+    case 0xFF000000:
+    default:
+      return Colors.black;
   }
 }

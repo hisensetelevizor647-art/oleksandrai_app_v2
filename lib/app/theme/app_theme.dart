@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'oa_theme_tokens.dart';
 
-ThemeData buildLightTheme({ColorScheme? dynamicScheme, Color? seedColor}) {
+ThemeData buildLightTheme({ColorScheme? dynamicScheme, seedColor}) {
   return _buildTheme(
     brightness: Brightness.light,
     dynamicScheme: dynamicScheme,
@@ -10,7 +10,7 @@ ThemeData buildLightTheme({ColorScheme? dynamicScheme, Color? seedColor}) {
   );
 }
 
-ThemeData buildDarkTheme({ColorScheme? dynamicScheme, Color? seedColor}) {
+ThemeData buildDarkTheme({ColorScheme? dynamicScheme, seedColor}) {
   return _buildTheme(
     brightness: Brightness.dark,
     dynamicScheme: dynamicScheme,
@@ -21,7 +21,7 @@ ThemeData buildDarkTheme({ColorScheme? dynamicScheme, Color? seedColor}) {
 ThemeData _buildTheme({
   required Brightness brightness,
   ColorScheme? dynamicScheme,
-  Color? seedColor,
+  seedColor,
 }) {
   final fallbackScheme = ColorScheme.fromSeed(
     seedColor: seedColor ?? Colors.black,

@@ -256,47 +256,39 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                      label: const Text('Close voice'),
+                  IconButton.filledTonal(
+                    tooltip: 'Close voice',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: 'Analyze screen',
+                    onPressed: () => setState(
+                      () => screenAnalysisEnabled = !screenAnalysisEnabled,
+                    ),
+                    icon: Icon(
+                      screenAnalysisEnabled
+                          ? Icons.screen_share_rounded
+                          : Icons.screen_share_outlined,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => setState(
-                        () => screenAnalysisEnabled = !screenAnalysisEnabled,
-                      ),
-                      icon: Icon(
-                        screenAnalysisEnabled
-                            ? Icons.screen_share_rounded
-                            : Icons.screen_share_outlined,
-                      ),
-                      label: const Text('Analyze screen'),
+                  IconButton.filled(
+                    tooltip: listening ? 'Stop mic' : 'Mic',
+                    onPressed: _toggleMic,
+                    icon: Icon(
+                      listening ? Icons.stop_rounded : Icons.mic_rounded,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _toggleMic,
-                      icon: Icon(
-                        listening ? Icons.stop_rounded : Icons.mic_rounded,
-                      ),
-                      label: Text(listening ? 'Stop mic' : 'Mic'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _toggleCamera,
-                      icon: Icon(
-                        cameraAttached
-                            ? Icons.photo_camera_rounded
-                            : Icons.photo_camera_outlined,
-                      ),
-                      label: Text(cameraAttached ? 'Remove cam' : 'Camera'),
+                  IconButton.filledTonal(
+                    tooltip: cameraAttached ? 'Remove camera photo' : 'Camera',
+                    onPressed: _toggleCamera,
+                    icon: Icon(
+                      cameraAttached
+                          ? Icons.photo_camera_rounded
+                          : Icons.photo_camera_outlined,
                     ),
                   ),
                 ],

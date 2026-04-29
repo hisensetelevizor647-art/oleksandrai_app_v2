@@ -122,7 +122,7 @@ class _StudioTab extends StatelessWidget {
   const _StudioTab({required this.files, required this.onOpenTestStudio});
 
   final List<PlatformFile> files;
-  final VoidCallback onOpenTestStudio;
+  final void Function() onOpenTestStudio;
 
   @override
   Widget build(BuildContext context) {

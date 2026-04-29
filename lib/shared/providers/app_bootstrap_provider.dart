@@ -7,6 +7,8 @@ import '../../core/enums/chat_session_mode.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/interfaces/app_storage.dart';
 import '../../core/interfaces/auth_repository.dart';
+import '../../core/interfaces/assistant_integration_service.dart';
+import '../../core/interfaces/health_connect_repository.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../core/models/oauth_profile.dart';
 import '../../core/network/retrying_http_client.dart';
@@ -15,12 +17,21 @@ import '../../core/parity/parity_manifest_loader.dart';
 import '../../core/parity/ui_logic_matrix.dart';
 import '../../core/parity/web_parity_manifest.dart';
 import '../../core/routing/mode_router.dart';
+import '../../core/platform/local_assistant_integration_service.dart';
+import '../../core/platform/local_health_connect_repository.dart';
 import '../../core/storage/local_app_storage.dart';
 import '../../core/storage/parity_storage.dart';
 import '../../features/auth/data/local_oauth_repository.dart';
 import '../models/api_settings.dart';
 
 final appStorageProvider = Provider<AppStorage>((ref) => LocalAppStorage());
+final assistantIntegrationServiceProvider =
+    Provider<AssistantIntegrationService>(
+      (ref) => LocalAssistantIntegrationService(),
+    );
+final healthConnectRepositoryProvider = Provider<HealthConnectRepository>(
+  (ref) => LocalHealthConnectRepository(),
+);
 
 final parityStorageProvider = Provider<ParityStorage>(
   (ref) => ParityStorage(ref.read(appStorageProvider)),

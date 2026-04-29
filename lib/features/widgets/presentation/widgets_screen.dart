@@ -14,15 +14,20 @@ class WidgetsScreen extends ConsumerStatefulWidget {
 
 class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   final cityController = TextEditingController(text: 'Kyiv');
+  final reminderController = TextEditingController();
+  final workoutController = TextEditingController();
   bool weatherLoading = false;
   bool newsLoading = false;
+  int dailySteps = 0;
 
   Map<String, dynamic>? weather;
   List<Map<String, dynamic>> news = const [];
+  List<String> reminders = const [];
 
   @override
   void initState() {
     super.initState();
+    _loadLocalCards();
     _loadWeather();
     _loadNews();
   }
@@ -30,7 +35,31 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   @override
   void dispose() {
     cityController.dispose();
+    reminderController.dispose();
+    workoutController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadLocalCards() async {
+    final storage = ref.read(appStorageProvider);
+    final rawReminders = await storage.getString('oa_widget_reminders_v1');
+    final rawSteps = await storage.getString('oa_widget_steps_v1');
+    if (rawReminders != null && rawReminders.isNotEmpty) {
+      final decoded = jsonDecode(rawReminders);
+      if (decoded is List) {
+        reminders = decoded.map((item) => item.toString()).toList();
+      }
+    }
+    dailySteps = int.tryParse(rawSteps ?? '0') ?? 0;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _saveLocalCards() async {
+    final storage = ref.read(appStorageProvider);
+    await storage.setString('oa_widget_reminders_v1', jsonEncode(reminders));
+    await storage.setString('oa_widget_steps_v1', '$dailySteps');
   }
 
   Future<void> _loadWeather() async {
@@ -227,6 +256,106 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Reminders Widget'),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: reminderController,
+                          decoration: const InputDecoration(
+                            hintText: 'Add reminder...',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: () async {
+                          final value = reminderController.text.trim();
+                          if (value.isEmpty) {
+                            return;
+                          }
+                          setState(() {
+                            reminders = [value, ...reminders].take(20).toList();
+                            reminderController.clear();
+                          });
+                          await _saveLocalCards();
+                        },
+                        icon: const Icon(Icons.add_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (reminders.isEmpty)
+                    const Text('No reminders yet.')
+                  else
+                    ...reminders.map(
+                      (item) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.checklist_rounded),
+                        title: Text(item),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () async {
+                            setState(() {
+                              reminders = [...reminders]..remove(item);
+                            });
+                            await _saveLocalCards();
+                          },
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Workout / Health Widget'),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: workoutController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      hintText: 'Daily steps goal',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () async {
+                            final parsed =
+                                int.tryParse(workoutController.text.trim()) ??
+                                0;
+                            setState(() => dailySteps = parsed);
+                            await _saveLocalCards();
+                          },
+                          child: const Text('Update steps'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text('Steps: $dailySteps'),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -262,4 +391,3 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     return const {};
   }
 }
-

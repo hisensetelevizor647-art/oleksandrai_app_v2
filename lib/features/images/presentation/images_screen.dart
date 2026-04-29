@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +37,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   String selectedStyle = '';
   String selectedAspect = '1:1';
+  String selectedRotation = '0°';
   CameraDevice preferredCamera = CameraDevice.rear;
   bool loading = false;
   bool stopRequested = false;
@@ -184,7 +184,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
     final next = <_AttachedAsset>[];
     for (final file in result.files) {
-      Uint8List? bytes = file.bytes;
+      List<int>? bytes = file.bytes;
       if (bytes == null && file.path != null) {
         try {
           bytes = await File(file.path!).readAsBytes();
@@ -226,6 +226,8 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
       final imageModel = options.contains(ref.read(selectedImageModelProvider))
           ? ref.read(selectedImageModelProvider)
           : options.first;
+      final styleHint = selectedStyle.isEmpty ? '' : '\nStyle: $selectedStyle';
+      final rotationHint = '\nRotation: $selectedRotation';
 
       final attachmentHint = attachments.isEmpty
           ? ''
@@ -233,7 +235,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
       final url = await ref
           .read(aiProviderClientProvider)
           .generateImage(
-            prompt: '$prompt$attachmentHint',
+            prompt: '$prompt$styleHint$rotationHint$attachmentHint',
             imageModel: imageModel,
             style: selectedStyle,
             aspectRatio: selectedAspect,
@@ -283,16 +285,20 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception('HTTP ${response.statusCode}');
       }
+      final bytes = response.bodyBytes;
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save image',
         fileName: 'oleksandrai_${record.id}.png',
         type: FileType.custom,
         allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
       );
       if (path == null) {
         return;
       }
-      await File(path).writeAsBytes(response.bodyBytes);
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(path).writeAsBytes(bytes);
+      }
       if (!mounted) {
         return;
       }
@@ -439,6 +445,22 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: selectedRotation,
+                decoration: const InputDecoration(labelText: 'Rotation'),
+                items: const [
+                  DropdownMenuItem(value: '0°', child: Text('0°')),
+                  DropdownMenuItem(value: '90°', child: Text('90°')),
+                  DropdownMenuItem(value: '180°', child: Text('180°')),
+                  DropdownMenuItem(value: '270°', child: Text('270°')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => selectedRotation = value);
+                  }
+                },
+              ),
               if (attachments.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 SizedBox(
@@ -509,7 +531,6 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                   itemBuilder: (context, index) {
                     final record = history[index];
                     return Card(
-                      clipBehavior: Clip.antiAlias,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -666,7 +687,7 @@ class _AttachedAsset {
   });
 
   final String name;
-  final Uint8List bytes;
+  final List<int> bytes;
   final bool isImage;
 }
 

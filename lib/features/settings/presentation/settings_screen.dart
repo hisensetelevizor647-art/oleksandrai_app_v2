@@ -117,7 +117,7 @@ class SettingsScreen extends ConsumerWidget {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: Color(color),
+                              color: _accentFromValue(color),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 width: selected ? 3 : 1.2,
@@ -149,8 +149,8 @@ class SettingsScreen extends ConsumerWidget {
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'en', label: Text('English')),
-                    ButtonSegment(value: 'uk', label: Text('Українська')),
-                    ButtonSegment(value: 'sk', label: Text('Slovenčina')),
+                    ButtonSegment(value: 'uk', label: Text('??????????')),
+                    ButtonSegment(value: 'sk', label: Text('Slovencina')),
                   ],
                   selected: {language},
                   onSelectionChanged: (selection) async {
@@ -165,5 +165,23 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+Object _accentFromValue(int value) {
+  switch (value) {
+    case 0xFF1565C0:
+      return Colors.blue.shade800;
+    case 0xFF2E7D32:
+      return Colors.green.shade800;
+    case 0xFF6A1B9A:
+      return Colors.purple.shade800;
+    case 0xFFEF6C00:
+      return Colors.orange.shade800;
+    case 0xFF00897B:
+      return Colors.teal.shade600;
+    case 0xFF000000:
+    default:
+      return Colors.black;
   }
 }

@@ -54,16 +54,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception('HTTP ${response.statusCode}');
       }
+      final bytes = response.bodyBytes;
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save image',
         fileName: 'oleksandrai_history_${record.id}.png',
         type: FileType.custom,
         allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
       );
       if (path == null) {
         return;
       }
-      await File(path).writeAsBytes(response.bodyBytes);
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(path).writeAsBytes(bytes);
+      }
       if (!mounted) {
         return;
       }
@@ -257,7 +261,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     itemBuilder: (context, index) {
                       final item = imageHistory[index];
                       return Card(
-                        clipBehavior: Clip.antiAlias,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
