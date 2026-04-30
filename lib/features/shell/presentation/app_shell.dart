@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/oa_theme_tokens.dart';
+import '../../../core/localization/app_strings.dart';
 import '../../../core/enums/app_mode.dart';
 import '../../../core/enums/chat_session_mode.dart';
 import '../../../shared/models/app_message.dart';
+import '../../../shared/models/chat_folders_state.dart';
+import '../../../shared/models/chat_thread.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
+import '../../../shared/providers/chat_threads_provider.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.mode, required this.child});
@@ -62,15 +66,21 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     if (!isDesktop && !isTablet) {
       final sessionMode = ref.watch(chatSessionModeProvider);
-      final foldersState = ref.watch(chatFoldersProvider).value;
+      final appLanguage = ref.watch(appLanguageProvider);
+      final foldersState =
+          ref.watch(chatFoldersProvider).value ?? ChatFoldersState.empty;
+      final chatThreadsState =
+          ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
       return Scaffold(
         appBar: _buildMobileTopBar(context),
         drawer: _MobileModeDrawer(
           currentMode: widget.mode,
           sessionMode: sessionMode,
-          chatHistoryLane:
-              ref.watch(chatMessageStoreProvider).value ?? const [],
-          pinnedMessageIds: foldersState?.pinnedMessageIds ?? const <String>{},
+          chatThreads: chatThreadsState.threads,
+          activeThreadId: chatThreadsState.activeThreadId,
+          pinnedThreadIds: foldersState.pinnedMessageIds,
+          foldersState: foldersState,
+          appLanguage: appLanguage,
           onNavigate: (mode) {
             Navigator.of(context).pop();
             context.go(mode.route);
@@ -79,6 +89,55 @@ class _AppShellState extends ConsumerState<AppShell> {
           onNewChat: () async {
             Navigator.of(context).pop();
             await _handleNewChat(context);
+          },
+          onOpenThread: (threadId) async {
+            Navigator.of(context).pop();
+            await ref
+                .read(chatThreadsProvider.notifier)
+                .activateThread(threadId);
+            if (!mounted) {
+              return;
+            }
+            context.go(AppMode.chat.route);
+          },
+          onTogglePinnedThread: (threadId) async {
+            await ref.read(chatFoldersProvider.notifier).togglePinned(threadId);
+          },
+          onDeleteThread: (threadId) async {
+            await ref.read(chatThreadsProvider.notifier).deleteThread(threadId);
+          },
+          onCreateProjectFolder: (name) async {
+            await ref.read(chatFoldersProvider.notifier).createFolder(name);
+          },
+          onAssignThreadToFolder: (threadId, folderId) async {
+            await ref
+                .read(chatFoldersProvider.notifier)
+                .assignMessageToFolder(messageId: threadId, folderId: folderId);
+          },
+          onRemoveThreadFromFolder: (threadId) async {
+            await ref
+                .read(chatFoldersProvider.notifier)
+                .removeMessageFromFolder(threadId);
+          },
+          onDeleteProjectFolder: (folderId) async {
+            await ref.read(chatFoldersProvider.notifier).deleteFolder(folderId);
+          },
+          onPinThreadToHome: (threadId, title) async {
+            final ok = await ref
+                .read(assistantIntegrationServiceProvider)
+                .createPinnedChatShortcut(threadId: threadId, title: title);
+            if (!context.mounted) {
+              return;
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  ok
+                      ? 'Chat shortcut pin request sent.'
+                      : 'Unable to pin shortcut on this device.',
+                ),
+              ),
+            );
           },
           onTemporaryChat: () {
             ref.read(chatSessionModeProvider.notifier).state =
@@ -364,12 +423,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Future<void> _handleNewChat(BuildContext context) async {
     final sessionMode = ref.read(chatSessionModeProvider);
-    if (sessionMode == ChatSessionMode.persistent) {
-      await ref.read(chatMessageStoreProvider.notifier).clear();
+    if (sessionMode == ChatSessionMode.temporary) {
+      ref.read(chatSessionModeProvider.notifier).state =
+          ChatSessionMode.persistent;
+      ref.read(chatResetCounterProvider.notifier).state++;
+      await ref.read(chatThreadsProvider.notifier).startNewThread();
+    } else {
+      await ref.read(chatThreadsProvider.notifier).startNewThread();
     }
-    ref.read(chatSessionModeProvider.notifier).state =
-        ChatSessionMode.persistent;
-    ref.read(chatResetCounterProvider.notifier).state++;
 
     if (!mounted) {
       return;
@@ -471,34 +532,63 @@ class _MobileModeDrawer extends StatelessWidget {
   const _MobileModeDrawer({
     required this.currentMode,
     required this.sessionMode,
-    required this.chatHistoryLane,
-    required this.pinnedMessageIds,
+    required this.chatThreads,
+    required this.activeThreadId,
+    required this.pinnedThreadIds,
+    required this.foldersState,
+    required this.appLanguage,
     required this.onNavigate,
     required this.onClose,
     required this.onNewChat,
+    required this.onOpenThread,
+    required this.onTogglePinnedThread,
+    required this.onDeleteThread,
+    required this.onCreateProjectFolder,
+    required this.onAssignThreadToFolder,
+    required this.onRemoveThreadFromFolder,
+    required this.onDeleteProjectFolder,
+    required this.onPinThreadToHome,
     required this.onTemporaryChat,
   });
 
   final AppMode currentMode;
   final ChatSessionMode sessionMode;
-  final List<AppMessage> chatHistoryLane;
-  final Set<String> pinnedMessageIds;
+  final List<ChatThread> chatThreads;
+  final String activeThreadId;
+  final Set<String> pinnedThreadIds;
+  final ChatFoldersState foldersState;
+  final String appLanguage;
   final ValueChanged<AppMode> onNavigate;
   final void Function() onClose;
   final void Function() onNewChat;
+  final Future<void> Function(String threadId) onOpenThread;
+  final Future<void> Function(String threadId) onTogglePinnedThread;
+  final Future<void> Function(String threadId) onDeleteThread;
+  final Future<void> Function(String folderName) onCreateProjectFolder;
+  final Future<void> Function(String threadId, String folderId)
+  onAssignThreadToFolder;
+  final Future<void> Function(String threadId) onRemoveThreadFromFolder;
+  final Future<void> Function(String folderId) onDeleteProjectFolder;
+  final Future<void> Function(String threadId, String title) onPinThreadToHome;
   final void Function() onTemporaryChat;
 
   @override
   Widget build(BuildContext context) {
-    final sortedLane = [...chatHistoryLane]
+    final t = (String key) => AppStrings.of(key, appLanguage);
+    final sortedThreads = [...chatThreads]
       ..sort((a, b) {
-        final aPinned = pinnedMessageIds.contains(a.id);
-        final bPinned = pinnedMessageIds.contains(b.id);
+        final aPinned = pinnedThreadIds.contains(a.id);
+        final bPinned = pinnedThreadIds.contains(b.id);
         if (aPinned != bPinned) {
           return aPinned ? -1 : 1;
         }
-        return b.timestamp.compareTo(a.timestamp);
+        return b.updatedAt.compareTo(a.updatedAt);
       });
+    final unassignedThreads = sortedThreads
+        .where(
+          (thread) => !foldersState.messageFolderById.containsKey(thread.id),
+        )
+        .toList(growable: false);
 
     return Drawer(
       child: SafeArea(
@@ -529,11 +619,11 @@ class _MobileModeDrawer extends StatelessWidget {
                       child: TextButton.icon(
                         onPressed: onNewChat,
                         icon: const Icon(Icons.add_comment_outlined),
-                        label: const Text('New chat'),
+                        label: Text(t('sidebar_new_chat')),
                       ),
                     ),
                     PopupMenuButton<String>(
-                      tooltip: 'Chat mode',
+                      tooltip: t('sidebar_chat_mode'),
                       icon: Icon(
                         sessionMode == ChatSessionMode.temporary
                             ? Icons.timer
@@ -546,11 +636,14 @@ class _MobileModeDrawer extends StatelessWidget {
                         }
                         onTemporaryChat();
                       },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'new', child: Text('New chat')),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'new',
+                          child: Text(t('sidebar_new_chat')),
+                        ),
                         PopupMenuItem(
                           value: 'temporary',
-                          child: Text('Temporary chat'),
+                          child: Text(t('sidebar_temporary_chat')),
                         ),
                       ],
                     ),
@@ -560,19 +653,19 @@ class _MobileModeDrawer extends StatelessWidget {
               const SizedBox(height: 14),
               _DrawerItem(
                 icon: Icons.auto_awesome_rounded,
-                label: 'OleksandrTest',
+                label: t('sidebar_oleksandr_test'),
                 active: currentMode == AppMode.alexander,
                 onTap: () => onNavigate(AppMode.alexander),
               ),
               _DrawerItem(
                 icon: Icons.code_rounded,
-                label: 'Code Studio',
+                label: t('sidebar_code_studio'),
                 active: currentMode == AppMode.code,
                 onTap: () => onNavigate(AppMode.code),
               ),
               _DrawerItem(
                 icon: Icons.history_rounded,
-                label: 'History',
+                label: t('sidebar_history'),
                 active: currentMode == AppMode.history,
                 onTap: () => onNavigate(AppMode.history),
               ),
@@ -600,73 +693,87 @@ class _MobileModeDrawer extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: SizedBox(
-                    height: 48,
-                    child: chatHistoryLane.isEmpty
-                        ? const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text('Main chat history is empty'),
-                          )
-                        : ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: sortedLane.length.clamp(0, 20),
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 8),
-                            itemBuilder: (context, index) {
-                              final message = sortedLane[index];
-                              final pinned = pinnedMessageIds.contains(
-                                message.id,
-                              );
-                              return Container(
-                                width: 170,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerHighest
-                                      .withValues(alpha: 0.35),
-                                ),
-                                child: Row(
-                                  children: [
-                                    if (pinned) ...[
-                                      Icon(
-                                        Icons.push_pin_rounded,
-                                        size: 14,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    Expanded(
-                                      child: Text(
-                                        message.content,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
+              Expanded(
+                child: ListView(
+                  children: [
+                    Text(
+                      t('sidebar_chat_history'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    if (unassignedThreads.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(t('sidebar_no_chats')),
+                      )
+                    else
+                      ...unassignedThreads.map(
+                        (thread) => _ThreadTile(
+                          thread: thread,
+                          active: thread.id == activeThreadId,
+                          pinned: pinnedThreadIds.contains(thread.id),
+                          onOpen: () => onOpenThread(thread.id),
+                          onTogglePinned: () => onTogglePinnedThread(thread.id),
+                          onDelete: () => onDeleteThread(thread.id),
+                          onAddToFolder: () => _showAssignFolderSheet(
+                            context: context,
+                            threadId: thread.id,
                           ),
-                  ),
+                          onPinHome: () =>
+                              onPinThreadToHome(thread.id, thread.title),
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t('sidebar_projects'),
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: t('sidebar_create_project'),
+                          onPressed: () => _showCreateFolderDialog(context),
+                          icon: const Icon(Icons.create_new_folder_outlined),
+                        ),
+                      ],
+                    ),
+                    if (foldersState.folders.isEmpty)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          AppStrings.of('sidebar_no_chats', appLanguage),
+                        ),
+                      )
+                    else
+                      ...foldersState.folders.map(
+                        (folder) => _ProjectFolderTile(
+                          folder: folder,
+                          threads: sortedThreads
+                              .where(
+                                (thread) =>
+                                    foldersState.messageFolderById[thread.id] ==
+                                    folder.id,
+                              )
+                              .toList(growable: false),
+                          activeThreadId: activeThreadId,
+                          pinnedThreadIds: pinnedThreadIds,
+                          onOpenThread: onOpenThread,
+                          onTogglePinnedThread: onTogglePinnedThread,
+                          onRemoveThreadFromFolder: onRemoveThreadFromFolder,
+                          onDeleteFolder: () =>
+                              onDeleteProjectFolder(folder.id),
+                          onPinThreadToHome: onPinThreadToHome,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 10),
               _DrawerItem(
                 icon: Icons.settings_outlined,
-                label: 'Settings',
+                label: t('sidebar_settings'),
                 active: currentMode == AppMode.settings,
                 onTap: () => onNavigate(AppMode.settings),
               ),
@@ -674,6 +781,258 @@ class _MobileModeDrawer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _showCreateFolderDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(AppStrings.of('sidebar_create_project', appLanguage)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Project name'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(AppStrings.of('common_cancel', appLanguage)),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(controller.text.trim()),
+              child: Text(AppStrings.of('common_create', appLanguage)),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    final safeName = name?.trim() ?? '';
+    if (safeName.isEmpty) {
+      return;
+    }
+    await onCreateProjectFolder(safeName);
+  }
+
+  Future<void> _showAssignFolderSheet({
+    required BuildContext context,
+    required String threadId,
+  }) async {
+    final folderId = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Add to project')),
+              ...foldersState.folders.map(
+                (folder) => ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(folder.name),
+                  onTap: () => Navigator.of(sheetContext).pop(folder.id),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.create_new_folder_outlined),
+                title: const Text('Create new project'),
+                onTap: () => Navigator.of(sheetContext).pop('__create__'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (folderId == null || folderId.isEmpty) {
+      return;
+    }
+    if (folderId == '__create__') {
+      await _showCreateFolderDialog(context);
+      return;
+    }
+    await onAssignThreadToFolder(threadId, folderId);
+  }
+}
+
+class _ThreadTile extends StatelessWidget {
+  const _ThreadTile({
+    required this.thread,
+    required this.active,
+    required this.pinned,
+    required this.onOpen,
+    required this.onTogglePinned,
+    required this.onDelete,
+    required this.onAddToFolder,
+    required this.onPinHome,
+  });
+
+  final ChatThread thread;
+  final bool active;
+  final bool pinned;
+  final Future<void> Function() onOpen;
+  final Future<void> Function() onTogglePinned;
+  final Future<void> Function() onDelete;
+  final Future<void> Function() onAddToFolder;
+  final Future<void> Function() onPinHome;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: pinned
+          ? const Icon(Icons.push_pin_rounded, size: 18)
+          : const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+      title: Text(thread.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        thread.preview.isEmpty ? 'No messages yet' : thread.preview,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      tileColor: active
+          ? Theme.of(
+              context,
+            ).colorScheme.secondaryContainer.withValues(alpha: 0.45)
+          : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onTap: () {
+        onOpen();
+      },
+      trailing: PopupMenuButton<String>(
+        onSelected: (value) {
+          if (value == 'pin') {
+            onTogglePinned();
+            return;
+          }
+          if (value == 'folder') {
+            onAddToFolder();
+            return;
+          }
+          if (value == 'pin_home') {
+            onPinHome();
+            return;
+          }
+          if (value == 'delete') {
+            onDelete();
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin')),
+          const PopupMenuItem(value: 'folder', child: Text('Add to project')),
+          const PopupMenuItem(
+            value: 'pin_home',
+            child: Text('Pin to home screen'),
+          ),
+          const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProjectFolderTile extends StatelessWidget {
+  const _ProjectFolderTile({
+    required this.folder,
+    required this.threads,
+    required this.activeThreadId,
+    required this.pinnedThreadIds,
+    required this.onOpenThread,
+    required this.onTogglePinnedThread,
+    required this.onRemoveThreadFromFolder,
+    required this.onDeleteFolder,
+    required this.onPinThreadToHome,
+  });
+
+  final ChatFolder folder;
+  final List<ChatThread> threads;
+  final String activeThreadId;
+  final Set<String> pinnedThreadIds;
+  final Future<void> Function(String threadId) onOpenThread;
+  final Future<void> Function(String threadId) onTogglePinnedThread;
+  final Future<void> Function(String threadId) onRemoveThreadFromFolder;
+  final Future<void> Function() onDeleteFolder;
+  final Future<void> Function(String threadId, String title) onPinThreadToHome;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+      childrenPadding: const EdgeInsets.only(left: 10, right: 4),
+      leading: const Icon(Icons.folder_rounded, size: 18),
+      title: Text(folder.name),
+      subtitle: Text('${threads.length} chats'),
+      trailing: IconButton(
+        tooltip: 'Delete project',
+        onPressed: () {
+          onDeleteFolder();
+        },
+        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+      ),
+      children: [
+        if (threads.isEmpty)
+          const ListTile(dense: true, title: Text('No chats in project'))
+        else
+          ...threads.map(
+            (thread) => ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+              leading: pinnedThreadIds.contains(thread.id)
+                  ? const Icon(Icons.push_pin_rounded, size: 16)
+                  : const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+              title: Text(
+                thread.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                thread.preview.isEmpty ? 'No messages yet' : thread.preview,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              selected: thread.id == activeThreadId,
+              onTap: () {
+                onOpenThread(thread.id);
+              },
+              trailing: PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'pin') {
+                    onTogglePinnedThread(thread.id);
+                    return;
+                  }
+                  if (value == 'remove') {
+                    onRemoveThreadFromFolder(thread.id);
+                    return;
+                  }
+                  if (value == 'pin_home') {
+                    onPinThreadToHome(thread.id, thread.title);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'pin',
+                    child: Text(
+                      pinnedThreadIds.contains(thread.id) ? 'Unpin' : 'Pin',
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'remove',
+                    child: Text('Remove from project'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'pin_home',
+                    child: Text('Pin to home screen'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

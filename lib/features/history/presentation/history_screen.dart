@@ -1,23 +1,45 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/models/chat_folders_state.dart';
+import '../../../shared/models/chat_thread.dart';
 import '../../../shared/models/image_history_record.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
+import '../../../shared/providers/chat_threads_provider.dart';
 
 enum _HistorySection { chat, code, learn, images }
 
-enum _ChatMessageAction { pinToggle, addToFolder, removeFromFolder }
+enum _ChatMessageAction { pinToggle, pinHome, addToFolder, removeFromFolder }
+
+class _DeepHistoryResult {
+  const _DeepHistoryResult({
+    required this.section,
+    required this.title,
+    required this.snippet,
+    required this.route,
+    required this.leadingIcon,
+    this.threadId,
+    this.timestamp,
+  });
+
+  final _HistorySection section;
+  final String title;
+  final String snippet;
+  final String route;
+  final IconData leadingIcon;
+  final String? threadId;
+  final DateTime? timestamp;
+}
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -28,13 +50,22 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   _HistorySection section = _HistorySection.chat;
+  final historySearchController = TextEditingController();
   List<ImageHistoryRecord> imageHistory = const [];
   String _lastSyncedIdsKey = '';
+  bool searchOpen = false;
+  String searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _loadImageHistory();
+  }
+
+  @override
+  void dispose() {
+    historySearchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadImageHistory() async {
@@ -55,11 +86,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   Future<void> _saveImage(ImageHistoryRecord record) async {
     try {
-      final response = await http.get(Uri.parse(record.url));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('HTTP ${response.statusCode}');
+      final response = await Dio().get<List<int>>(
+        record.url,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      if (response.statusCode == null ||
+          response.statusCode! < 200 ||
+          response.statusCode! >= 300) {
+        throw Exception('HTTP ${response.statusCode ?? 'unknown'}');
       }
-      final bytes = response.bodyBytes;
+      final bytes = response.data ?? const <int>[];
+      if (bytes.isEmpty) {
+        throw Exception('No image bytes returned');
+      }
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save image',
         fileName: 'oleksandrai_history_${record.id}.png',
@@ -147,8 +186,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  void _syncChatMetadata(List<AppMessage> chatHistory) {
-    final ids = chatHistory.map((message) => message.id).join('|');
+  void _syncChatMetadata(List<ChatThread> chatThreads) {
+    final ids = chatThreads.map((thread) => thread.id).join('|');
     if (ids == _lastSyncedIdsKey) {
       return;
     }
@@ -156,18 +195,36 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     Future<void>.microtask(() async {
       await ref
           .read(chatFoldersProvider.notifier)
-          .purgeMissingMessageIds(chatHistory.map((item) => item.id).toSet());
+          .purgeMissingMessageIds(chatThreads.map((item) => item.id).toSet());
     });
   }
 
-  Future<void> _togglePinned(AppMessage message) async {
-    await ref.read(chatFoldersProvider.notifier).togglePinned(message.id);
+  Future<void> _togglePinnedThread(String threadId) async {
+    await ref.read(chatFoldersProvider.notifier).togglePinned(threadId);
   }
 
-  Future<void> _removeFromFolder(AppMessage message) async {
+  Future<void> _removeFromFolder(String threadId) async {
     await ref
         .read(chatFoldersProvider.notifier)
-        .removeMessageFromFolder(message.id);
+        .removeMessageFromFolder(threadId);
+  }
+
+  Future<void> _pinThreadToHome(ChatThread thread) async {
+    final ok = await ref
+        .read(assistantIntegrationServiceProvider)
+        .createPinnedChatShortcut(threadId: thread.id, title: thread.title);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Chat shortcut pin request sent.'
+              : 'Unable to pin shortcut on this device.',
+        ),
+      ),
+    );
   }
 
   Future<String?> _showCreateFolderDialog() async {
@@ -208,8 +265,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     await ref.read(chatFoldersProvider.notifier).createFolder(name);
   }
 
-  Future<void> _addMessageToFolderFlow(
-    AppMessage message,
+  Future<void> _addThreadToFolderFlow(
+    ChatThread thread,
     ChatFoldersState foldersState,
   ) async {
     if (foldersState.folders.isEmpty) {
@@ -218,6 +275,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         return;
       }
       await ref.read(chatFoldersProvider.notifier).createFolder(name);
+    }
+    if (!mounted) {
+      return;
     }
 
     final current = ref.read(chatFoldersProvider).value ?? foldersState;
@@ -267,13 +327,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       }
       await ref
           .read(chatFoldersProvider.notifier)
-          .assignMessageToFolder(messageId: message.id, folderId: created.id);
+          .assignMessageToFolder(messageId: thread.id, folderId: created.id);
       return;
     }
 
     await ref
         .read(chatFoldersProvider.notifier)
-        .assignMessageToFolder(messageId: message.id, folderId: folderId);
+        .assignMessageToFolder(messageId: thread.id, folderId: folderId);
   }
 
   Future<void> _deleteFolderFlow(ChatFolder folder) async {
@@ -304,7 +364,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final chatHistory =
+    final chatThreadsState =
+        ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
+    final chatThreads = [...chatThreadsState.threads]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final activeChatMessages =
         ref.watch(chatMessageStoreProvider).value ?? const <AppMessage>[];
     final codeHistory =
         ref.watch(codeMessageStoreProvider).value ?? const <AppMessage>[];
@@ -313,12 +377,80 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final foldersState =
         ref.watch(chatFoldersProvider).value ?? ChatFoldersState.empty;
 
-    _syncChatMetadata(chatHistory);
+    final filteredChatThreads = chatThreads
+        .where(
+          (thread) =>
+              _containsSearch(thread.title) || _containsSearch(thread.preview),
+        )
+        .toList(growable: false);
+    final filteredCodeHistory = codeHistory
+        .where((message) => _containsSearch(message.content))
+        .toList(growable: false);
+    final filteredLearnHistory = learnHistory
+        .where((message) => _containsSearch(message.content))
+        .toList(growable: false);
+    final filteredImageHistory = imageHistory
+        .where(
+          (record) =>
+              _containsSearch(record.prompt) || _containsSearch(record.url),
+        )
+        .toList(growable: false);
+    final filteredMainChatMessages = activeChatMessages
+        .where((message) => _containsSearch(message.content))
+        .toList(growable: false);
+    final deepResults = _buildDeepResults(
+      query: searchQuery,
+      chatThreads: chatThreads,
+      codeHistory: codeHistory,
+      learnHistory: learnHistory,
+      imageHistory: imageHistory,
+    );
+
+    _syncChatMetadata(chatThreads);
 
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: searchOpen
+                    ? TextField(
+                        controller: historySearchController,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          hintText: 'Search history...',
+                        ),
+                        onChanged: (value) {
+                          setState(() => searchQuery = value.trim());
+                        },
+                      )
+                    : Text(
+                        'History',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+              ),
+              IconButton(
+                tooltip: searchOpen ? 'Close search' : 'Search',
+                onPressed: () {
+                  setState(() {
+                    if (searchOpen) {
+                      searchOpen = false;
+                      searchQuery = '';
+                      historySearchController.clear();
+                      return;
+                    }
+                    searchOpen = true;
+                  });
+                },
+                icon: Icon(
+                  searchOpen ? Icons.close_rounded : Icons.search_rounded,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           SegmentedButton<_HistorySection>(
             segments: const [
               ButtonSegment(value: _HistorySection.chat, label: Text('Chat')),
@@ -338,21 +470,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
           const SizedBox(height: 10),
           Expanded(
-            child: switch (section) {
-              _HistorySection.chat => _chatHistorySection(
-                chatHistory,
-                foldersState,
-              ),
-              _HistorySection.code => _historySection(
-                'Code History',
-                codeHistory,
-              ),
-              _HistorySection.learn => _historySection(
-                'Learn History',
-                learnHistory,
-              ),
-              _HistorySection.images => _imageSection(chatHistory),
-            },
+            child: searchQuery.trim().isNotEmpty
+                ? _deepSearchSection(deepResults)
+                : switch (section) {
+                    _HistorySection.chat => _chatHistorySection(
+                      filteredChatThreads,
+                      foldersState,
+                      chatThreadsState.activeThreadId,
+                    ),
+                    _HistorySection.code => _historySection(
+                      'Code History',
+                      filteredCodeHistory,
+                    ),
+                    _HistorySection.learn => _historySection(
+                      'Learn History',
+                      filteredLearnHistory,
+                    ),
+                    _HistorySection.images => _imageSection(
+                      filteredMainChatMessages,
+                      filteredImageHistory,
+                    ),
+                  },
           ),
         ],
       ),
@@ -360,18 +498,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _chatHistorySection(
-    List<AppMessage> items,
+    List<ChatThread> items,
     ChatFoldersState foldersState,
+    String activeThreadId,
   ) {
-    final newestFirst = [...items]
-      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    final pinnedMessages = newestFirst
-        .where((message) => foldersState.isPinned(message.id))
+    final pinnedThreads = items
+        .where((thread) => foldersState.isPinned(thread.id))
         .toList(growable: false);
 
     return ListView(
       children: [
-        if (pinnedMessages.isNotEmpty)
+        if (pinnedThreads.isNotEmpty)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -380,26 +517,53 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 children: [
                   const Text('Pinned chats'),
                   const SizedBox(height: 10),
-                  ...pinnedMessages
+                  ...pinnedThreads
                       .take(40)
                       .map(
-                        (message) => ListTile(
+                        (thread) => ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.push_pin_rounded),
                           title: Text(
-                            message.content,
+                            thread.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${message.role} | ${message.timestamp.toLocal()}',
+                            thread.preview.isEmpty
+                                ? 'No messages yet'
+                                : thread.preview,
                           ),
-                          trailing: IconButton(
-                            tooltip: 'Unpin',
-                            onPressed: () => _togglePinned(message),
-                            icon: const Icon(Icons.close_rounded),
+                          trailing: PopupMenuButton<_ChatMessageAction>(
+                            onSelected: (action) async {
+                              if (action == _ChatMessageAction.pinToggle) {
+                                await _togglePinnedThread(thread.id);
+                                return;
+                              }
+                              if (action == _ChatMessageAction.pinHome) {
+                                await _pinThreadToHome(thread);
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: _ChatMessageAction.pinToggle,
+                                child: Text('Unpin'),
+                              ),
+                              PopupMenuItem(
+                                value: _ChatMessageAction.pinHome,
+                                child: Text('Pin to home screen'),
+                              ),
+                            ],
                           ),
+                          onTap: () async {
+                            await ref
+                                .read(chatThreadsProvider.notifier)
+                                .activateThread(thread.id);
+                            if (!mounted) {
+                              return;
+                            }
+                            context.go('/chat');
+                          },
                         ),
                       ),
                 ],
@@ -427,10 +591,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   const Text('No folders yet.')
                 else
                   ...foldersState.folders.map((folder) {
-                    final folderMessages = newestFirst
+                    final folderThreads = items
                         .where(
-                          (message) =>
-                              foldersState.folderIdForMessage(message.id) ==
+                          (thread) =>
+                              foldersState.folderIdForMessage(thread.id) ==
                               folder.id,
                         )
                         .toList(growable: false);
@@ -438,36 +602,74 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       key: ValueKey(folder.id),
                       leading: const Icon(Icons.folder_rounded),
                       title: Text(folder.name),
-                      subtitle: Text('${folderMessages.length} chats'),
+                      subtitle: Text('${folderThreads.length} chats'),
                       trailing: IconButton(
                         tooltip: 'Delete folder',
                         onPressed: () => _deleteFolderFlow(folder),
                         icon: const Icon(Icons.delete_outline_rounded),
                       ),
                       children: [
-                        if (folderMessages.isEmpty)
+                        if (folderThreads.isEmpty)
                           const ListTile(
                             dense: true,
                             title: Text('Folder is empty'),
                           )
                         else
-                          ...folderMessages.map(
-                            (message) => ListTile(
+                          ...folderThreads.map(
+                            (thread) => ListTile(
                               dense: true,
                               title: Text(
-                                message.content,
+                                thread.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
-                                '${message.role} | ${message.timestamp.toLocal()}',
+                                thread.preview.isEmpty
+                                    ? 'No messages yet'
+                                    : thread.preview,
                               ),
-                              trailing: IconButton(
-                                tooltip: 'Remove from folder',
-                                onPressed: () => _removeFromFolder(message),
-                                icon: const Icon(
-                                  Icons.remove_circle_outline_rounded,
-                                ),
+                              selected: thread.id == activeThreadId,
+                              onTap: () async {
+                                await ref
+                                    .read(chatThreadsProvider.notifier)
+                                    .activateThread(thread.id);
+                                if (!mounted) {
+                                  return;
+                                }
+                                context.go('/chat');
+                              },
+                              trailing: PopupMenuButton<String>(
+                                onSelected: (value) async {
+                                  if (value == 'remove') {
+                                    await _removeFromFolder(thread.id);
+                                    return;
+                                  }
+                                  if (value == 'pin') {
+                                    await _togglePinnedThread(thread.id);
+                                    return;
+                                  }
+                                  if (value == 'pin_home') {
+                                    await _pinThreadToHome(thread);
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text('Remove from folder'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'pin',
+                                    child: Text(
+                                      foldersState.isPinned(thread.id)
+                                          ? 'Unpin'
+                                          : 'Pin',
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'pin_home',
+                                    child: Text('Pin to home screen'),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -489,10 +691,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 if (items.isEmpty)
                   const Text('No records yet.')
                 else
-                  ...newestFirst.take(80).map((message) {
-                    final folderId = foldersState.folderIdForMessage(
-                      message.id,
-                    );
+                  ...items.take(80).map((thread) {
+                    final folderId = foldersState.folderIdForMessage(thread.id);
                     String? folderName;
                     for (final folder in foldersState.folders) {
                       if (folder.id == folderId) {
@@ -500,7 +700,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         break;
                       }
                     }
-                    final isPinned = foldersState.isPinned(message.id);
+                    final isPinned = foldersState.isPinned(thread.id);
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
@@ -508,26 +708,41 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ? const Icon(Icons.push_pin_rounded)
                           : const SizedBox(width: 24),
                       title: Text(
-                        message.content,
+                        thread.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
                         folderName == null
-                            ? '${message.role} | ${message.timestamp.toLocal()}'
-                            : '$folderName | ${message.role} | ${message.timestamp.toLocal()}',
+                            ? (thread.preview.isEmpty
+                                  ? 'No messages yet'
+                                  : thread.preview)
+                            : '$folderName | ${thread.preview.isEmpty ? 'No messages yet' : thread.preview}',
                       ),
+                      selected: thread.id == activeThreadId,
+                      onTap: () async {
+                        await ref
+                            .read(chatThreadsProvider.notifier)
+                            .activateThread(thread.id);
+                        if (!mounted) {
+                          return;
+                        }
+                        context.go('/chat');
+                      },
                       trailing: PopupMenuButton<_ChatMessageAction>(
                         onSelected: (action) {
                           switch (action) {
                             case _ChatMessageAction.pinToggle:
-                              _togglePinned(message);
+                              _togglePinnedThread(thread.id);
+                              break;
+                            case _ChatMessageAction.pinHome:
+                              _pinThreadToHome(thread);
                               break;
                             case _ChatMessageAction.addToFolder:
-                              _addMessageToFolderFlow(message, foldersState);
+                              _addThreadToFolderFlow(thread, foldersState);
                               break;
                             case _ChatMessageAction.removeFromFolder:
-                              _removeFromFolder(message);
+                              _removeFromFolder(thread.id);
                               break;
                           }
                         },
@@ -535,6 +750,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           PopupMenuItem(
                             value: _ChatMessageAction.pinToggle,
                             child: Text(isPinned ? 'Unpin chat' : 'Pin chat'),
+                          ),
+                          const PopupMenuItem(
+                            value: _ChatMessageAction.pinHome,
+                            child: Text('Pin to home screen'),
                           ),
                           const PopupMenuItem(
                             value: _ChatMessageAction.addToFolder,
@@ -595,7 +814,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _imageSection(List<AppMessage> chatHistory) {
+  Widget _imageSection(
+    List<AppMessage> chatHistory,
+    List<ImageHistoryRecord> visibleImageHistory,
+  ) {
     return ListView(
       children: [
         Card(
@@ -606,13 +828,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               children: [
                 const Text('Image History'),
                 const SizedBox(height: 10),
-                if (imageHistory.isEmpty)
+                if (visibleImageHistory.isEmpty)
                   const Text('No generated images yet.')
                 else
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: imageHistory.length,
+                    itemCount: visibleImageHistory.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -621,7 +843,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           childAspectRatio: 1,
                         ),
                     itemBuilder: (context, index) {
-                      final item = imageHistory[index];
+                      final item = visibleImageHistory[index];
                       return Card(
                         child: Stack(
                           fit: StackFit.expand,
@@ -681,5 +903,241 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       ],
     );
+  }
+
+  List<_DeepHistoryResult> _buildDeepResults({
+    required String query,
+    required List<ChatThread> chatThreads,
+    required List<AppMessage> codeHistory,
+    required List<AppMessage> learnHistory,
+    required List<ImageHistoryRecord> imageHistory,
+  }) {
+    final normalizedQuery = query.trim().toLowerCase();
+    if (normalizedQuery.isEmpty) {
+      return const [];
+    }
+
+    final results = <_DeepHistoryResult>[];
+    final uniqueKeys = <String>{};
+
+    void addUnique(_DeepHistoryResult item, String uniqueKey) {
+      if (uniqueKeys.contains(uniqueKey)) {
+        return;
+      }
+      uniqueKeys.add(uniqueKey);
+      results.add(item);
+    }
+
+    for (final thread in chatThreads) {
+      if (_containsQuery(thread.title, normalizedQuery) ||
+          _containsQuery(thread.preview, normalizedQuery)) {
+        addUnique(
+          _DeepHistoryResult(
+            section: _HistorySection.chat,
+            title: thread.title,
+            snippet: _snippetForQuery(
+              thread.preview.isEmpty ? thread.title : thread.preview,
+              normalizedQuery,
+            ),
+            route: '/chat',
+            leadingIcon: Icons.chat_bubble_outline_rounded,
+            threadId: thread.id,
+            timestamp: thread.updatedAt,
+          ),
+          'thread:${thread.id}:title',
+        );
+      }
+
+      for (final message in thread.messages) {
+        if (!_containsQuery(message.content, normalizedQuery)) {
+          continue;
+        }
+        addUnique(
+          _DeepHistoryResult(
+            section: _HistorySection.chat,
+            title: '${thread.title} (${message.role})',
+            snippet: _snippetForQuery(message.content, normalizedQuery),
+            route: '/chat',
+            leadingIcon: Icons.message_outlined,
+            threadId: thread.id,
+            timestamp: message.timestamp,
+          ),
+          'thread:${thread.id}:msg:${message.id}',
+        );
+      }
+    }
+
+    for (final message in codeHistory) {
+      if (!_containsQuery(message.content, normalizedQuery)) {
+        continue;
+      }
+      addUnique(
+        _DeepHistoryResult(
+          section: _HistorySection.code,
+          title: 'Code (${message.role})',
+          snippet: _snippetForQuery(message.content, normalizedQuery),
+          route: '/code',
+          leadingIcon: Icons.code_rounded,
+          timestamp: message.timestamp,
+        ),
+        'code:${message.id}',
+      );
+    }
+
+    for (final message in learnHistory) {
+      if (!_containsQuery(message.content, normalizedQuery)) {
+        continue;
+      }
+      addUnique(
+        _DeepHistoryResult(
+          section: _HistorySection.learn,
+          title: 'Learn (${message.role})',
+          snippet: _snippetForQuery(message.content, normalizedQuery),
+          route: '/learn',
+          leadingIcon: Icons.menu_book_rounded,
+          timestamp: message.timestamp,
+        ),
+        'learn:${message.id}',
+      );
+    }
+
+    for (final image in imageHistory) {
+      if (!_containsQuery(image.prompt, normalizedQuery) &&
+          !_containsQuery(image.url, normalizedQuery)) {
+        continue;
+      }
+      addUnique(
+        _DeepHistoryResult(
+          section: _HistorySection.images,
+          title: 'Image prompt',
+          snippet: _snippetForQuery(
+            image.prompt.isEmpty ? image.url : image.prompt,
+            normalizedQuery,
+          ),
+          route: '/images',
+          leadingIcon: Icons.image_rounded,
+          timestamp: image.createdAt,
+        ),
+        'img:${image.id}',
+      );
+    }
+
+    results.sort((a, b) {
+      final at = a.timestamp ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bt = b.timestamp ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bt.compareTo(at);
+    });
+
+    return results.take(120).toList(growable: false);
+  }
+
+  Widget _deepSearchSection(List<_DeepHistoryResult> results) {
+    return ListView(
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Deep search results (${results.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 10),
+                if (results.isEmpty)
+                  const Text('No matches found.')
+                else
+                  ...results
+                      .take(80)
+                      .map(
+                        (item) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(item.leadingIcon),
+                          title: Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            item.snippet,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: Text(_sectionLabel(item.section)),
+                          onTap: () async {
+                            if (item.threadId != null &&
+                                item.threadId!.isNotEmpty) {
+                              await ref
+                                  .read(chatThreadsProvider.notifier)
+                                  .activateThread(item.threadId!);
+                            }
+                            if (!mounted) {
+                              return;
+                            }
+                            context.go(item.route);
+                          },
+                        ),
+                      ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _sectionLabel(_HistorySection section) {
+    return switch (section) {
+      _HistorySection.chat => 'Chat',
+      _HistorySection.code => 'Code',
+      _HistorySection.learn => 'Learn',
+      _HistorySection.images => 'Images',
+    };
+  }
+
+  bool _containsQuery(String text, String query) {
+    if (query.isEmpty) {
+      return true;
+    }
+    return text.toLowerCase().contains(query);
+  }
+
+  String _snippetForQuery(String text, String query) {
+    final cleaned = text.replaceAll('\n', ' ').trim();
+    if (cleaned.isEmpty) {
+      return '';
+    }
+    if (query.isEmpty) {
+      return cleaned.length <= 120
+          ? cleaned
+          : '${cleaned.substring(0, 120)}...';
+    }
+    final lower = cleaned.toLowerCase();
+    final index = lower.indexOf(query);
+    if (index == -1) {
+      return cleaned.length <= 120
+          ? cleaned
+          : '${cleaned.substring(0, 120)}...';
+    }
+    final start = (index - 40).clamp(0, cleaned.length).toInt();
+    final end = (index + query.length + 70).clamp(0, cleaned.length).toInt();
+    var snippet = cleaned.substring(start, end);
+    if (start > 0) {
+      snippet = '...$snippet';
+    }
+    if (end < cleaned.length) {
+      snippet = '$snippet...';
+    }
+    return snippet;
+  }
+
+  bool _containsSearch(String text) {
+    final query = searchQuery.trim().toLowerCase();
+    if (query.isEmpty) {
+      return true;
+    }
+    return text.toLowerCase().contains(query);
   }
 }

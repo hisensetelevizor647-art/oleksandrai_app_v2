@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
@@ -43,6 +44,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, language);
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
@@ -56,17 +58,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Welcome to OleksandrAi',
+                    t('welcome_title'),
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 10),
-                  const Text('Choose app language'),
+                  Text(t('welcome_choose_language')),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'en', label: Text('English')),
-                      ButtonSegment(value: 'uk', label: Text('??????????')),
-                      ButtonSegment(value: 'sk', label: Text('Slovencina')),
+                    segments: [
+                      ButtonSegment(value: 'en', label: Text(t('lang_en'))),
+                      ButtonSegment(value: 'uk', label: Text(t('lang_uk'))),
+                      ButtonSegment(value: 'sk', label: Text(t('lang_sk'))),
                     ],
                     selected: {language},
                     onSelectionChanged: (selection) {
@@ -77,9 +79,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Register now or skip and continue in guest mode.',
-                  ),
+                  Text(t('welcome_register_or_skip')),
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     onPressed: loading ? null : _signIn,
@@ -90,12 +90,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.login_rounded),
-                    label: const Text('Register with Google'),
+                    label: Text(t('welcome_register_google')),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
                     onPressed: loading ? null : _skip,
-                    child: const Text('Skip'),
+                    child: Text(t('common_skip')),
                   ),
                 ],
               ),

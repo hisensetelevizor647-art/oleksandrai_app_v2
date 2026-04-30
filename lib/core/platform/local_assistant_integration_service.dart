@@ -26,7 +26,9 @@ class LocalAssistantIntegrationService implements AssistantIntegrationService {
 
   @override
   Future<Map<String, dynamic>?> captureScreenshotFlow() async {
-    final result = await _channel.invokeMethod<dynamic>('captureScreenshotFlow');
+    final result = await _channel.invokeMethod<dynamic>(
+      'captureScreenshotFlow',
+    );
     if (result is Map) {
       return result.map((key, value) => MapEntry(key.toString(), value));
     }
@@ -47,6 +49,26 @@ class LocalAssistantIntegrationService implements AssistantIntegrationService {
       'text': text,
       'files': filePaths ?? const <String>[],
     });
+  }
+
+  @override
+  Future<bool> requestQuickSettingsTile() async {
+    final result = await _channel.invokeMethod<bool>(
+      'requestQuickSettingsTile',
+    );
+    return result ?? false;
+  }
+
+  @override
+  Future<bool> createPinnedChatShortcut({
+    required String threadId,
+    required String title,
+  }) async {
+    final result = await _channel.invokeMethod<bool>(
+      'createPinnedChatShortcut',
+      {'threadId': threadId, 'title': title},
+    );
+    return result ?? false;
   }
 
   @override

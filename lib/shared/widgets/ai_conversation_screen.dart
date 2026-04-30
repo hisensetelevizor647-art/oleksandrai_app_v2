@@ -16,9 +16,12 @@ import '../../core/enums/chat_session_mode.dart';
 import '../../core/enums/prompt_action_state.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../shared/models/app_message.dart';
+import '../../shared/models/chat_thread.dart';
 import '../../shared/models/image_history_record.dart';
 import '../../shared/providers/app_bootstrap_provider.dart';
 import '../../shared/providers/message_store_provider.dart';
+import '../../shared/providers/chat_timeline_provider.dart';
+import '../../shared/providers/chat_threads_provider.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
   const AiConversationScreen({
@@ -72,6 +75,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   Timer? thinkingTimer;
   int thinkingSeconds = 0;
   bool oldModelsExpanded = false;
+  bool compareModeEnabled = false;
+  String compareModelId = 'fast-3';
+  String _lastTimelineThreadIdsKey = '';
 
   @override
   void initState() {
@@ -131,6 +137,15 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     if (payload == null) {
       return;
     }
+    final type = (payload['type'] ?? '').toString();
+    if (type == 'open_chat_thread') {
+      final threadId = (payload['threadId'] ?? '').toString().trim();
+      if (threadId.isNotEmpty) {
+        await ref.read(chatThreadsProvider.notifier).activateThread(threadId);
+      }
+      await service.clearPendingIntentPayload();
+      return;
+    }
     final text = (payload['text'] ?? '').toString().trim();
     final files = payload['files'];
     final fileCount = files is List ? files.length : 0;
@@ -156,6 +171,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final ultraPowers = ref.watch(ultraPowerOptionsProvider);
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
+    final threadsState =
+        ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
+    final timelineState =
+        ref.watch(chatTimelineProvider).value ?? ChatTimelineState.empty;
 
     final sessionMode = widget.enableTemporaryChat
         ? ref.watch(chatSessionModeProvider)
@@ -173,6 +192,21 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final safeModelId = availableModelIds.contains(modelId)
         ? modelId
         : modelProfiles.first.id;
+    final compareCandidates = modelProfiles
+        .where((profile) => profile.id != safeModelId)
+        .toList(growable: false);
+    final safeCompareModelId =
+        compareCandidates.any((profile) => profile.id == compareModelId)
+        ? compareModelId
+        : (compareCandidates.isEmpty
+              ? safeModelId
+              : compareCandidates.first.id);
+    final compareProfileLabel = modelProfiles
+        .firstWhere(
+          (profile) => profile.id == safeCompareModelId,
+          orElse: () => modelProfiles.first,
+        )
+        .displayName;
     final safeUltraPower = ultraPowers.contains(selectedUltraPower)
         ? selectedUltraPower
         : ultraPowers.first;
@@ -181,34 +215,26 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final activeMessages = _isTemporarySession(sessionMode)
         ? temporaryMessages
         : persistentMessages;
+    final activeThreadId = threadsState.activeThreadId;
+    _syncTimelineThreadIds(threadsState.threads);
+    final requestPointIds = activeThreadId.isEmpty
+        ? const <String>[]
+        : timelineState.requestIdsForThread(activeThreadId);
+    final snapshotPointIds = activeThreadId.isEmpty
+        ? const <String>[]
+        : timelineState.snapshotIdsForThread(activeThreadId);
+    final currentResumePointId = activeThreadId.isEmpty
+        ? null
+        : timelineState.currentResumeForThread(activeThreadId);
+    final currentSnapshotPointId = activeThreadId.isEmpty
+        ? null
+        : timelineState.currentSnapshotForThread(activeThreadId);
+    final jumpPointId = currentSnapshotPointId ?? currentResumePointId;
 
     final actionState = _resolveActionState();
 
     return Column(
       children: [
-        if (templates.isNotEmpty)
-          SizedBox(
-            height: compactMode ? 40 : 46,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              scrollDirection: Axis.horizontal,
-              itemCount: templates.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final template = templates[index];
-                return ActionChip(
-                  label: Text(template),
-                  onPressed: () {
-                    inputController.text = template;
-                    inputController.selection = TextSelection.collapsed(
-                      offset: inputController.text.length,
-                    );
-                    inputFocusNode.requestFocus();
-                  },
-                );
-              },
-            ),
-          ),
         Expanded(
           child: messagesAsync.when(
             data: (_) {
@@ -221,32 +247,89 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 );
               }
 
-              return ListView.builder(
-                controller: scrollController,
-                padding: EdgeInsets.all(compactMode ? 12 : 16),
-                itemCount: activeMessages.length,
-                itemBuilder: (context, index) {
-                  final message = activeMessages[index];
-                  final isUser = message.role == 'user';
-                  final isRegenerating =
-                      regeneratingAssistantId == message.id && sending;
-                  return _MessageCard(
-                    message: message,
-                    isUser: isUser,
-                    compactMode: compactMode,
-                    assistantMode: assistantMode,
-                    isBusy: isRegenerating,
-                    onCopy: () => _copyMessage(message.content),
-                    onEdit: isUser ? () => _editUserMessage(message) : null,
-                    onRegenerate: !isUser
-                        ? () => _regenerateFromAssistant(
-                            index,
-                            List<AppMessage>.from(activeMessages),
-                            sessionMode,
-                          )
-                        : null,
-                  );
-                },
+              return Stack(
+                children: [
+                  ListView.builder(
+                    controller: scrollController,
+                    padding: EdgeInsets.all(compactMode ? 12 : 16),
+                    itemCount: activeMessages.length,
+                    itemBuilder: (context, index) {
+                      final message = activeMessages[index];
+                      final isUser = message.role == 'user';
+                      final isRegenerating =
+                          regeneratingAssistantId == message.id && sending;
+                      final showTimelineControl =
+                          isUser &&
+                          !_isTemporarySession(sessionMode) &&
+                          activeThreadId.isNotEmpty;
+                      final isTimelinePoint = requestPointIds.contains(
+                        message.id,
+                      );
+                      final isCurrentResume =
+                          currentResumePointId == message.id;
+                      final showSnapshotControl =
+                          !isUser &&
+                          !_isTemporarySession(sessionMode) &&
+                          activeThreadId.isNotEmpty;
+                      final isSnapshotPoint = snapshotPointIds.contains(
+                        message.id,
+                      );
+                      final isCurrentSnapshot =
+                          currentSnapshotPointId == message.id;
+                      return _MessageCard(
+                        message: message,
+                        isUser: isUser,
+                        compactMode: compactMode,
+                        assistantMode: assistantMode,
+                        isBusy: isRegenerating,
+                        onCopy: () => _copyMessage(message.content),
+                        onEdit: isUser ? () => _editUserMessage(message) : null,
+                        onRegenerate: !isUser
+                            ? () => _regenerateFromAssistant(
+                                index,
+                                List<AppMessage>.from(activeMessages),
+                                sessionMode,
+                              )
+                            : null,
+                        showResumeControl: showTimelineControl,
+                        isResumePoint: isTimelinePoint,
+                        isCurrentResumePoint: isCurrentResume,
+                        onResumePointTap: showTimelineControl
+                            ? () => _setResumePoint(
+                                threadId: activeThreadId,
+                                messageId: message.id,
+                              )
+                            : null,
+                        showSnapshotControl: showSnapshotControl,
+                        isSnapshotPoint: isSnapshotPoint,
+                        isCurrentSnapshotPoint: isCurrentSnapshot,
+                        onSnapshotPointTap: showSnapshotControl
+                            ? () => _setSnapshotPoint(
+                                threadId: activeThreadId,
+                                messageId: message.id,
+                              )
+                            : null,
+                      );
+                    },
+                  ),
+                  if (jumpPointId != null)
+                    Positioned(
+                      right: 12,
+                      bottom: 10,
+                      child: FloatingActionButton.small(
+                        heroTag: 'resume-point-jump-${widget.title}',
+                        onPressed: () => _jumpToMessage(
+                          messageId: jumpPointId,
+                          inMessages: activeMessages,
+                        ),
+                        child: Icon(
+                          currentSnapshotPointId != null
+                              ? Icons.auto_awesome_rounded
+                              : Icons.vertical_align_center_rounded,
+                        ),
+                      ),
+                    ),
+                ],
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -276,6 +359,35 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   ),
                   const SizedBox(width: 10),
                   Text('Thinking... ${thinkingSeconds}s'),
+                ],
+              ),
+            ),
+          ),
+        if (compareModeEnabled && !imageModeEnabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primaryContainer.withValues(alpha: 0.45),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Compare mode: $safeModelId vs $compareProfileLabel',
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => compareModeEnabled = false);
+                    },
+                    child: const Text('Close'),
+                  ),
                 ],
               ),
             ),
@@ -334,6 +446,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               onOpenLearn: widget.enableLearnShortcut ? _showLearnModal : null,
               onOpenVoiceMode: () => context.push('/voice'),
               onModelMenuTap: _showModelPicker,
+              compareModeEnabled: compareModeEnabled,
+              onToggleCompareMode: _toggleCompareMode,
+              templates: templates,
+              onTemplateTap: _applyTemplate,
               onModelChanged: (value) {
                 ref.read(selectedModelProvider.notifier).state = value;
                 ref.read(parityStorageProvider).setAiMode(value);
@@ -375,9 +491,16 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
       return;
     }
+  }
 
-    Future<void>.microtask(() {
-      ref.read(widget.storeProvider.notifier).clear();
+  void _syncTimelineThreadIds(List<ChatThread> threads) {
+    final key = threads.map((thread) => thread.id).join('|');
+    if (key == _lastTimelineThreadIdsKey) {
+      return;
+    }
+    _lastTimelineThreadIdsKey = key;
+    Future<void>.microtask(() async {
+      await ref.read(chatTimelineProvider.notifier).pruneThreads(threads);
     });
   }
 
@@ -641,6 +764,55 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     ).showSnackBar(const SnackBar(content: Text('Copied to clipboard')));
   }
 
+  Future<void> _setResumePoint({
+    required String threadId,
+    required String messageId,
+  }) async {
+    await ref
+        .read(chatTimelineProvider.notifier)
+        .setResumePoint(threadId: threadId, messageId: messageId);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Resume point updated')));
+  }
+
+  Future<void> _setSnapshotPoint({
+    required String threadId,
+    required String messageId,
+  }) async {
+    await ref
+        .read(chatTimelineProvider.notifier)
+        .registerAssistantSnapshot(threadId: threadId, messageId: messageId);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Snapshot point updated')));
+  }
+
+  Future<void> _jumpToMessage({
+    required String messageId,
+    required List<AppMessage> inMessages,
+  }) async {
+    final index = inMessages.indexWhere((message) => message.id == messageId);
+    if (index == -1 || !scrollController.hasClients) {
+      return;
+    }
+    final estimatedOffset = (index * 230.0).clamp(
+      0.0,
+      scrollController.position.maxScrollExtent,
+    );
+    await scrollController.animateTo(
+      estimatedOffset,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   void _editUserMessage(AppMessage message) {
     setState(() => editingMessageId = message.id);
     inputController.text = message.content;
@@ -696,6 +868,62 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     }
   }
 
+  void _applyTemplate(String template) {
+    inputController.text = template;
+    inputController.selection = TextSelection.collapsed(
+      offset: inputController.text.length,
+    );
+    inputFocusNode.requestFocus();
+  }
+
+  Future<void> _toggleCompareMode() async {
+    if (sending) {
+      return;
+    }
+    if (compareModeEnabled) {
+      setState(() => compareModeEnabled = false);
+      return;
+    }
+
+    final selectedModel = ref.read(selectedModelProvider);
+    final profiles = ref
+        .read(modelProfilesProvider)
+        .where((profile) => profile.id != selectedModel)
+        .toList(growable: false);
+    if (profiles.isEmpty) {
+      return;
+    }
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Choose compare model')),
+              ...profiles.map(
+                (profile) => ListTile(
+                  title: Text(profile.displayName),
+                  subtitle: Text(profile.id),
+                  onTap: () => Navigator.of(context).pop(profile.id),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked == null || picked.trim().isEmpty) {
+      return;
+    }
+    setState(() {
+      compareModeEnabled = true;
+      compareModelId = picked.trim();
+    });
+  }
+
   void _cancelActiveRequest() {
     final token = activeCancelToken;
     if (token != null && !token.isCancelled) {
@@ -730,6 +958,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final profiles = ref.read(modelProfilesProvider);
     final profile = AiModelProfile.byId(modelId, profiles: profiles);
     final ultraPowerLevel = ref.read(selectedUltraPowerProvider);
+    final activeThreadId =
+        ref.read(chatThreadsProvider).value?.activeThreadId ?? '';
 
     final working = await _readActiveMessages(sessionMode);
     AppMessage? userMessage;
@@ -755,6 +985,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         timestamp: DateTime.now(),
       );
       await _appendMessage(sessionMode, userMessage);
+      if (!_isTemporarySession(sessionMode) && activeThreadId.isNotEmpty) {
+        await ref
+            .read(chatTimelineProvider.notifier)
+            .registerRequest(
+              threadId: activeThreadId,
+              messageId: userMessage.id,
+            );
+      }
     }
 
     final attachmentSummary = attachments.isEmpty
@@ -846,6 +1084,67 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           WebStorageKeys.imageHistory,
           jsonEncode(next.map((item) => item.toJson()).toList()),
         );
+      } else if (compareModeEnabled) {
+        final compareProfile = _resolveCompareProfile(
+          profiles: profiles,
+          primaryProfile: profile,
+        );
+        String primaryOutput = '';
+        String compareOutput = '';
+
+        void pushCompareView({required bool comparePending}) {
+          streamed = _buildCompareResponse(
+            primaryProfile: profile,
+            compareProfile: compareProfile,
+            primaryOutput: primaryOutput,
+            compareOutput: compareOutput,
+            comparePending: comparePending,
+          );
+          unawaited(patchAssistantContent(streamed));
+        }
+
+        final primaryResponse = await aiClient.sendChat(
+          history: history,
+          prompt: mergedPrompt,
+          profile: profile,
+          ultraPowerLevel: ultraPowerLevel,
+          systemPrompt: widget.systemPrompt,
+          imageBase64: firstImage?.bytesBase64,
+          cancelToken: cancelToken,
+          onChunk: (chunk) {
+            primaryOutput += chunk;
+            pushCompareView(comparePending: true);
+          },
+        );
+        if (primaryOutput.isEmpty) {
+          primaryOutput = primaryResponse;
+        }
+        pushCompareView(comparePending: true);
+
+        final compareResponse = await aiClient.sendChat(
+          history: history,
+          prompt: mergedPrompt,
+          profile: compareProfile,
+          ultraPowerLevel: ultraPowerLevel,
+          systemPrompt: widget.systemPrompt,
+          imageBase64: firstImage?.bytesBase64,
+          cancelToken: cancelToken,
+          onChunk: (chunk) {
+            compareOutput += chunk;
+            pushCompareView(comparePending: true);
+          },
+        );
+        if (compareOutput.isEmpty) {
+          compareOutput = compareResponse;
+        }
+
+        streamed = _buildCompareResponse(
+          primaryProfile: profile,
+          compareProfile: compareProfile,
+          primaryOutput: primaryOutput,
+          compareOutput: compareOutput,
+          comparePending: false,
+        );
       } else {
         final response = await aiClient.sendChat(
           history: history,
@@ -866,6 +1165,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
 
       await patchAssistantContent(streamed);
+      if (!_isTemporarySession(sessionMode) && activeThreadId.isNotEmpty) {
+        await _maybeRegisterAutoSnapshot(
+          threadId: activeThreadId,
+          messageId: assistantId,
+          content: streamed,
+        );
+      }
 
       if (userMessage != null || regenerateAssistantId != null) {
         await ref.read(authRepositoryProvider).incrementUsage();
@@ -899,6 +1205,202 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         );
       }
     }
+  }
+
+  Future<void> _maybeRegisterAutoSnapshot({
+    required String threadId,
+    required String messageId,
+    required String content,
+  }) async {
+    final normalized = content.trim();
+    if (!_shouldCaptureTimelineSnapshot(normalized)) {
+      return;
+    }
+    await ref
+        .read(chatTimelineProvider.notifier)
+        .registerAssistantSnapshot(threadId: threadId, messageId: messageId);
+  }
+
+  bool _shouldCaptureTimelineSnapshot(String content) {
+    if (content.isEmpty) {
+      return false;
+    }
+    if (content.startsWith('Request failed:')) {
+      return false;
+    }
+    if (compareModeEnabled) {
+      return true;
+    }
+    final hasMultipleParagraphs = '\n'.allMatches(content).length >= 3;
+    final hasListOrCode =
+        content.contains('```') ||
+        content.contains('* ') ||
+        content.contains('- ') ||
+        content.contains('1. ');
+    final longAnswer = content.length >= 260;
+    final imageLike =
+        content.startsWith('http://') || content.startsWith('https://');
+    return hasMultipleParagraphs || hasListOrCode || longAnswer || imageLike;
+  }
+
+  AiModelProfile _resolveCompareProfile({
+    required List<AiModelProfile> profiles,
+    required AiModelProfile primaryProfile,
+  }) {
+    for (final profile in profiles) {
+      if (profile.id == compareModelId && profile.id != primaryProfile.id) {
+        return profile;
+      }
+    }
+    for (final profile in profiles) {
+      if (profile.id != primaryProfile.id) {
+        return profile;
+      }
+    }
+    return primaryProfile;
+  }
+
+  String _buildCompareResponse({
+    required AiModelProfile primaryProfile,
+    required AiModelProfile compareProfile,
+    required String primaryOutput,
+    required String compareOutput,
+    required bool comparePending,
+  }) {
+    final first = primaryOutput.trim().isEmpty
+        ? '[waiting]'
+        : primaryOutput.trim();
+    final second = compareOutput.trim().isEmpty
+        ? (comparePending ? '[thinking...]' : '[waiting]')
+        : compareOutput.trim();
+    final diffSummary = _buildCompareDiffSummary(
+      primaryOutput: primaryOutput,
+      compareOutput: compareOutput,
+      comparePending: comparePending,
+    );
+    return 'Compare mode\n\n'
+        '$diffSummary\n\n'
+        'Model A (${primaryProfile.id})\n$first\n\n'
+        '------------------------------\n\n'
+        'Model B (${compareProfile.id})\n$second';
+  }
+
+  String _buildCompareDiffSummary({
+    required String primaryOutput,
+    required String compareOutput,
+    required bool comparePending,
+  }) {
+    final a = _normalizeForDiff(primaryOutput);
+    final b = _normalizeForDiff(compareOutput);
+    if (a.isEmpty && b.isEmpty) {
+      return 'Diff summary\nWaiting for both model answers...';
+    }
+    if (b.isEmpty && comparePending) {
+      return 'Diff summary\nModel A answered. Model B is still generating...';
+    }
+    if (a.isEmpty || b.isEmpty) {
+      return 'Diff summary\nNot enough data for diff yet.';
+    }
+
+    final aLines = _compactLines(a);
+    final bLines = _compactLines(b);
+    final aSet = aLines.map((line) => line.toLowerCase()).toSet();
+    final bSet = bLines.map((line) => line.toLowerCase()).toSet();
+
+    final common = <String>[];
+    for (final line in aLines) {
+      if (bSet.contains(line.toLowerCase())) {
+        common.add(line);
+      }
+      if (common.length >= 3) {
+        break;
+      }
+    }
+
+    final onlyA = <String>[];
+    for (final line in aLines) {
+      if (!bSet.contains(line.toLowerCase())) {
+        onlyA.add(line);
+      }
+      if (onlyA.length >= 3) {
+        break;
+      }
+    }
+
+    final onlyB = <String>[];
+    for (final line in bLines) {
+      if (!aSet.contains(line.toLowerCase())) {
+        onlyB.add(line);
+      }
+      if (onlyB.length >= 3) {
+        break;
+      }
+    }
+
+    final similarity = _tokenSimilarityPercent(a, b);
+    final buffer = StringBuffer('Diff summary\n');
+    buffer.writeln('Similarity: $similarity%');
+    if (common.isNotEmpty) {
+      buffer.writeln('Common: ${common.join(' | ')}');
+    }
+    if (onlyA.isNotEmpty) {
+      buffer.writeln('Only A: ${onlyA.join(' | ')}');
+    }
+    if (onlyB.isNotEmpty) {
+      buffer.writeln('Only B: ${onlyB.join(' | ')}');
+    }
+    return buffer.toString().trimRight();
+  }
+
+  String _normalizeForDiff(String input) {
+    final lines = input.replaceAll('\r\n', '\n').split('\n');
+    final cleaned = lines
+        .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
+    return cleaned.join('\n').trim();
+  }
+
+  List<String> _compactLines(String input) {
+    final raw = input.replaceAll('\r\n', '\n').split('\n');
+    final lines = <String>[];
+    for (final line in raw) {
+      final clean = line.trim();
+      if (clean.isEmpty) {
+        continue;
+      }
+      final normalized = clean.replaceAll(RegExp(r'\s+'), ' ');
+      if (normalized.length < 5) {
+        continue;
+      }
+      if (lines.contains(normalized)) {
+        continue;
+      }
+      lines.add(normalized);
+    }
+    return lines;
+  }
+
+  int _tokenSimilarityPercent(String a, String b) {
+    final aTokens = a
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9а-яіїєґ]+'))
+        .where((token) => token.isNotEmpty)
+        .toSet();
+    final bTokens = b
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9а-яіїєґ]+'))
+        .where((token) => token.isNotEmpty)
+        .toSet();
+    if (aTokens.isEmpty || bTokens.isEmpty) {
+      return 0;
+    }
+    final intersection = aTokens.intersection(bTokens).length;
+    final union = aTokens.union(bTokens).length;
+    if (union == 0) {
+      return 0;
+    }
+    return ((intersection / union) * 100).round();
   }
 
   Future<void> _showModelPicker() async {
@@ -1083,6 +1585,10 @@ class _ComposerPanel extends StatelessWidget {
     required this.onActionPressed,
     required this.onModelChanged,
     required this.onModelMenuTap,
+    required this.compareModeEnabled,
+    required this.onToggleCompareMode,
+    required this.templates,
+    required this.onTemplateTap,
     required this.onUltraPowerChanged,
     required this.onExpandEditor,
     this.onOpenLearn,
@@ -1107,6 +1613,10 @@ class _ComposerPanel extends StatelessWidget {
   final Future<void> Function() onActionPressed;
   final ValueChanged<String> onModelChanged;
   final Future<void> Function() onModelMenuTap;
+  final bool compareModeEnabled;
+  final Future<void> Function() onToggleCompareMode;
+  final List<String> templates;
+  final void Function(String template) onTemplateTap;
   final ValueChanged<String> onUltraPowerChanged;
   final Future<void> Function() onExpandEditor;
   final Future<void> Function()? onOpenLearn;
@@ -1154,6 +1664,25 @@ class _ComposerPanel extends StatelessWidget {
                 ],
               ),
             ),
+          if (templates.isNotEmpty) ...[
+            SizedBox(
+              height: compactMode ? 38 : 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: templates.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final template = templates[index];
+                  return ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(template),
+                    onPressed: sending ? null : () => onTemplateTap(template),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           TextField(
             controller: inputController,
             focusNode: inputFocusNode,
@@ -1208,6 +1737,18 @@ class _ComposerPanel extends StatelessWidget {
                     selected.displayName,
                     overflow: TextOverflow.ellipsis,
                   ),
+                ),
+              ),
+              IconButton(
+                tooltip: compareModeEnabled
+                    ? 'Disable compare mode'
+                    : 'Enable compare mode',
+                onPressed: sending ? null : onToggleCompareMode,
+                icon: Icon(
+                  Icons.compare_arrows_rounded,
+                  color: compareModeEnabled
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
                 ),
               ),
               const SizedBox(width: 6),
@@ -1285,6 +1826,14 @@ class _MessageCard extends StatelessWidget {
     required this.assistantMode,
     required this.isBusy,
     required this.onCopy,
+    this.showResumeControl = false,
+    this.isResumePoint = false,
+    this.isCurrentResumePoint = false,
+    this.onResumePointTap,
+    this.showSnapshotControl = false,
+    this.isSnapshotPoint = false,
+    this.isCurrentSnapshotPoint = false,
+    this.onSnapshotPointTap,
     this.onEdit,
     this.onRegenerate,
   });
@@ -1295,6 +1844,14 @@ class _MessageCard extends StatelessWidget {
   final bool assistantMode;
   final bool isBusy;
   final Function() onCopy;
+  final bool showResumeControl;
+  final bool isResumePoint;
+  final bool isCurrentResumePoint;
+  final void Function()? onResumePointTap;
+  final bool showSnapshotControl;
+  final bool isSnapshotPoint;
+  final bool isCurrentSnapshotPoint;
+  final void Function()? onSnapshotPointTap;
   final Function()? onEdit;
   final Function()? onRegenerate;
 
@@ -1333,6 +1890,40 @@ class _MessageCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                     const Spacer(),
+                    if (showResumeControl)
+                      IconButton(
+                        tooltip: isCurrentResumePoint
+                            ? 'Current resume point'
+                            : 'Set resume point',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onResumePointTap,
+                        icon: Icon(
+                          isCurrentResumePoint
+                              ? Icons.bookmark_rounded
+                              : (isResumePoint
+                                    ? Icons.bookmark_border_rounded
+                                    : Icons.bookmark_add_outlined),
+                          size: 18,
+                        ),
+                      ),
+                    if (showSnapshotControl)
+                      IconButton(
+                        tooltip: isCurrentSnapshotPoint
+                            ? 'Current snapshot'
+                            : (isSnapshotPoint
+                                  ? 'Use snapshot point'
+                                  : 'Save snapshot point'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onSnapshotPointTap,
+                        icon: Icon(
+                          isCurrentSnapshotPoint
+                              ? Icons.auto_awesome_rounded
+                              : (isSnapshotPoint
+                                    ? Icons.auto_awesome_outlined
+                                    : Icons.auto_fix_high_outlined),
+                          size: 18,
+                        ),
+                      ),
                     Text(
                       _formatTime(message.timestamp),
                       style: Theme.of(context).textTheme.labelSmall,

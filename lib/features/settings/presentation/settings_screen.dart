@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 
@@ -13,6 +14,7 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(appLanguageProvider);
     final accent = ref.watch(accentColorProvider);
+    final t = (String key) => AppStrings.of(key, language);
 
     const accentOptions = <int>[
       0xFF000000,
@@ -129,6 +131,27 @@ class SettingsScreen extends ConsumerWidget {
                       icon: const Icon(Icons.open_in_new_rounded),
                       label: const Text('Open prompt'),
                     ),
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final ok = await ref
+                            .read(assistantIntegrationServiceProvider)
+                            .requestQuickSettingsTile();
+                        if (!context.mounted) {
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Quick Settings tile request opened.'
+                                  : 'Quick Settings tile can be added manually from system panel.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.dashboard_customize_outlined),
+                      label: const Text('Quick tile'),
+                    ),
                   ],
                 ),
               ],
@@ -217,10 +240,10 @@ class SettingsScreen extends ConsumerWidget {
                 const Text('Language'),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'en', label: Text('English')),
-                    ButtonSegment(value: 'uk', label: Text('??????????')),
-                    ButtonSegment(value: 'sk', label: Text('Slovencina')),
+                  segments: [
+                    ButtonSegment(value: 'en', label: Text(t('lang_en'))),
+                    ButtonSegment(value: 'uk', label: Text(t('lang_uk'))),
+                    ButtonSegment(value: 'sk', label: Text(t('lang_sk'))),
                   ],
                   selected: {language},
                   onSelectionChanged: (selection) async {

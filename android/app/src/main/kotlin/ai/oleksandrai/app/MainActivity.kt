@@ -1,10 +1,14 @@
 package ai.oleksandrai.app
 
 import android.app.Activity
+import android.app.StatusBarManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
 import android.appwidget.AppWidgetManager
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -103,6 +107,17 @@ class MainActivity : FlutterFragmentActivity() {
             "files" to files,
           )
           result.success(true)
+        }
+
+        "createPinnedChatShortcut" -> {
+          val args = call.arguments as? Map<*, *>
+          val threadId = args?.get("threadId")?.toString().orEmpty()
+          val title = args?.get("title")?.toString().orEmpty()
+          result.success(createPinnedChatShortcut(threadId, title))
+        }
+
+        "requestQuickSettingsTile" -> {
+          result.success(requestQuickSettingsTile())
         }
 
         "clearPendingIntentPayload" -> {
@@ -453,6 +468,52 @@ class MainActivity : FlutterFragmentActivity() {
     }
   }
 
+  private fun createPinnedChatShortcut(threadId: String, title: String): Boolean {
+    if (threadId.isBlank() || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return false
+    }
+    return try {
+      val manager = getSystemService(ShortcutManager::class.java) ?: return false
+      if (!manager.isRequestPinShortcutSupported) {
+        return false
+      }
+      val safeTitle = if (title.isBlank()) "Chat" else title.take(30)
+      val intent = Intent(this, MainActivity::class.java).apply {
+        action = Intent.ACTION_VIEW
+        putExtra("initial_route", "/chat")
+        putExtra("open_chat_thread_id", threadId)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      }
+      val shortcut = ShortcutInfo.Builder(this, "chat_$threadId")
+        .setShortLabel(safeTitle)
+        .setLongLabel("Open $safeTitle")
+        .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+        .setIntent(intent)
+        .build()
+      manager.requestPinShortcut(shortcut, null)
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun requestQuickSettingsTile(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      return false
+    }
+    return try {
+      val manager = getSystemService(StatusBarManager::class.java) ?: return false
+      manager.requestAddTileService(
+        ComponentName(this, OleksandrAiQuickTileService::class.java),
+        "OleksandrAi",
+        Icon.createWithResource(this, R.mipmap.ic_launcher),
+        mainExecutor,
+      ) { _ -> }
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
   private fun refreshAllWidgets() {
     val appWidgetManager = AppWidgetManager.getInstance(this)
     val providers = listOf(
@@ -476,6 +537,14 @@ class MainActivity : FlutterFragmentActivity() {
     }
     when (intent.action) {
       Intent.ACTION_VIEW -> {
+        val chatThreadId = intent.getStringExtra("open_chat_thread_id")
+        if (!chatThreadId.isNullOrBlank()) {
+          pendingIntentPayload = mapOf(
+            "type" to "open_chat_thread",
+            "threadId" to chatThreadId,
+          )
+          return
+        }
         val route = intent.getStringExtra("initial_route")
         if (!route.isNullOrBlank()) {
           pendingIntentPayload = mapOf(

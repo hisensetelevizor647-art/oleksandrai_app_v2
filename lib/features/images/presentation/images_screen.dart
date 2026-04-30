@@ -37,7 +37,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   String selectedStyle = '';
   String selectedAspect = '1:1';
-  String selectedRotation = '0°';
+  String selectedRotation = '0 deg';
   CameraDevice preferredCamera = CameraDevice.rear;
   bool loading = false;
   bool stopRequested = false;
@@ -450,10 +450,10 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                 initialValue: selectedRotation,
                 decoration: const InputDecoration(labelText: 'Rotation'),
                 items: const [
-                  DropdownMenuItem(value: '0°', child: Text('0°')),
-                  DropdownMenuItem(value: '90°', child: Text('90°')),
-                  DropdownMenuItem(value: '180°', child: Text('180°')),
-                  DropdownMenuItem(value: '270°', child: Text('270°')),
+                  DropdownMenuItem(value: '0 deg', child: Text('0 deg')),
+                  DropdownMenuItem(value: '90 deg', child: Text('90 deg')),
+                  DropdownMenuItem(value: '180 deg', child: Text('180 deg')),
+                  DropdownMenuItem(value: '270 deg', child: Text('270 deg')),
                 ],
                 onChanged: (value) {
                   if (value != null) {
