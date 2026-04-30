@@ -127,9 +127,28 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
 
   final language = await storage.getString(WebStorageKeys.language) ?? 'en';
   ref.read(appLanguageProvider.notifier).state = language;
-  final languageSelected =
-      await storage.getBool(WebStorageKeys.languageSelected) ?? false;
-  ref.read(showWelcomeProvider.notifier).state = !languageSelected;
+  final languageSelected = await _readBoolFlexible(
+    storage,
+    WebStorageKeys.languageSelected,
+  );
+  final onboardingCompleted = await _readBoolFlexible(
+    storage,
+    WebStorageKeys.onboardingCompleted,
+  );
+  final hasSignedInUser = currentUser != null;
+  final shouldShowWelcome =
+      !(languageSelected || onboardingCompleted || hasSignedInUser);
+  ref.read(showWelcomeProvider.notifier).state = shouldShowWelcome;
+
+  if (!shouldShowWelcome) {
+    // Persist resolved onboarding flags for stable startup behavior.
+    if (!languageSelected) {
+      await storage.setBool(WebStorageKeys.languageSelected, true);
+    }
+    if (!onboardingCompleted) {
+      await storage.setBool(WebStorageKeys.onboardingCompleted, true);
+    }
+  }
 
   final accentHex = await storage.getString(WebStorageKeys.accentColor);
   if (accentHex != null && accentHex.isNotEmpty) {
@@ -315,6 +334,9 @@ Future<void> setAppLanguage(WidgetRef ref, String language) async {
   await ref
       .read(appStorageProvider)
       .setBool(WebStorageKeys.languageSelected, true);
+  await ref
+      .read(appStorageProvider)
+      .setBool(WebStorageKeys.onboardingCompleted, true);
 }
 
 int _powerOrder(String a, String b) {
@@ -322,4 +344,20 @@ int _powerOrder(String a, String b) {
   final rankA = order[a] ?? 100;
   final rankB = order[b] ?? 100;
   return rankA.compareTo(rankB);
+}
+
+Future<bool> _readBoolFlexible(AppStorage storage, String key) async {
+  final boolValue = await storage.getBool(key);
+  if (boolValue != null) {
+    return boolValue;
+  }
+  final stringValue = await storage.getString(key);
+  if (stringValue == null) {
+    return false;
+  }
+  final normalized = stringValue.trim().toLowerCase();
+  return normalized == 'true' ||
+      normalized == '1' ||
+      normalized == 'yes' ||
+      normalized == 'on';
 }
