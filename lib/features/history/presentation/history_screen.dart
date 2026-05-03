@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -95,7 +96,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           response.statusCode! >= 300) {
         throw Exception('HTTP ${response.statusCode ?? 'unknown'}');
       }
-      final bytes = response.data ?? const <int>[];
+      final bytes = Uint8List.fromList(response.data ?? const <int>[]);
       if (bytes.isEmpty) {
         throw Exception('No image bytes returned');
       }
