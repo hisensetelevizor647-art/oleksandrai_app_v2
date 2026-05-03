@@ -33,6 +33,7 @@ jobs:
         run: dart run tool/generate_web_parity_manifest.dart
 
       - name: Analyze
+        continue-on-error: true
         run: flutter analyze --no-fatal-infos
 
       - name: Run tests

@@ -2,117 +2,178 @@ import 'package:flutter/material.dart';
 
 import 'oa_theme_tokens.dart';
 
-ThemeData buildLightTheme({ColorScheme? dynamicScheme, seedColor}) {
+const List<int> oaAccentOptions = <int>[
+  0xFF000000,
+  0xFF1565C0,
+  0xFF2E7D32,
+  0xFF6A1B9A,
+  0xFFEF6C00,
+  0xFF00897B,
+];
+
+oaAccentColorFromValue(int value) {
+  switch (value) {
+    case 0xFF1565C0:
+      return Colors.indigoAccent.shade700;
+    case 0xFF2E7D32:
+      return Colors.teal.shade700;
+    case 0xFF6A1B9A:
+      return Colors.deepPurpleAccent.shade700;
+    case 0xFFEF6C00:
+      return Colors.amber.shade900;
+    case 0xFF00897B:
+      return Colors.cyan.shade800;
+    case 0xFF000000:
+    default:
+      return Colors.black;
+  }
+}
+
+ThemeData buildLightTheme({seedColor}) {
   return _buildTheme(
     brightness: Brightness.light,
-    dynamicScheme: dynamicScheme,
-    seedColor: seedColor,
+    accentColor: seedColor ?? oaAccentColorFromValue(0xFF000000),
   );
 }
 
-ThemeData buildDarkTheme({ColorScheme? dynamicScheme, seedColor}) {
+ThemeData buildDarkTheme({seedColor}) {
   return _buildTheme(
     brightness: Brightness.dark,
-    dynamicScheme: dynamicScheme,
-    seedColor: seedColor,
+    accentColor: seedColor ?? oaAccentColorFromValue(0xFF000000),
   );
 }
 
-ThemeData _buildTheme({
-  required Brightness brightness,
-  ColorScheme? dynamicScheme,
-  seedColor,
-}) {
-  final fallbackScheme = ColorScheme.fromSeed(
-    seedColor: seedColor ?? Colors.black,
-    brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
-  );
-  final colorScheme = dynamicScheme == null
-      ? fallbackScheme
-      : ColorScheme.fromSeed(
-          seedColor: seedColor ?? dynamicScheme.primary,
-          brightness: brightness,
-        );
+ThemeData _buildTheme({required Brightness brightness, required accentColor}) {
   final isDark = brightness == Brightness.dark;
-  const baseRadius = 16.0;
+  const baseRadius = 8.0;
+  final colorScheme = isDark
+      ? _darkColorScheme(accentColor)
+      : _lightColorScheme(accentColor);
 
+  final border = BorderSide(color: colorScheme.outlineVariant);
+  final strongBorder = BorderSide(color: colorScheme.outline);
+  final buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(baseRadius),
+  );
+  final cardShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(baseRadius),
+    side: border,
+  );
   final inputBorder = OutlineInputBorder(
     borderRadius: BorderRadius.circular(baseRadius),
-    borderSide: BorderSide(color: colorScheme.outlineVariant),
+    borderSide: border,
   );
   final focusedInputBorder = OutlineInputBorder(
     borderRadius: BorderRadius.circular(baseRadius),
     borderSide: BorderSide(color: colorScheme.primary, width: 1.4),
   );
+  final textTheme =
+      (isDark ? Typography.whiteMountainView : Typography.blackMountainView)
+          .apply(
+            bodyColor: colorScheme.onSurface,
+            displayColor: colorScheme.onSurface,
+          );
 
   return ThemeData(
-    useMaterial3: true,
+    useMaterial3: false,
     brightness: brightness,
     colorScheme: colorScheme,
+    textTheme: textTheme,
     visualDensity: VisualDensity.standard,
     scaffoldBackgroundColor: colorScheme.surface,
+    canvasColor: colorScheme.surface,
+    cardColor: colorScheme.surfaceContainerLowest,
+    applyElevationOverlayColor: false,
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    hoverColor: colorScheme.onSurface.withValues(alpha: 0.04),
+    focusColor: colorScheme.primary.withValues(alpha: 0.12),
     appBarTheme: AppBarTheme(
       centerTitle: false,
       elevation: 0,
-      scrolledUnderElevation: 1,
-      backgroundColor: colorScheme.surface,
-      surfaceTintColor: colorScheme.surfaceTint,
-      titleTextStyle: TextStyle(
+      scrolledUnderElevation: 0,
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      foregroundColor: colorScheme.onSurface,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: textTheme.titleMedium?.copyWith(
         color: colorScheme.onSurface,
-        fontSize: 19,
-        letterSpacing: 0.15,
       ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: colorScheme.surfaceContainerLow,
-      surfaceTintColor: colorScheme.surfaceTint,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
-        ),
-      ),
+      color: colorScheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      shape: cardShape,
     ),
     drawerTheme: DrawerThemeData(
-      backgroundColor: colorScheme.surfaceContainerLow,
-      surfaceTintColor: colorScheme.surfaceTint,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: cardShape,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      modalElevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(baseRadius),
+        side: border,
+      ),
+      dragHandleColor: colorScheme.outline,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: colorScheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(baseRadius),
+        side: border,
+      ),
     ),
     navigationRailTheme: NavigationRailThemeData(
       minWidth: 76,
       minExtendedWidth: 286,
-      selectedLabelTextStyle: TextStyle(
-        color: colorScheme.onSecondaryContainer,
-      ),
+      selectedLabelTextStyle: TextStyle(color: colorScheme.primary),
       unselectedLabelTextStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-      backgroundColor: colorScheme.surfaceContainerLow,
-      indicatorColor: colorScheme.secondaryContainer,
-      selectedIconTheme: IconThemeData(color: colorScheme.onSecondaryContainer),
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      indicatorColor: colorScheme.primaryContainer,
+      indicatorShape: buttonShape,
+      selectedIconTheme: IconThemeData(color: colorScheme.primary),
       unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
     ),
     navigationDrawerTheme: NavigationDrawerThemeData(
-      backgroundColor: colorScheme.surfaceContainerLow,
-      indicatorColor: colorScheme.secondaryContainer,
-      tileHeight: 52,
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      indicatorColor: colorScheme.primaryContainer,
+      indicatorShape: buttonShape,
+      tileHeight: 48,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return TextStyle(color: colorScheme.onSecondaryContainer);
+          return TextStyle(color: colorScheme.primary);
         }
         return TextStyle(color: colorScheme.onSurfaceVariant);
       }),
     ),
     listTileTheme: ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: buttonShape,
       iconColor: colorScheme.onSurfaceVariant,
       textColor: colorScheme.onSurface,
+      selectedColor: colorScheme.primary,
+      selectedTileColor: colorScheme.primaryContainer,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      fillColor: colorScheme.surfaceContainerLowest,
       hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+      labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+      floatingLabelStyle: TextStyle(color: colorScheme.primary),
       border: inputBorder,
       enabledBorder: inputBorder,
       focusedBorder: focusedInputBorder,
@@ -122,52 +183,215 @@ ThemeData _buildTheme({
       focusedErrorBorder: focusedInputBorder.copyWith(
         borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
       isDense: true,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        elevation: 0,
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        disabledBackgroundColor: colorScheme.surfaceContainerHighest,
+        disabledForegroundColor: colorScheme.onSurfaceVariant,
+        shape: buttonShape,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        elevation: 0,
+        foregroundColor: colorScheme.onSurface,
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        disabledForegroundColor: colorScheme.onSurfaceVariant,
+        shape: buttonShape,
+        side: strongBorder,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: colorScheme.primary,
+        shape: buttonShape,
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(buttonShape),
+        foregroundColor: WidgetStatePropertyAll(colorScheme.onSurface),
+        overlayColor: WidgetStatePropertyAll(
+          colorScheme.primary.withValues(alpha: 0.08),
+        ),
       ),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: colorScheme.outlineVariant),
-        ),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colorScheme.primary;
+          }
+          return colorScheme.surfaceContainerLowest;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colorScheme.onPrimary;
+          }
+          return colorScheme.onSurface;
+        }),
+        shape: WidgetStatePropertyAll(buttonShape),
+        side: WidgetStatePropertyAll(strongBorder),
       ),
     ),
-    chipTheme: ChipThemeData.fromDefaults(
-      secondaryColor: colorScheme.secondaryContainer,
-      brightness: brightness,
+    chipTheme: ChipThemeData(
+      color: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return colorScheme.primary;
+        }
+        if (states.contains(WidgetState.disabled)) {
+          return colorScheme.surfaceContainerHigh;
+        }
+        return colorScheme.surfaceContainerLowest;
+      }),
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      disabledColor: colorScheme.surfaceContainerHigh,
+      selectedColor: colorScheme.primary,
+      secondarySelectedColor: colorScheme.primary,
+      surfaceTintColor: Colors.transparent,
+      checkmarkColor: colorScheme.onPrimary,
       labelStyle: TextStyle(color: colorScheme.onSurface),
+      secondaryLabelStyle: TextStyle(color: colorScheme.onPrimary),
+      brightness: brightness,
+      side: border,
+      shape: buttonShape,
+      elevation: 0,
+      pressElevation: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: colorScheme.inverseSurface,
       contentTextStyle: TextStyle(color: colorScheme.onInverseSurface),
       behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      shape: buttonShape,
     ),
-    dividerTheme: DividerThemeData(
-      color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+    dividerTheme: DividerThemeData(color: colorScheme.outlineVariant),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      elevation: 0,
+      highlightElevation: 0,
+      backgroundColor: colorScheme.primary,
+      foregroundColor: colorScheme.onPrimary,
+      shape: buttonShape,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: colorScheme.primary,
+      circularTrackColor: colorScheme.surfaceContainerHighest,
+      linearTrackColor: colorScheme.surfaceContainerHighest,
     ),
     extensions: <ThemeExtension<dynamic>>[
       OaThemeTokens(
         sidebarCollapsedWidth: 76,
         sidebarExpandedWidth: 286,
         roundedRadius: baseRadius,
-        pillRadius: 999,
-        surfaceMuted: isDark ? 0xFF1E232B : 0xFFF0F2F8,
-        surfaceStrong: isDark ? 0xFF2A2F38 : 0xFFE7EAF3,
+        pillRadius: baseRadius,
+        surfaceMuted: isDark ? 0xFF212121 : 0xFFF5F5F5,
+        surfaceStrong: isDark ? 0xFF424242 : 0xFFE0E0E0,
       ),
     ],
   );
 }
+
+ColorScheme _lightColorScheme(accentColor) {
+  final primary = _accentForBrightness(accentColor, Brightness.light);
+  return ColorScheme.light(
+    primary: primary,
+    onPrimary: _onAccent(primary),
+    primaryContainer: Colors.grey.shade200,
+    onPrimaryContainer: Colors.black,
+    secondary: Colors.grey.shade900,
+    onSecondary: Colors.white,
+    secondaryContainer: Colors.grey.shade200,
+    onSecondaryContainer: Colors.black,
+    tertiary: Colors.cyan.shade800,
+    onTertiary: Colors.white,
+    tertiaryContainer: Colors.cyan.shade50,
+    onTertiaryContainer: Colors.cyan.shade900,
+    error: Colors.red.shade800,
+    onError: Colors.white,
+    errorContainer: Colors.red.shade50,
+    onErrorContainer: Colors.red.shade900,
+    surface: Colors.grey.shade50,
+    onSurface: Colors.black,
+    surfaceDim: Colors.grey.shade200,
+    surfaceBright: Colors.white,
+    surfaceContainerLowest: Colors.white,
+    surfaceContainerLow: Colors.white,
+    surfaceContainer: Colors.grey.shade50,
+    surfaceContainerHigh: Colors.grey.shade100,
+    surfaceContainerHighest: Colors.grey.shade200,
+    onSurfaceVariant: Colors.grey.shade700,
+    outline: Colors.grey.shade600,
+    outlineVariant: Colors.grey.shade300,
+    shadow: Colors.black,
+    scrim: Colors.black,
+    inverseSurface: Colors.grey.shade900,
+    onInverseSurface: Colors.white,
+    inversePrimary: primary,
+    surfaceTint: Colors.transparent,
+  );
+}
+
+ColorScheme _darkColorScheme(accentColor) {
+  final primary = _accentForBrightness(accentColor, Brightness.dark);
+  return ColorScheme.dark(
+    primary: primary,
+    onPrimary: _onAccent(primary),
+    primaryContainer: Colors.grey.shade800,
+    onPrimaryContainer: Colors.white,
+    secondary: Colors.grey.shade200,
+    onSecondary: Colors.black,
+    secondaryContainer: Colors.grey.shade800,
+    onSecondaryContainer: Colors.white,
+    tertiary: Colors.cyan.shade200,
+    onTertiary: Colors.cyan.shade900,
+    tertiaryContainer: Colors.cyan.shade900,
+    onTertiaryContainer: Colors.cyan.shade50,
+    error: Colors.red.shade300,
+    onError: Colors.black,
+    errorContainer: Colors.red.shade900,
+    onErrorContainer: Colors.red.shade50,
+    surface: Colors.black,
+    onSurface: Colors.white,
+    surfaceDim: Colors.black,
+    surfaceBright: Colors.grey.shade800,
+    surfaceContainerLowest: Colors.black,
+    surfaceContainerLow: Colors.grey.shade900,
+    surfaceContainer: Colors.grey.shade900,
+    surfaceContainerHigh: Colors.grey.shade800,
+    surfaceContainerHighest: Colors.grey.shade800,
+    onSurfaceVariant: Colors.grey.shade300,
+    outline: Colors.grey.shade500,
+    outlineVariant: Colors.grey.shade800,
+    shadow: Colors.black,
+    scrim: Colors.black,
+    inverseSurface: Colors.white,
+    onInverseSurface: Colors.black,
+    inversePrimary: primary,
+    surfaceTint: Colors.transparent,
+  );
+}
+
+_accentForBrightness(accent, Brightness brightness) {
+  if (brightness == Brightness.light) {
+    return _isNearWhite(accent) ? Colors.black : accent;
+  }
+  return _isNearBlack(accent) ? Colors.white : accent;
+}
+
+_onAccent(accent) {
+  return ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+      ? Colors.white
+      : Colors.black;
+}
+
+bool _isNearBlack(color) => color.computeLuminance() < 0.04;
+
+bool _isNearWhite(color) => color.computeLuminance() > 0.92;

@@ -442,7 +442,7 @@ class _AlexanderScreenState extends ConsumerState<AlexanderScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 6),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(8),
                           color: highlightCorrect
                               ? Theme.of(context).colorScheme.tertiaryContainer
                                     .withValues(alpha: 0.5)

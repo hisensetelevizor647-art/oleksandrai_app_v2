@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 
 import '../features/auth/presentation/welcome_screen.dart';
 import '../shared/providers/app_bootstrap_provider.dart';
@@ -19,39 +18,28 @@ class OleksandrAiApp extends ConsumerWidget {
         final router = ref.watch(appRouterProvider);
         final themeMode = ref.watch(themeModeProvider);
         final showWelcome = ref.watch(showWelcomeProvider);
-        final accent = _accentFromValue(ref.watch(accentColorProvider));
+        final accent = oaAccentColorFromValue(ref.watch(accentColorProvider));
+        final theme = buildLightTheme(seedColor: accent);
+        final darkTheme = buildDarkTheme(seedColor: accent);
 
-        return DynamicColorBuilder(
-          builder: (lightDynamic, darkDynamic) {
-            final theme = buildLightTheme(
-              dynamicScheme: lightDynamic,
-              seedColor: accent,
-            );
-            final darkTheme = buildDarkTheme(
-              dynamicScheme: darkDynamic,
-              seedColor: accent,
-            );
+        if (showWelcome) {
+          return MaterialApp(
+            title: 'OleksandrAi',
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            darkTheme: darkTheme,
+            themeMode: themeMode,
+            home: const WelcomeScreen(),
+          );
+        }
 
-            if (showWelcome) {
-              return MaterialApp(
-                title: 'OleksandrAi',
-                debugShowCheckedModeBanner: false,
-                theme: theme,
-                darkTheme: darkTheme,
-                themeMode: themeMode,
-                home: const WelcomeScreen(),
-              );
-            }
-
-            return MaterialApp.router(
-              title: 'OleksandrAi',
-              debugShowCheckedModeBanner: false,
-              theme: theme,
-              darkTheme: darkTheme,
-              themeMode: themeMode,
-              routerConfig: router,
-            );
-          },
+        return MaterialApp.router(
+          title: 'OleksandrAi',
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          darkTheme: darkTheme,
+          themeMode: themeMode,
+          routerConfig: router,
         );
       },
       loading: () => const MaterialApp(
@@ -70,23 +58,5 @@ class OleksandrAiApp extends ConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-Object _accentFromValue(int value) {
-  switch (value) {
-    case 0xFF1565C0:
-      return Colors.blue.shade800;
-    case 0xFF2E7D32:
-      return Colors.green.shade800;
-    case 0xFF6A1B9A:
-      return Colors.purple.shade800;
-    case 0xFFEF6C00:
-      return Colors.orange.shade800;
-    case 0xFF00897B:
-      return Colors.teal.shade600;
-    case 0xFF000000:
-    default:
-      return Colors.black;
   }
 }

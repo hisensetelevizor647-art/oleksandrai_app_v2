@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
@@ -15,15 +16,6 @@ class SettingsScreen extends ConsumerWidget {
     final language = ref.watch(appLanguageProvider);
     final accent = ref.watch(accentColorProvider);
     final t = (String key) => AppStrings.of(key, language);
-
-    const accentOptions = <int>[
-      0xFF000000,
-      0xFF1565C0,
-      0xFF2E7D32,
-      0xFF6A1B9A,
-      0xFFEF6C00,
-      0xFF00897B,
-    ];
 
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -80,7 +72,7 @@ class SettingsScreen extends ConsumerWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    FilledButton.tonalIcon(
+                    OutlinedButton.icon(
                       onPressed: () async {
                         final ok = await ref
                             .read(assistantIntegrationServiceProvider)
@@ -101,7 +93,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: const Icon(Icons.assistant_rounded),
                       label: const Text('Assistant role'),
                     ),
-                    FilledButton.tonalIcon(
+                    OutlinedButton.icon(
                       onPressed: () async {
                         final granted = await ref
                             .read(assistantIntegrationServiceProvider)
@@ -122,7 +114,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: const Icon(Icons.layers_rounded),
                       label: const Text('Overlay permission'),
                     ),
-                    FilledButton.tonalIcon(
+                    OutlinedButton.icon(
                       onPressed: () async {
                         await ref
                             .read(assistantIntegrationServiceProvider)
@@ -131,7 +123,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: const Icon(Icons.open_in_new_rounded),
                       label: const Text('Open prompt'),
                     ),
-                    FilledButton.tonalIcon(
+                    OutlinedButton.icon(
                       onPressed: () async {
                         final ok = await ref
                             .read(assistantIntegrationServiceProvider)
@@ -191,16 +183,16 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: 10),
-                const Text('Material color'),
+                const Text('Accent color'),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: accentOptions
+                  children: oaAccentOptions
                       .map((color) {
                         final selected = accent == color;
                         return InkWell(
-                          borderRadius: BorderRadius.circular(100),
+                          borderRadius: BorderRadius.circular(8),
                           onTap: () async {
                             ref.read(accentColorProvider.notifier).state =
                                 color;
@@ -210,10 +202,10 @@ class SettingsScreen extends ConsumerWidget {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: _accentFromValue(color),
-                              shape: BoxShape.circle,
+                              color: oaAccentColorFromValue(color),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                width: selected ? 3 : 1.2,
+                                width: selected ? 2.5 : 1.2,
                                 color: selected
                                     ? Theme.of(context).colorScheme.onSurface
                                     : Theme.of(
@@ -258,23 +250,5 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-}
-
-dynamic _accentFromValue(int value) {
-  switch (value) {
-    case 0xFF1565C0:
-      return Colors.blue.shade800;
-    case 0xFF2E7D32:
-      return Colors.green.shade800;
-    case 0xFF6A1B9A:
-      return Colors.purple.shade800;
-    case 0xFFEF6C00:
-      return Colors.orange.shade800;
-    case 0xFF00897B:
-      return Colors.teal.shade600;
-    case 0xFF000000:
-    default:
-      return Colors.black;
   }
 }

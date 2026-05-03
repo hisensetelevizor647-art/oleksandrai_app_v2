@@ -345,7 +345,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(8),
                 color: Theme.of(
                   context,
                 ).colorScheme.secondaryContainer.withValues(alpha: 0.4),
@@ -370,7 +370,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(8),
                 color: Theme.of(
                   context,
                 ).colorScheme.primaryContainer.withValues(alpha: 0.45),
@@ -402,7 +402,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 color: Theme.of(
                   context,
                 ).colorScheme.tertiaryContainer.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
@@ -419,10 +419,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           ),
         Padding(
           padding: EdgeInsets.fromLTRB(12, 8, 12, compactMode ? 8 : 12),
-          child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(24),
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
             child: _ComposerPanel(
               compactMode: compactMode,
               sending: sending,
@@ -1649,7 +1653,7 @@ class _ComposerPanel extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(8),
                 color: Theme.of(
                   context,
                 ).colorScheme.secondaryContainer.withValues(alpha: 0.35),

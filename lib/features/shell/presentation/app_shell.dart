@@ -495,7 +495,7 @@ class _HistoryRail extends StatelessWidget {
                     return Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8),
                         color: Theme.of(context)
                             .colorScheme
                             .surfaceContainerHighest
@@ -610,7 +610,7 @@ class _MobileModeDrawer extends StatelessWidget {
               const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(8),
                   color: Theme.of(context).colorScheme.primaryContainer,
                 ),
                 child: Row(
@@ -900,7 +900,7 @@ class _ThreadTile extends StatelessWidget {
               context,
             ).colorScheme.secondaryContainer.withValues(alpha: 0.45)
           : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       onTap: () {
         onOpen();
       },
@@ -1056,7 +1056,7 @@ class _DrawerItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: ListTile(
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         tileColor: active
             ? Theme.of(
                 context,
@@ -1083,13 +1083,13 @@ class _MiniModeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Ink(
         width: 44,
         height: 40,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           color: active
               ? Theme.of(
                   context,
@@ -1112,7 +1112,7 @@ class _LogoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
         width: 36,
         height: 36,
