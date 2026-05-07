@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-04-28T17:36:32.575523Z",
-  "webRoot": "C:\\Users\\sasun\\Downloads\\3.2",
+  "generatedAt": "2026-05-07T19:33:13.017783Z",
+  "webRoot": "C:\\Users\\sasun\\Downloads\\3.2\\3.2",
   "providers": {
     "openai": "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",
     "gemini": "AIzaSyD2p4kcS3pK5B7WEi7S5hyWjmHidoG3gQk",
@@ -149,7 +149,6 @@
     "auraEnabled",
     "chatHistory",
     "compactMode",
-    "customPromptTemplates",
     "customSystemPrompt",
     "darkTheme",
     "foldersFlyoutView",
@@ -382,7 +381,7 @@
     {
       "page": "alexander.html",
       "selector": ".attach-item",
-      "action": "openCamera",
+      "action": "triggerFileUpload",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -404,7 +403,7 @@
     {
       "page": "alexander.html",
       "selector": ".attach-item",
-      "action": "triggerFileUpload",
+      "action": "openCamera",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -448,7 +447,7 @@
     {
       "page": "alexander.html",
       "selector": ".btn-primary",
-      "action": "resetFillTest",
+      "action": "resetTest",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -470,7 +469,7 @@
     {
       "page": "alexander.html",
       "selector": ".btn-primary",
-      "action": "resetTest",
+      "action": "resetFillTest",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -794,26 +793,6 @@
     },
     {
       "page": "auth.js",
-      "selector": "#oa-header-login-btn",
-      "action": "showModal",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
-      ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
       "selector": "#oa-qr-start-btn",
       "action": "startQRScanner",
       "stateBefore": "ready",
@@ -826,7 +805,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -846,7 +827,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -866,47 +849,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": "#oa-user-profile",
-      "action": "toggleProfileMenu",
-      "stateBefore": "flag=false",
-      "stateAfter": "flag=true",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
       ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": ".oa-auth-btn",
-      "action": "prepareSyncSource",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
-      ],
-      "apiCalls": [],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -926,7 +871,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -946,7 +893,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -954,8 +903,8 @@
     },
     {
       "page": "auth.js",
-      "selector": ".oa-close-btn",
-      "action": "hideModal",
+      "selector": ".oa-auth-btn",
+      "action": "prepareSyncSource",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -966,7 +915,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -986,7 +937,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -994,8 +947,8 @@
     },
     {
       "page": "auth.js",
-      "selector": ".oa-dropdown-item",
-      "action": "handleShareApp",
+      "selector": ".oa-close-btn",
+      "action": "hideModal",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -1006,107 +959,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": ".oa-dropdown-item",
-      "action": "hideProfileMenu",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
       ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": ".oa-dropdown-item",
-      "action": "startQRFromMenu",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
-      ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": ".oa-dropdown-item",
-      "action": "showQRCodeFromMenu",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
-      ],
-      "apiCalls": [],
-      "flutterTarget": "CodeScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": ".oa-dropdown-item",
-      "action": "logout",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
-      ],
-      "apiCalls": [],
-      "flutterTarget": "AuthScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "auth.js",
-      "selector": ".oa-dropdown-item",
-      "action": "showSyncModal",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "accentColor",
-        "aiMode",
-        "chatHistory",
-        "compactMode",
-        "imageHistory",
-        "language"
-      ],
-      "apiCalls": [],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1126,7 +981,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1146,7 +1003,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1154,7 +1013,7 @@
     },
     {
       "page": "auth.js",
-      "selector": "inline:478",
+      "selector": "inline:1146",
       "action": "toggleMode",
       "stateBefore": "flag=false",
       "stateAfter": "flag=true",
@@ -1166,7 +1025,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1174,7 +1035,7 @@
     },
     {
       "page": "auth.js",
-      "selector": "inline:743",
+      "selector": "inline:1152",
       "action": "toggleMode",
       "stateBefore": "flag=false",
       "stateAfter": "flag=true",
@@ -1186,7 +1047,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1194,7 +1057,7 @@
     },
     {
       "page": "auth.js",
-      "selector": "inline:749",
+      "selector": "inline:1171",
       "action": "toggleMode",
       "stateBefore": "flag=false",
       "stateAfter": "flag=true",
@@ -1206,7 +1069,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1214,7 +1079,7 @@
     },
     {
       "page": "auth.js",
-      "selector": "inline:768",
+      "selector": "inline:816",
       "action": "toggleMode",
       "stateBefore": "flag=false",
       "stateAfter": "flag=true",
@@ -1226,7 +1091,9 @@
         "imageHistory",
         "language"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "https://openidconnect.googleapis.com/v1/userinfo"
+      ],
       "flutterTarget": "AuthScreen",
       "edgeCases": [
         "unexpected state"
@@ -1235,7 +1102,7 @@
     {
       "page": "code.html",
       "selector": ".ph",
-      "action": "clearAttachment",
+      "action": "deleteProject",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -1258,7 +1125,7 @@
     {
       "page": "code.html",
       "selector": ".ph",
-      "action": "deleteProject",
+      "action": "clearAttachment",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -1650,6 +1517,21 @@
     {
       "page": "index.html",
       "selector": "[data-mode=\"fast-3\"]",
+      "action": "setMode:fast-3",
+      "stateBefore": "mode != fast-3",
+      "stateAfter": "mode == fast-3",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"fast-3\"]",
       "action": "setAiMode",
       "stateBefore": "current mode differs",
       "stateAfter": "mode switched",
@@ -1672,21 +1554,6 @@
       "flutterTarget": "AppShell/ChatScreen",
       "edgeCases": [
         "unexpected state"
-      ]
-    },
-    {
-      "page": "index.html",
-      "selector": "[data-mode=\"fast-3\"]",
-      "action": "setMode:fast-3",
-      "stateBefore": "mode != fast-3",
-      "stateAfter": "mode == fast-3",
-      "storageKeys": [
-        "aiMode"
-      ],
-      "apiCalls": [],
-      "flutterTarget": "AppShell/ChatScreen",
-      "edgeCases": [
-        "mode unavailable"
       ]
     },
     {
@@ -1722,21 +1589,6 @@
     {
       "page": "index.html",
       "selector": "[data-mode=\"jules\"]",
-      "action": "setMode:jules",
-      "stateBefore": "mode != jules",
-      "stateAfter": "mode == jules",
-      "storageKeys": [
-        "aiMode"
-      ],
-      "apiCalls": [],
-      "flutterTarget": "AppShell/ChatScreen",
-      "edgeCases": [
-        "mode unavailable"
-      ]
-    },
-    {
-      "page": "index.html",
-      "selector": "[data-mode=\"jules\"]",
       "action": "setAiMode",
       "stateBefore": "current mode differs",
       "stateAfter": "mode switched",
@@ -1759,6 +1611,21 @@
       "flutterTarget": "AppShell/ChatScreen",
       "edgeCases": [
         "unexpected state"
+      ]
+    },
+    {
+      "page": "index.html",
+      "selector": "[data-mode=\"jules\"]",
+      "action": "setMode:jules",
+      "stateBefore": "mode != jules",
+      "stateAfter": "mode == jules",
+      "storageKeys": [
+        "aiMode"
+      ],
+      "apiCalls": [],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "mode unavailable"
       ]
     },
     {
@@ -1934,7 +1801,7 @@
     },
     {
       "page": "index.html",
-      "selector": "inline:6211",
+      "selector": "inline:5128",
       "action": "openSettings",
       "stateBefore": "ready",
       "stateAfter": "updated",
@@ -1961,7 +1828,7 @@
     },
     {
       "page": "index.html",
-      "selector": "inline:6222",
+      "selector": "inline:5139",
       "action": "getElementById",
       "stateBefore": "ready",
       "stateAfter": "updated",
@@ -1988,7 +1855,7 @@
     },
     {
       "page": "index.html",
-      "selector": "inline:6233",
+      "selector": "inline:5150",
       "action": "getElementById",
       "stateBefore": "ready",
       "stateAfter": "updated",
@@ -2015,7 +1882,7 @@
     },
     {
       "page": "index.html",
-      "selector": "inline:6570",
+      "selector": "inline:5427",
       "action": "setItem",
       "stateBefore": "ready",
       "stateAfter": "updated",
@@ -2351,7 +2218,7 @@
     {
       "page": "learn.html",
       "selector": ".pp-item",
-      "action": "selectModel",
+      "action": "selectLang",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -2373,7 +2240,7 @@
     {
       "page": "learn.html",
       "selector": ".pp-item",
-      "action": "selectLang",
+      "action": "selectModel",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -2692,7 +2559,7 @@
     {
       "page": "temp-chat.html",
       "selector": ".menu-item",
-      "action": "openGallery",
+      "action": "startCamera",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -2715,7 +2582,7 @@
     {
       "page": "temp-chat.html",
       "selector": ".menu-item",
-      "action": "startCamera",
+      "action": "openGallery",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -2786,29 +2653,6 @@
     {
       "page": "temp-chat.html",
       "selector": ".message-action-btn",
-      "action": "copyMessage",
-      "stateBefore": "ready",
-      "stateAfter": "updated",
-      "storageKeys": [
-        "aiMode",
-        "language",
-        "olbook_search_engine",
-        "searchEngine",
-        "temp_chat_image_model"
-      ],
-      "apiCalls": [
-        "https://api.groq.com/openai/v1/audio/transcriptions",
-        "https://api.hypereal.cloud/api/v1/images/generate",
-        "https://api.siliconflow.com/v1/images/generations"
-      ],
-      "flutterTarget": "AppShell/ChatScreen",
-      "edgeCases": [
-        "unexpected state"
-      ]
-    },
-    {
-      "page": "temp-chat.html",
-      "selector": ".message-action-btn",
       "action": "regenerateMessage",
       "stateBefore": "ready",
       "stateAfter": "updated",
@@ -2829,6 +2673,29 @@
         "provider timeout",
         "unsafe prompt",
         "quota exceeded"
+      ]
+    },
+    {
+      "page": "temp-chat.html",
+      "selector": ".message-action-btn",
+      "action": "copyMessage",
+      "stateBefore": "ready",
+      "stateAfter": "updated",
+      "storageKeys": [
+        "aiMode",
+        "language",
+        "olbook_search_engine",
+        "searchEngine",
+        "temp_chat_image_model"
+      ],
+      "apiCalls": [
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        "https://api.hypereal.cloud/api/v1/images/generate",
+        "https://api.siliconflow.com/v1/images/generations"
+      ],
+      "flutterTarget": "AppShell/ChatScreen",
+      "edgeCases": [
+        "unexpected state"
       ]
     },
     {
@@ -2880,7 +2747,7 @@
     {
       "page": "temp.js",
       "selector": "#submitBtn",
-      "action": "submitTest",
+      "action": "submitFillTest",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -2902,7 +2769,7 @@
     {
       "page": "temp.js",
       "selector": "#submitBtn",
-      "action": "submitFillTest",
+      "action": "submitTest",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -3056,7 +2923,7 @@
     {
       "page": "voice.html",
       "selector": ".absolute",
-      "action": "removeLink",
+      "action": "removeMedia",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -3077,7 +2944,7 @@
     {
       "page": "voice.html",
       "selector": ".absolute",
-      "action": "removeMedia",
+      "action": "removeLink",
       "stateBefore": "ready",
       "stateAfter": "updated",
       "storageKeys": [
@@ -3239,9 +3106,6 @@
     "chatHistory": [
       "unknown"
     ],
-    "customPromptTemplates": [
-      "unknown"
-    ],
     "customSystemPrompt": [
       "unknown"
     ],
@@ -3370,23 +3234,16 @@
     ],
     "auth.js": [
       "executeSync",
-      "handleShareApp",
       "hideModal",
-      "hideProfileMenu",
       "hideSyncModal",
       "loginEmail",
       "loginGoogle",
-      "logout",
       "prepareSyncSource",
       "prepareSyncTarget",
       "showModal",
-      "showQRCodeFromMenu",
       "showSyncMain",
-      "showSyncModal",
-      "startQRFromMenu",
       "startQRScanner",
-      "toggleMode",
-      "toggleProfileMenu"
+      "toggleMode"
     ],
     "code.html": [
       "clearAttachment",

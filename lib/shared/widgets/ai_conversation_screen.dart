@@ -1632,22 +1632,37 @@ class _ComposerPanel extends StatelessWidget {
       (profile) => profile.id == selectedModelId,
       orElse: () => modelProfiles.first,
     );
+    final width = MediaQuery.sizeOf(context).width;
+    final isPhone = width < 740;
+    final hasDraft = inputController.text.trim().isNotEmpty;
+    final showTwoRows =
+        !isPhone ||
+        sending ||
+        hasDraft ||
+        attachments.isNotEmpty ||
+        editingMessageId != null ||
+        imageModeEnabled;
+
+    final powerLabel = selectedUltraPower.isEmpty
+        ? 'Ultra'
+        : '${selectedUltraPower[0].toUpperCase()}${selectedUltraPower.substring(1)}';
 
     return Padding(
       padding: EdgeInsets.fromLTRB(14, 10, 14, compactMode ? 10 : 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const Spacer(),
-              IconButton(
-                tooltip: 'Expand editor',
-                onPressed: onExpandEditor,
-                icon: const Icon(Icons.open_in_full_rounded),
-              ),
-            ],
-          ),
+          if (showTwoRows)
+            Row(
+              children: [
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Expand editor',
+                  onPressed: onExpandEditor,
+                  icon: const Icon(Icons.open_in_full_rounded),
+                ),
+              ],
+            ),
           if (editingMessageId != null)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -1668,7 +1683,7 @@ class _ComposerPanel extends StatelessWidget {
                 ],
               ),
             ),
-          if (templates.isNotEmpty) ...[
+          if (templates.isNotEmpty && showTwoRows) ...[
             SizedBox(
               height: compactMode ? 38 : 44,
               child: ListView.separated(
@@ -1687,105 +1702,200 @@ class _ComposerPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          TextField(
-            controller: inputController,
-            focusNode: inputFocusNode,
-            minLines: compactMode ? 2 : 3,
-            maxLines: compactMode ? 5 : 8,
-            decoration: const InputDecoration(
-              hintText: 'Write your message...',
-            ),
-            onSubmitted: (_) => onActionPressed(),
-          ),
-          if (attachments.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 52,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: attachments.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final item = attachments[index];
-                  return InputChip(
-                    avatar: Icon(
-                      item.isImage
-                          ? Icons.image_outlined
-                          : Icons.attach_file_rounded,
-                    ),
-                    label: Text(item.name, overflow: TextOverflow.ellipsis),
-                    onDeleted: () => onRemoveAttachment(index),
-                  );
-                },
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Add attachment',
-                onPressed: sending ? null : onPickAttachments,
-                icon: const Icon(Icons.add_rounded),
-              ),
-              IconButton(
-                tooltip: 'Learn',
-                onPressed: sending || onOpenLearn == null ? null : onOpenLearn,
-                icon: const Icon(Icons.school_rounded),
-              ),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: sending ? null : onModelMenuTap,
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: Text(
-                    selected.displayName,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: compareModeEnabled
-                    ? 'Disable compare mode'
-                    : 'Enable compare mode',
-                onPressed: sending ? null : onToggleCompareMode,
-                icon: Icon(
-                  Icons.compare_arrows_rounded,
-                  color: compareModeEnabled
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: 'Voice mode',
-                onPressed: sending ? null : onOpenVoiceMode,
-                icon: const Icon(Icons.graphic_eq_rounded),
-              ),
-              const SizedBox(width: 4),
-              _ActionButton(state: actionState, onPressed: onActionPressed),
-            ],
-          ),
-          if (selectedModelId == 'ultra-3') ...[
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              key: ValueKey('ultra-power-$selectedUltraPower'),
-              initialValue: selectedUltraPower,
-              decoration: const InputDecoration(labelText: 'Ultra power'),
-              items: ultraPowerOptions
-                  .map(
-                    (power) =>
-                        DropdownMenuItem(value: power, child: Text(power)),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: showTwoRows
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: inputController,
+                        focusNode: inputFocusNode,
+                        minLines: compactMode ? 2 : 3,
+                        maxLines: compactMode ? 5 : 8,
+                        decoration: const InputDecoration(
+                          hintText: 'Write your message...',
+                        ),
+                        onSubmitted: (_) => onActionPressed(),
+                      ),
+                      if (attachments.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 52,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: attachments.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, index) {
+                              final item = attachments[index];
+                              return InputChip(
+                                avatar: Icon(
+                                  item.isImage
+                                      ? Icons.image_outlined
+                                      : Icons.attach_file_rounded,
+                                ),
+                                label: Text(
+                                  item.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onDeleted: () => onRemoveAttachment(index),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Add attachment',
+                            onPressed: sending ? null : onPickAttachments,
+                            icon: const Icon(Icons.add_rounded),
+                          ),
+                          IconButton(
+                            tooltip: 'Learn',
+                            onPressed: sending || onOpenLearn == null
+                                ? null
+                                : onOpenLearn,
+                            icon: const Icon(Icons.school_rounded),
+                          ),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: sending ? null : onModelMenuTap,
+                              icon: const Icon(Icons.tune_rounded, size: 18),
+                              label: Text(
+                                selected.displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: compareModeEnabled
+                                ? 'Disable compare mode'
+                                : 'Enable compare mode',
+                            onPressed: sending ? null : onToggleCompareMode,
+                            icon: Icon(
+                              Icons.compare_arrows_rounded,
+                              color: compareModeEnabled
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: 'Voice mode',
+                            onPressed: sending ? null : onOpenVoiceMode,
+                            icon: const Icon(Icons.graphic_eq_rounded),
+                          ),
+                          const SizedBox(width: 4),
+                          _ActionButton(
+                            state: actionState,
+                            onPressed: onActionPressed,
+                          ),
+                        ],
+                      ),
+                      if (selectedModelId == 'ultra-3') ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('ultra-power-$selectedUltraPower'),
+                          initialValue: selectedUltraPower,
+                          decoration: const InputDecoration(
+                            labelText: 'Ultra power',
+                          ),
+                          items: ultraPowerOptions
+                              .map(
+                                (power) => DropdownMenuItem(
+                                  value: power,
+                                  child: Text(power),
+                                ),
+                              )
+                              .toList(growable: false),
+                          onChanged: sending
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    onUltraPowerChanged(value);
+                                  }
+                                },
+                        ),
+                      ],
+                    ],
                   )
-                  .toList(growable: false),
-              onChanged: sending
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        onUltraPowerChanged(value);
-                      }
-                    },
-            ),
-          ],
+                : Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Add attachment',
+                        onPressed: sending ? null : onPickAttachments,
+                        icon: const Icon(Icons.add_rounded),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: inputController,
+                          focusNode: inputFocusNode,
+                          minLines: 1,
+                          maxLines: 1,
+                          decoration: const InputDecoration(
+                            hintText: 'Write your message...',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                          ),
+                          onSubmitted: (_) => onActionPressed(),
+                        ),
+                      ),
+                      if (selectedModelId == 'ultra-3')
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: PopupMenuButton<String>(
+                            enabled: !sending,
+                            initialValue: selectedUltraPower,
+                            tooltip: 'Ultra power',
+                            onSelected: onUltraPowerChanged,
+                            itemBuilder: (context) => ultraPowerOptions
+                                .map(
+                                  (power) => PopupMenuItem<String>(
+                                    value: power,
+                                    child: Text(power),
+                                  ),
+                                )
+                                .toList(growable: false),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant,
+                                ),
+                              ),
+                              child: Text(
+                                powerLabel,
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ),
+                          ),
+                        ),
+                      IconButton(
+                        tooltip: 'Voice mode',
+                        onPressed: sending ? null : onOpenVoiceMode,
+                        icon: const Icon(Icons.graphic_eq_rounded),
+                      ),
+                      _ActionButton(
+                        state: actionState,
+                        onPressed: onActionPressed,
+                      ),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
