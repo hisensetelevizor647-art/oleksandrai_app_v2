@@ -52,6 +52,9 @@ class AiConversationScreen extends ConsumerStatefulWidget {
 }
 
 class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
+  static const String _creatorAttributionReply =
+      'Every OleksandrAi model is created by OleksandrCorp.';
+
   final inputController = TextEditingController();
   final inputFocusNode = FocusNode();
   final scrollController = ScrollController();
@@ -300,6 +303,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                         assistantMode: assistantMode,
                         isBusy: isRegenerating,
                         onCopy: () => _copyMessage(message.content),
+                        showCompareControl: !isUser && !isThinkingMessage,
+                        compareModeEnabled: compareModeEnabled,
+                        compareModelLabel: compareProfileLabel,
+                        onCompareTap: !isUser
+                            ? () => _openCompareModelPicker()
+                            : null,
                         onEdit: isUser ? () => _editUserMessage(message) : null,
                         onRegenerate: !isUser
                             ? () => _regenerateFromAssistant(
@@ -436,8 +445,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               onActionPressed: () => _handlePrimaryAction(actionState),
               enableLearnShortcut: widget.enableLearnShortcut,
               onOpenVoiceMode: () => context.push('/voice'),
-              compareModeEnabled: compareModeEnabled,
-              onToggleCompareMode: _toggleCompareMode,
               inlineMicListening: inlineMicListening,
               inlineMicSeconds: inlineMicSeconds,
               onToggleInlineMic: _toggleInlineMic,
@@ -449,9 +456,40 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(
-            'AI may make mistakes. Verify important info. Privacy policy applies.',
-            style: Theme.of(context).textTheme.labelSmall,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'AI may make mistakes. '),
+                      WidgetSpan(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            'Privacy policy',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                      ),
+                      const TextSpan(text: '.'),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -959,15 +997,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     inputFocusNode.requestFocus();
   }
 
-  Future<void> _toggleCompareMode() async {
+  Future<void> _openCompareModelPicker() async {
     if (sending) {
       return;
     }
-    if (compareModeEnabled) {
-      setState(() => compareModeEnabled = false);
-      return;
-    }
-
     final selectedModel = ref.read(selectedModelProvider);
     final profiles = ref
         .read(modelProfilesProvider)
@@ -986,8 +1019,19 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             shrinkWrap: true,
             children: [
               const ListTile(title: Text('Choose compare model')),
+              if (compareModeEnabled)
+                ListTile(
+                  leading: const Icon(Icons.close_rounded),
+                  title: const Text('Disable compare mode'),
+                  onTap: () => Navigator.of(context).pop('__off__'),
+                ),
               ...profiles.map(
                 (profile) => ListTile(
+                  leading: Icon(
+                    compareModeEnabled && profile.id == compareModelId
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                  ),
                   title: Text(profile.displayName),
                   subtitle: Text(profile.id),
                   onTap: () => Navigator.of(context).pop(profile.id),
@@ -999,6 +1043,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       },
     );
     if (picked == null || picked.trim().isEmpty) {
+      return;
+    }
+    if (picked == '__off__') {
+      setState(() => compareModeEnabled = false);
       return;
     }
     setState(() {
@@ -1143,6 +1191,23 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     var streamed = '';
 
     try {
+      if (_isCreatorAttributionPrompt(text)) {
+        streamed = _creatorAttributionReply;
+        await patchAssistantContent(streamed);
+        if (!_isTemporarySession(sessionMode) && activeThreadId.isNotEmpty) {
+          await _maybeRegisterAutoSnapshot(
+            threadId: activeThreadId,
+            messageId: assistantId,
+            content: streamed,
+          );
+        }
+        if (userMessage != null || regenerateAssistantId != null) {
+          await ref.read(authRepositoryProvider).incrementUsage();
+        }
+        setState(() => attachments = const []);
+        return;
+      }
+
       if (widget.allowImageGenerationInChat && imageModeEnabled) {
         final imageMode = ref.read(selectedImageModelProvider);
         final url = await aiClient.generateImage(
@@ -1493,6 +1558,22 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     return ((intersection / union) * 100).round();
   }
 
+  bool _isCreatorAttributionPrompt(String value) {
+    final normalized = value.toLowerCase();
+    const triggers = <String>[
+      'who created you',
+      'who made you',
+      'who built you',
+      'хто тебе створив',
+      'хто вас створив',
+      'хто тебе зробив',
+      'хто створив тебе',
+      'ким створений',
+      'ким ти створений',
+    ];
+    return triggers.any(normalized.contains);
+  }
+
   Future<void> _showFullscreenEditor() async {
     await showDialog<void>(
       context: context,
@@ -1541,8 +1622,6 @@ class _ComposerPanel extends StatelessWidget {
     required this.onRemoveAttachment,
     required this.onCancelEdit,
     required this.onActionPressed,
-    required this.compareModeEnabled,
-    required this.onToggleCompareMode,
     required this.inlineMicListening,
     required this.inlineMicSeconds,
     required this.onToggleInlineMic,
@@ -1564,8 +1643,6 @@ class _ComposerPanel extends StatelessWidget {
   final ValueChanged<int> onRemoveAttachment;
   final void Function() onCancelEdit;
   final Future<void> Function() onActionPressed;
-  final bool compareModeEnabled;
-  final Future<void> Function() onToggleCompareMode;
   final bool inlineMicListening;
   final int inlineMicSeconds;
   final Future<void> Function() onToggleInlineMic;
@@ -1684,18 +1761,7 @@ class _ComposerPanel extends StatelessWidget {
                 onPressed: sending ? null : onPickAttachments,
                 icon: const Icon(Icons.add_rounded),
               ),
-              IconButton(
-                tooltip: compareModeEnabled
-                    ? 'Disable compare mode'
-                    : 'Enable compare mode',
-                onPressed: sending ? null : onToggleCompareMode,
-                icon: Icon(
-                  Icons.compare_arrows_rounded,
-                  color: compareModeEnabled
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-              ),
+              const Spacer(),
               IconButton(
                 tooltip: 'Voice mode screen',
                 onPressed: sending ? null : onOpenVoiceMode,
@@ -1726,8 +1792,8 @@ class _ComposerPanel extends StatelessWidget {
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                 ),
+                const SizedBox(width: 8),
               ],
-              const Spacer(),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
           ),
@@ -1782,6 +1848,10 @@ class _MessageCard extends StatelessWidget {
     required this.assistantMode,
     required this.isBusy,
     required this.onCopy,
+    this.showCompareControl = false,
+    this.compareModeEnabled = false,
+    this.compareModelLabel,
+    this.onCompareTap,
     this.showResumeControl = false,
     this.isResumePoint = false,
     this.isCurrentResumePoint = false,
@@ -1801,6 +1871,10 @@ class _MessageCard extends StatelessWidget {
   final bool assistantMode;
   final bool isBusy;
   final Function() onCopy;
+  final bool showCompareControl;
+  final bool compareModeEnabled;
+  final String? compareModelLabel;
+  final void Function()? onCompareTap;
   final bool showResumeControl;
   final bool isResumePoint;
   final bool isCurrentResumePoint;
@@ -1902,6 +1976,21 @@ class _MessageCard extends StatelessWidget {
           Wrap(
             spacing: 4,
             children: [
+              if (showCompareControl && onCompareTap != null)
+                IconButton(
+                  tooltip: compareModeEnabled
+                      ? 'Compare: ${compareModelLabel ?? 'selected model'}'
+                      : 'Choose compare model',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onCompareTap,
+                  icon: Icon(
+                    Icons.compare_arrows_rounded,
+                    size: 18,
+                    color: compareModeEnabled
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
+                ),
               IconButton(
                 tooltip: 'Copy',
                 visualDensity: VisualDensity.compact,

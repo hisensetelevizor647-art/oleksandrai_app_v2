@@ -810,6 +810,55 @@ class _MobileModeDrawer extends StatelessWidget {
                 child: ListView(
                   children: [
                     Text(
+                      'Folders',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Saved folders',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: t('sidebar_create_project'),
+                          onPressed: () => _showCreateFolderDialog(context),
+                          icon: const Icon(Icons.create_new_folder_outlined),
+                        ),
+                      ],
+                    ),
+                    if (foldersState.folders.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: const Text('No folders yet'),
+                      )
+                    else
+                      ...foldersState.folders.map(
+                        (folder) => _ProjectFolderTile(
+                          folder: folder,
+                          threads: sortedThreads
+                              .where(
+                                (thread) =>
+                                    foldersState.messageFolderById[thread.id] ==
+                                    folder.id,
+                              )
+                              .toList(growable: false),
+                          activeThreadId: activeThreadId,
+                          pinnedThreadIds: pinnedThreadIds,
+                          onOpenThread: onOpenThread,
+                          onTogglePinnedThread: onTogglePinnedThread,
+                          onRemoveThreadFromFolder: onRemoveThreadFromFolder,
+                          onDeleteFolder: () =>
+                              onDeleteProjectFolder(folder.id),
+                          onPinThreadToHome: onPinThreadToHome,
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    const SizedBox(height: 10),
+                    Text(
                       t('sidebar_chat_history'),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
@@ -834,50 +883,6 @@ class _MobileModeDrawer extends StatelessWidget {
                           ),
                           onPinHome: () =>
                               onPinThreadToHome(thread.id, thread.title),
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            t('sidebar_projects'),
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: t('sidebar_create_project'),
-                          onPressed: () => _showCreateFolderDialog(context),
-                          icon: const Icon(Icons.create_new_folder_outlined),
-                        ),
-                      ],
-                    ),
-                    if (foldersState.folders.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          AppStrings.of('sidebar_no_chats', appLanguage),
-                        ),
-                      )
-                    else
-                      ...foldersState.folders.map(
-                        (folder) => _ProjectFolderTile(
-                          folder: folder,
-                          threads: sortedThreads
-                              .where(
-                                (thread) =>
-                                    foldersState.messageFolderById[thread.id] ==
-                                    folder.id,
-                              )
-                              .toList(growable: false),
-                          activeThreadId: activeThreadId,
-                          pinnedThreadIds: pinnedThreadIds,
-                          onOpenThread: onOpenThread,
-                          onTogglePinnedThread: onTogglePinnedThread,
-                          onRemoveThreadFromFolder: onRemoveThreadFromFolder,
-                          onDeleteFolder: () =>
-                              onDeleteProjectFolder(folder.id),
-                          onPinThreadToHome: onPinThreadToHome,
                         ),
                       ),
                   ],
