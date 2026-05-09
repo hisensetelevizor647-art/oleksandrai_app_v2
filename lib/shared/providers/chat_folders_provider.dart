@@ -44,7 +44,7 @@ class ChatFoldersController extends AsyncNotifier<ChatFoldersState> {
     await _saveState(updated);
   }
 
-  Future<void> createFolder(String name) async {
+  Future<void> createFolder(String name, {String icon = 'folder'}) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
       return;
@@ -61,6 +61,7 @@ class ChatFoldersController extends AsyncNotifier<ChatFoldersState> {
     final folder = ChatFolder(
       id: _uuid.v4(),
       name: trimmed,
+      icon: icon.trim().isEmpty ? 'folder' : icon.trim(),
       createdAtIso: DateTime.now().toIso8601String(),
     );
     final updated = current.copyWith(folders: [...current.folders, folder]);

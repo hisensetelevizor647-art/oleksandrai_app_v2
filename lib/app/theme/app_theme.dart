@@ -45,7 +45,7 @@ ThemeData buildDarkTheme({seedColor}) {
 
 ThemeData _buildTheme({required Brightness brightness, required accentColor}) {
   final isDark = brightness == Brightness.dark;
-  const baseRadius = 8.0;
+  const baseRadius = 24.0;
   final colorScheme = isDark
       ? _darkColorScheme(accentColor)
       : _lightColorScheme(accentColor);
@@ -110,7 +110,9 @@ ThemeData _buildTheme({required Brightness brightness, required accentColor}) {
     drawerTheme: DrawerThemeData(
       backgroundColor: colorScheme.surfaceContainerLowest,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(baseRadius),
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: colorScheme.surfaceContainerLowest,

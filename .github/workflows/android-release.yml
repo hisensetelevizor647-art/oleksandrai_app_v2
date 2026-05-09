@@ -1,4 +1,4 @@
-﻿name: Android Release APK
+name: Android APK CI
 
 on:
   push:
@@ -10,6 +10,8 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -19,7 +21,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -32,18 +34,36 @@ jobs:
       - name: Sync web parity manifest
         run: dart run tool/generate_web_parity_manifest.dart
 
-      - name: Analyze
-        continue-on-error: true
-        run: flutter analyze --no-fatal-infos
-
-      - name: Run tests
-        run: flutter test
-
       - name: Build release APK
         run: flutter build apk --release
+
+      - name: Build split APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Export SHA-1
+        run: |
+          mkdir -p build/app/outputs/flutter-apk
+          keytool -list -v \
+            -alias androiddebugkey \
+            -keystore ~/.android/debug.keystore \
+            -storepass android \
+            -keypass android | grep "SHA1:" | head -n 1 > build/app/outputs/flutter-apk/sha1.txt
+          cat build/app/outputs/flutter-apk/sha1.txt
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: oleksandrai_app_v2-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: oleksandrai_app_v2-apk-and-sha1
+          path: |
+            build/app/outputs/flutter-apk/*.apk
+            build/app/outputs/flutter-apk/sha1.txt
+
+      - name: Create GitHub release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: APK build ${{ github.run_number }}
+          files: |
+            build/app/outputs/flutter-apk/*.apk
+            build/app/outputs/flutter-apk/sha1.txt

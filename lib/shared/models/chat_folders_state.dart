@@ -2,15 +2,17 @@ class ChatFolder {
   const ChatFolder({
     required this.id,
     required this.name,
+    required this.icon,
     required this.createdAtIso,
   });
 
   final String id;
   final String name;
+  final String icon;
   final String createdAtIso;
 
   Map<String, dynamic> toJson() {
-    return {'id': id, 'name': name, 'createdAtIso': createdAtIso};
+    return {'id': id, 'name': name, 'icon': icon, 'createdAtIso': createdAtIso};
   }
 
   factory ChatFolder.fromDynamic(dynamic value) {
@@ -18,6 +20,7 @@ class ChatFolder {
       return ChatFolder(
         id: (value['id'] ?? '').toString(),
         name: (value['name'] ?? 'Folder').toString(),
+        icon: (value['icon'] ?? 'folder').toString(),
         createdAtIso: (value['createdAtIso'] ?? '').toString(),
       );
     }
@@ -25,12 +28,14 @@ class ChatFolder {
       return ChatFolder(
         id: (value['id'] ?? '').toString(),
         name: (value['name'] ?? 'Folder').toString(),
+        icon: (value['icon'] ?? 'folder').toString(),
         createdAtIso: (value['createdAtIso'] ?? '').toString(),
       );
     }
     return ChatFolder(
       id: '',
       name: 'Folder',
+      icon: 'folder',
       createdAtIso: DateTime.now().toIso8601String(),
     );
   }

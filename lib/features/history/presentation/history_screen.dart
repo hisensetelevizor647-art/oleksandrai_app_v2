@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -21,6 +20,19 @@ import '../../../shared/providers/chat_threads_provider.dart';
 enum _HistorySection { chat, code, learn, images }
 
 enum _ChatMessageAction { pinToggle, pinHome, addToFolder, removeFromFolder }
+
+const _historyFolderIconMap = <String, IconData>{
+  'folder': Icons.folder_rounded,
+  'work': Icons.work_rounded,
+  'school': Icons.school_rounded,
+  'rocket': Icons.rocket_launch_rounded,
+  'favorite': Icons.favorite_rounded,
+  'code': Icons.code_rounded,
+};
+
+IconData _historyFolderIcon(String iconKey) {
+  return _historyFolderIconMap[iconKey] ?? Icons.folder_rounded;
+}
 
 class _DeepHistoryResult {
   const _DeepHistoryResult({
@@ -96,7 +108,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           response.statusCode! >= 300) {
         throw Exception('HTTP ${response.statusCode ?? 'unknown'}');
       }
-      final bytes = Uint8List.fromList(response.data ?? const <int>[]);
+      final bytes = base64Decode(base64Encode(response.data ?? const <int>[]));
       if (bytes.isEmpty) {
         throw Exception('No image bytes returned');
       }
@@ -293,7 +305,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const ListTile(title: Text('Select folder')),
               ...current.folders.map(
                 (folder) => ListTile(
-                  leading: const Icon(Icons.folder_outlined),
+                  leading: Icon(_historyFolderIcon(folder.icon)),
                   title: Text(folder.name),
                   onTap: () => Navigator.of(sheetContext).pop(folder.id),
                 ),
@@ -321,7 +333,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       final refreshed = ref.read(chatFoldersProvider).value;
       final created = refreshed?.folders.firstWhere(
         (folder) => folder.name.toLowerCase() == name.toLowerCase(),
-        orElse: () => const ChatFolder(id: '', name: '', createdAtIso: ''),
+        orElse: () => const ChatFolder(
+          id: '',
+          name: '',
+          icon: 'folder',
+          createdAtIso: '',
+        ),
       );
       if (created == null || created.id.isEmpty) {
         return;
@@ -601,7 +618,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         .toList(growable: false);
                     return ExpansionTile(
                       key: ValueKey(folder.id),
-                      leading: const Icon(Icons.folder_rounded),
+                      leading: Icon(_historyFolderIcon(folder.icon)),
                       title: Text(folder.name),
                       subtitle: Text('${folderThreads.length} chats'),
                       trailing: IconButton(

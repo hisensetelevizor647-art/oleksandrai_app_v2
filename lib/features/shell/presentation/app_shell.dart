@@ -6,6 +6,7 @@ import '../../../app/theme/oa_theme_tokens.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/enums/app_mode.dart';
 import '../../../core/enums/chat_session_mode.dart';
+import '../../../core/models/ai_model_profile.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/models/chat_folders_state.dart';
 import '../../../shared/models/chat_thread.dart';
@@ -13,6 +14,19 @@ import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
+
+const _folderIconOptions = <String, IconData>{
+  'folder': Icons.folder_rounded,
+  'work': Icons.work_rounded,
+  'school': Icons.school_rounded,
+  'rocket': Icons.rocket_launch_rounded,
+  'favorite': Icons.favorite_rounded,
+  'code': Icons.code_rounded,
+};
+
+IconData _folderIconData(String iconKey) {
+  return _folderIconOptions[iconKey] ?? Icons.folder_rounded;
+}
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.mode, required this.child});
@@ -106,8 +120,10 @@ class _AppShellState extends ConsumerState<AppShell> {
           onDeleteThread: (threadId) async {
             await ref.read(chatThreadsProvider.notifier).deleteThread(threadId);
           },
-          onCreateProjectFolder: (name) async {
-            await ref.read(chatFoldersProvider.notifier).createFolder(name);
+          onCreateProjectFolder: (name, icon) async {
+            await ref
+                .read(chatFoldersProvider.notifier)
+                .createFolder(name, icon: icon);
           },
           onAssignThreadToFolder: (threadId, folderId) async {
             await ref
@@ -236,9 +252,39 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   PreferredSizeWidget _buildMobileTopBar(BuildContext context) {
     final profile = ref.watch(authUserProvider);
+    ref.watch(selectedModelProvider);
+    ref.watch(modelProfilesProvider);
+    final modelLabel = _selectedModelLabel();
     return AppBar(
       titleSpacing: 8,
-      title: const Text('OleksandrAi', overflow: TextOverflow.ellipsis),
+      title: widget.mode == AppMode.chat
+          ? InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => _openModelPickerSheet(context),
+              child: Ink(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.55),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.tune_rounded, size: 17),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(modelLabel, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : const Text('OleksandrAi', overflow: TextOverflow.ellipsis),
       actions: [
         IconButton(
           tooltip: 'Account',
@@ -276,11 +322,26 @@ class _AppShellState extends ConsumerState<AppShell> {
     final user = ref.watch(authUserProvider);
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
+    ref.watch(selectedModelProvider);
+    ref.watch(modelProfilesProvider);
     final modeItems = AppModeX.shellModes;
+    final modelLabel = _selectedModelLabel();
 
     return AppBar(
       titleSpacing: 14,
-      title: const Text('OleksandrAi v2'),
+      title: Row(
+        children: [
+          const Text('OleksandrAi v2'),
+          if (widget.mode == AppMode.chat) ...[
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: () => _openModelPickerSheet(context),
+              icon: const Icon(Icons.tune_rounded, size: 16),
+              label: Text(modelLabel),
+            ),
+          ],
+        ],
+      ),
       actions: [
         PopupMenuButton<AppMode>(
           tooltip: 'Switch mode',
@@ -454,6 +515,50 @@ class _AppShellState extends ConsumerState<AppShell> {
         return const [];
     }
   }
+
+  String _selectedModelLabel() {
+    final selectedId = ref.read(selectedModelProvider);
+    final profiles = ref.read(modelProfilesProvider);
+    final selected = AiModelProfile.byId(selectedId, profiles: profiles);
+    return selected.displayName;
+  }
+
+  Future<void> _openModelPickerSheet(BuildContext context) async {
+    final selectedId = ref.read(selectedModelProvider);
+    final profiles = ref.read(modelProfilesProvider);
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Select model')),
+              ...profiles.map(
+                (profile) => ListTile(
+                  leading: Icon(
+                    profile.id == selectedId
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                  ),
+                  title: Text(profile.displayName),
+                  subtitle: Text(profile.id),
+                  onTap: () => Navigator.of(sheetContext).pop(profile.id),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked == null || picked.trim().isEmpty) {
+      return;
+    }
+    ref.read(selectedModelProvider.notifier).state = picked;
+    ref.read(parityStorageProvider).setAiMode(picked);
+  }
 }
 
 class _HistoryRail extends StatelessWidget {
@@ -495,7 +600,7 @@ class _HistoryRail extends StatelessWidget {
                     return Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(24),
                         color: Theme.of(context)
                             .colorScheme
                             .surfaceContainerHighest
@@ -564,7 +669,8 @@ class _MobileModeDrawer extends StatelessWidget {
   final Future<void> Function(String threadId) onOpenThread;
   final Future<void> Function(String threadId) onTogglePinnedThread;
   final Future<void> Function(String threadId) onDeleteThread;
-  final Future<void> Function(String folderName) onCreateProjectFolder;
+  final Future<void> Function(String folderName, String icon)
+  onCreateProjectFolder;
   final Future<void> Function(String threadId, String folderId)
   onAssignThreadToFolder;
   final Future<void> Function(String threadId) onRemoveThreadFromFolder;
@@ -610,7 +716,7 @@ class _MobileModeDrawer extends StatelessWidget {
               const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(24),
                   color: Theme.of(context).colorScheme.primaryContainer,
                 ),
                 child: Row(
@@ -651,17 +757,24 @@ class _MobileModeDrawer extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              _DrawerItem(
-                icon: Icons.auto_awesome_rounded,
-                label: t('sidebar_oleksandr_test'),
-                active: currentMode == AppMode.alexander,
-                onTap: () => onNavigate(AppMode.alexander),
-              ),
-              _DrawerItem(
-                icon: Icons.code_rounded,
-                label: t('sidebar_code_studio'),
-                active: currentMode == AppMode.code,
-                onTap: () => onNavigate(AppMode.code),
+              _DrawerPopupItem(
+                label: "Oleksandr's",
+                active:
+                    currentMode == AppMode.alexander ||
+                    currentMode == AppMode.code,
+                items: const [
+                  _DrawerPopupEntry(
+                    value: 'code',
+                    label: 'Code Studio',
+                    mode: AppMode.code,
+                  ),
+                  _DrawerPopupEntry(
+                    value: 'tests',
+                    label: 'Tests',
+                    mode: AppMode.alexander,
+                  ),
+                ],
+                onSelect: onNavigate,
               ),
               _DrawerItem(
                 icon: Icons.history_rounded,
@@ -786,36 +899,70 @@ class _MobileModeDrawer extends StatelessWidget {
 
   Future<void> _showCreateFolderDialog(BuildContext context) async {
     final controller = TextEditingController();
-    final name = await showDialog<String>(
+    final payload = await showDialog<Map<String, String>>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(AppStrings.of('sidebar_create_project', appLanguage)),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Project name'),
+        var selectedIcon = 'folder';
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text(AppStrings.of('sidebar_create_project', appLanguage)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(hintText: 'Project name'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedIcon,
+                  decoration: const InputDecoration(labelText: 'Folder icon'),
+                  items: _folderIconOptions.entries
+                      .map(
+                        (entry) => DropdownMenuItem<String>(
+                          value: entry.key,
+                          child: Row(
+                            children: [
+                              Icon(entry.value, size: 18),
+                              const SizedBox(width: 8),
+                              Text(entry.key),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedIcon = value);
+                    }
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(AppStrings.of('common_cancel', appLanguage)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(
+                  dialogContext,
+                ).pop({'name': controller.text.trim(), 'icon': selectedIcon}),
+                child: Text(AppStrings.of('common_create', appLanguage)),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(AppStrings.of('common_cancel', appLanguage)),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text.trim()),
-              child: Text(AppStrings.of('common_create', appLanguage)),
-            ),
-          ],
         );
       },
     );
     controller.dispose();
-    final safeName = name?.trim() ?? '';
+    final safeName = (payload?['name'] ?? '').trim();
+    final icon = (payload?['icon'] ?? 'folder').trim();
     if (safeName.isEmpty) {
       return;
     }
-    await onCreateProjectFolder(safeName);
+    await onCreateProjectFolder(safeName, icon);
   }
 
   Future<void> _showAssignFolderSheet({
@@ -833,7 +980,7 @@ class _MobileModeDrawer extends StatelessWidget {
               const ListTile(title: Text('Add to project')),
               ...foldersState.folders.map(
                 (folder) => ListTile(
-                  leading: const Icon(Icons.folder_outlined),
+                  leading: Icon(_folderIconData(folder.icon)),
                   title: Text(folder.name),
                   onTap: () => Navigator.of(sheetContext).pop(folder.id),
                 ),
@@ -900,7 +1047,7 @@ class _ThreadTile extends StatelessWidget {
               context,
             ).colorScheme.secondaryContainer.withValues(alpha: 0.45)
           : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       onTap: () {
         onOpen();
       },
@@ -964,7 +1111,7 @@ class _ProjectFolderTile extends StatelessWidget {
     return ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 4),
       childrenPadding: const EdgeInsets.only(left: 10, right: 4),
-      leading: const Icon(Icons.folder_rounded, size: 18),
+      leading: Icon(_folderIconData(folder.icon), size: 18),
       title: Text(folder.name),
       subtitle: Text('${threads.length} chats'),
       trailing: IconButton(
@@ -1037,6 +1184,71 @@ class _ProjectFolderTile extends StatelessWidget {
   }
 }
 
+class _DrawerPopupEntry {
+  const _DrawerPopupEntry({
+    required this.value,
+    required this.label,
+    required this.mode,
+  });
+
+  final String value;
+  final String label;
+  final AppMode mode;
+}
+
+class _DrawerPopupItem extends StatelessWidget {
+  const _DrawerPopupItem({
+    required this.label,
+    required this.active,
+    required this.items,
+    required this.onSelect,
+  });
+
+  final String label;
+  final bool active;
+  final List<_DrawerPopupEntry> items;
+  final ValueChanged<AppMode> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        tileColor: active
+            ? Theme.of(
+                context,
+              ).colorScheme.secondaryContainer.withValues(alpha: 0.55)
+            : null,
+        title: Text(label),
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) {
+            for (final item in items) {
+              if (item.value == value) {
+                onSelect(item.mode);
+                return;
+              }
+            }
+          },
+          itemBuilder: (_) => items
+              .map(
+                (item) => PopupMenuItem<String>(
+                  value: item.value,
+                  child: Text(item.label),
+                ),
+              )
+              .toList(growable: false),
+        ),
+        onTap: () {
+          if (items.isNotEmpty) {
+            onSelect(items.first.mode);
+          }
+        },
+      ),
+    );
+  }
+}
+
 class _DrawerItem extends StatelessWidget {
   const _DrawerItem({
     required this.icon,
@@ -1056,7 +1268,7 @@ class _DrawerItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: ListTile(
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         tileColor: active
             ? Theme.of(
                 context,
@@ -1083,13 +1295,13 @@ class _MiniModeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(24),
       onTap: onTap,
       child: Ink(
         width: 44,
         height: 40,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(24),
           color: active
               ? Theme.of(
                   context,
@@ -1112,7 +1324,7 @@ class _LogoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
         width: 36,
         height: 36,

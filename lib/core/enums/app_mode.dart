@@ -57,13 +57,13 @@ extension AppModeX on AppMode {
       case AppMode.history:
         return 'History';
       case AppMode.code:
-        return 'Code';
+        return 'Code Studio';
       case AppMode.learn:
         return 'Learn';
       case AppMode.voice:
         return 'Voice';
       case AppMode.alexander:
-        return 'Alexander';
+        return 'Tests';
       case AppMode.settings:
         return 'Settings';
     }
