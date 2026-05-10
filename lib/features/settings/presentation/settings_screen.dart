@@ -2,15 +2,62 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_theme.dart';
+import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final customInstructionController = TextEditingController();
+  bool customLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomInstruction();
+  }
+
+  @override
+  void dispose() {
+    customInstructionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCustomInstruction() async {
+    final current = await ref
+        .read(appStorageProvider)
+        .getString(WebStorageKeys.customSystemPrompt);
+    if (!mounted) {
+      return;
+    }
+    customInstructionController.text = (current ?? '').trim();
+    setState(() => customLoaded = true);
+  }
+
+  Future<void> _saveCustomInstruction() async {
+    await ref
+        .read(appStorageProvider)
+        .setString(
+          WebStorageKeys.customSystemPrompt,
+          customInstructionController.text.trim(),
+        );
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Custom instruction saved')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final authUser = ref.watch(authUserProvider);
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(appLanguageProvider);
@@ -243,6 +290,38 @@ class SettingsScreen extends ConsumerWidget {
                       await setAppLanguage(ref, selection.first);
                     }
                   },
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Custom instruction'),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: customInstructionController,
+                  minLines: 2,
+                  maxLines: 6,
+                  enabled: customLoaded,
+                  decoration: const InputDecoration(
+                    hintText:
+                        'Example: Always reply concise, with code-first solutions.',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: customLoaded ? _saveCustomInstruction : null,
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text('Save instruction'),
+                  ),
                 ),
               ],
             ),

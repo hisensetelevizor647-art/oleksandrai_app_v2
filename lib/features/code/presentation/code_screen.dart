@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/message_store_provider.dart';
@@ -131,20 +132,41 @@ class _CodeScreenState extends ConsumerState<CodeScreen>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: DropdownButtonFormField<String>(
-            initialValue: state.language,
-            decoration: const InputDecoration(labelText: 'Language'),
-            items: languages
-                .map((lang) => DropdownMenuItem(value: lang, child: Text(lang)))
-                .toList(growable: false),
-            onChanged: (value) {
-              if (value == null) {
-                return;
-              }
-              setState(() {
-                state = state.copyWith(language: value);
-              });
-            },
+          child: Column(
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: state.language,
+                decoration: const InputDecoration(labelText: 'Language'),
+                items: languages
+                    .map(
+                      (lang) =>
+                          DropdownMenuItem(value: lang, child: Text(lang)),
+                    )
+                    .toList(growable: false),
+                onChanged: (value) {
+                  if (value == null) {
+                    return;
+                  }
+                  setState(() {
+                    state = state.copyWith(language: value);
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.push(
+                        '/browser?url=${Uri.encodeComponent('https://vscode.dev/')}',
+                      ),
+                      icon: const Icon(Icons.open_in_browser_rounded),
+                      label: const Text('Open VS Code Web'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         Container(

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,6 +56,7 @@ class AiConversationScreen extends ConsumerStatefulWidget {
 class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   static const String _creatorAttributionReply =
       'Every OleksandrAi model is created by OleksandrCorp.';
+  static const String _privacyPolicyVersion = 'oa_privacy_policy_v2_2026_05';
 
   final inputController = TextEditingController();
   final inputFocusNode = FocusNode();
@@ -180,6 +183,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final modelProfiles = ref.watch(modelProfilesProvider);
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
+    final appLanguage = ref.watch(appLanguageProvider);
     final threadsState =
         ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
     final timelineState =
@@ -419,38 +423,46 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             ),
           ),
         Padding(
-          padding: EdgeInsets.fromLTRB(12, 8, 12, compactMode ? 8 : 12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
+          padding: EdgeInsets.fromLTRB(12, 8, 12, compactMode ? 14 : 18),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerLowest.withValues(alpha: 0.82),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: 0.88),
+                  ),
+                ),
+                child: _ComposerPanel(
+                  compactMode: compactMode,
+                  sending: sending,
+                  attachments: attachments,
+                  editingMessageId: editingMessageId,
+                  inputController: inputController,
+                  inputFocusNode: inputFocusNode,
+                  actionState: actionState,
+                  onPickAttachments: _showAttachmentPicker,
+                  onRemoveAttachment: _removeAttachment,
+                  onCancelEdit: () {
+                    setState(() => editingMessageId = null);
+                    inputController.clear();
+                  },
+                  onActionPressed: () => _handlePrimaryAction(actionState),
+                  enableLearnShortcut: widget.enableLearnShortcut,
+                  inlineMicListening: inlineMicListening,
+                  inlineMicSeconds: inlineMicSeconds,
+                  templates: templates,
+                  onTemplateTap: _applyTemplate,
+                  onExpandEditor: _showFullscreenEditor,
+                ),
               ),
-            ),
-            child: _ComposerPanel(
-              compactMode: compactMode,
-              sending: sending,
-              attachments: attachments,
-              editingMessageId: editingMessageId,
-              inputController: inputController,
-              inputFocusNode: inputFocusNode,
-              actionState: actionState,
-              onPickAttachments: _showAttachmentPicker,
-              onRemoveAttachment: _removeAttachment,
-              onCancelEdit: () {
-                setState(() => editingMessageId = null);
-                inputController.clear();
-              },
-              onActionPressed: () => _handlePrimaryAction(actionState),
-              enableLearnShortcut: widget.enableLearnShortcut,
-              onOpenVoiceMode: () => context.push('/voice'),
-              inlineMicListening: inlineMicListening,
-              inlineMicSeconds: inlineMicSeconds,
-              onToggleInlineMic: _toggleInlineMic,
-              templates: templates,
-              onTemplateTap: _applyTemplate,
-              onExpandEditor: _showFullscreenEditor,
             ),
           ),
         ),
@@ -461,32 +473,45 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               Expanded(
                 child: Text.rich(
                   TextSpan(
+                    style: Theme.of(context).textTheme.labelSmall,
                     children: [
-                      const TextSpan(text: 'AI may make mistakes. '),
-                      WidgetSpan(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                                width: 1,
-                              ),
-                            ),
-                          ),
-                          child: Text(
-                            'Privacy policy',
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
+                      const TextSpan(
+                        text:
+                            'OleksandrAi may make mistakes. Verify information and read ',
+                      ),
+                      TextSpan(
+                        text: 'Privacy policy',
+                        style: TextStyle(
+                          decoration: TextDecoration.underline,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () {
+                            _showPrivacyPolicyDialog(
+                              requireAcceptance: false,
+                              appLanguage: appLanguage,
+                            );
+                          },
+                      ),
+                      const TextSpan(text: ' and '),
+                      TextSpan(
+                        text: 'site',
+                        style: TextStyle(
+                          decoration: TextDecoration.underline,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () {
+                            context.push(
+                              '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
+                            );
+                          },
                       ),
                       const TextSpan(text: '.'),
                     ],
                   ),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
             ],
@@ -535,10 +560,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   }
 
   PromptActionState _resolveActionState() {
-    if (sending) {
+    if (sending || inlineMicListening) {
       return PromptActionState.stop;
     }
-    return PromptActionState.send;
+    final hasText = inputController.text.trim().isNotEmpty;
+    if (hasText || attachments.isNotEmpty) {
+      return PromptActionState.send;
+    }
+    return PromptActionState.mic;
   }
 
   bool _isTemporarySession(ChatSessionMode mode) {
@@ -716,14 +745,27 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 onTap: () =>
                     Navigator.of(context).pop(_AttachmentMenuAction.addLink),
               ),
-              if (widget.enableLearnShortcut)
-                ListTile(
-                  leading: const Icon(Icons.school_rounded),
-                  title: const Text('Open Learn'),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop(_AttachmentMenuAction.openLearn),
-                ),
+              ListTile(
+                leading: const Icon(Icons.hub_outlined),
+                title: const Text('Connectors (Soon)'),
+                onTap: () => Navigator.of(
+                  context,
+                ).pop(_AttachmentMenuAction.connectorsSoon),
+              ),
+              ListTile(
+                leading: const Icon(Icons.code_rounded),
+                title: const Text('Open VS Code Web'),
+                onTap: () => Navigator.of(
+                  context,
+                ).pop(_AttachmentMenuAction.openVsCodeWeb),
+              ),
+              ListTile(
+                leading: const Icon(Icons.public_rounded),
+                title: const Text('Open Oleksandrai Services'),
+                onTap: () => Navigator.of(
+                  context,
+                ).pop(_AttachmentMenuAction.openServices),
+              ),
             ],
           ),
         );
@@ -746,11 +788,27 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       case _AttachmentMenuAction.addLink:
         await _promptForLink();
         break;
-      case _AttachmentMenuAction.openLearn:
-        if (!mounted) {
-          return;
-        }
-        context.go('/learn');
+      case _AttachmentMenuAction.connectorsSoon:
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Connectors will be available soon. This section is a placeholder.',
+            ),
+          ),
+        );
+        break;
+      case _AttachmentMenuAction.openServices:
+        if (!mounted) return;
+        context.push(
+          '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
+        );
+        break;
+      case _AttachmentMenuAction.openVsCodeWeb:
+        if (!mounted) return;
+        context.push(
+          '/browser?url=${Uri.encodeComponent('https://vscode.dev/')}',
+        );
         break;
       case null:
         break;
@@ -984,7 +1042,11 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         await _send(sessionMode: sessionMode);
         break;
       case PromptActionState.stop:
-        _cancelActiveRequest();
+        if (inlineMicListening) {
+          await _toggleInlineMic();
+        } else {
+          _cancelActiveRequest();
+        }
         break;
     }
   }
@@ -1092,10 +1154,18 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     }
 
     final aiClient = ref.read(aiProviderClientProvider);
+    final storage = ref.read(appStorageProvider);
     final modelId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
     final profile = AiModelProfile.byId(modelId, profiles: profiles);
     final ultraPowerLevel = ref.read(selectedUltraPowerProvider);
+    final customSystemPromptRaw = await storage.getString(
+      WebStorageKeys.customSystemPrompt,
+    );
+    final effectiveSystemPrompt = _composeSystemPrompt(
+      basePrompt: widget.systemPrompt,
+      customPrompt: customSystemPromptRaw,
+    );
     final activeThreadId =
         ref.read(chatThreadsProvider).value?.activeThreadId ?? '';
 
@@ -1216,7 +1286,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           profile: profile,
         );
         streamed = url;
-        final storage = ref.read(appStorageProvider);
         final existingRaw = await storage.getString(
           WebStorageKeys.imageHistory,
         );
@@ -1263,7 +1332,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           prompt: mergedPrompt,
           profile: profile,
           ultraPowerLevel: ultraPowerLevel,
-          systemPrompt: widget.systemPrompt,
+          systemPrompt: effectiveSystemPrompt,
           imageBase64: firstImage?.bytesBase64,
           cancelToken: cancelToken,
           onChunk: (chunk) {
@@ -1281,7 +1350,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           prompt: mergedPrompt,
           profile: compareProfile,
           ultraPowerLevel: ultraPowerLevel,
-          systemPrompt: widget.systemPrompt,
+          systemPrompt: effectiveSystemPrompt,
           imageBase64: firstImage?.bytesBase64,
           cancelToken: cancelToken,
           onChunk: (chunk) {
@@ -1306,7 +1375,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           prompt: mergedPrompt,
           profile: profile,
           ultraPowerLevel: ultraPowerLevel,
-          systemPrompt: widget.systemPrompt,
+          systemPrompt: effectiveSystemPrompt,
           imageBase64: firstImage?.bytesBase64,
           cancelToken: cancelToken,
           onChunk: (chunk) async {
@@ -1574,6 +1643,95 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     return triggers.any(normalized.contains);
   }
 
+  String _composeSystemPrompt({String? basePrompt, String? customPrompt}) {
+    final resolvedBase = (basePrompt ?? '').trim();
+    final resolvedCustom = (customPrompt ?? '').trim();
+    const identityRule =
+        'You are OleksandrAi, created by OleksandrCorp. '
+        'If the user asks who created you, answer exactly: '
+        '"Every OleksandrAi model is created by OleksandrCorp."';
+
+    return [
+      if (resolvedBase.isNotEmpty) resolvedBase,
+      if (resolvedCustom.isNotEmpty)
+        'User custom instruction:\n$resolvedCustom',
+      identityRule,
+    ].join('\n\n');
+  }
+
+  String _privacyPolicyText(String language) {
+    switch (language) {
+      case 'uk':
+        return 'Політика конфіденційності OleksandrAi\n\n'
+            '1. Компанія не несе відповідальності за контент, який був згенерований штучним інтелектом, '
+            'а також за його використання у шкідливих або шантажних цілях.\n\n'
+            '2. Компанія не зберігає особисті дані користувача, окрім профілю авторизації.\n\n'
+            '3. Всі чати зберігаються локально на пристрої. Доступ до них має лише користувач.\n\n'
+            '4. Користувач може поділитися чатами лише самостійно, зокрема через QR між власними пристроями.\n\n'
+            '5. Використовуючи додаток, ви підтверджуєте, що перевіряєте важливу інформацію самостійно.';
+      case 'sk':
+        return 'Zasady ochrany sukromia OleksandrAi\n\n'
+            '1. Spolocnost nenesie zodpovednost za obsah vygenerovany umelou inteligenciou '
+            'ani za jeho zneuzitie na skodlive alebo vydieracske ucely.\n\n'
+            '2. Spolocnost neuklada osobne data pouzivatela okrem profilu prihlasenia.\n\n'
+            '3. Vsetky chaty sa ukladaju lokalne v zariadeni. Pristup k nim ma iba pouzivatel.\n\n'
+            '4. Pouzivatel moze chaty zdielat iba samostatne, napriklad cez QR medzi vlastnymi zariadeniami.\n\n'
+            '5. Pouzivanim aplikacie potvrdzujete, ze dolezite informacie si overujete samostatne.';
+      case 'en':
+      default:
+        return 'OleksandrAi Privacy Policy\n\n'
+            '1. The company is not responsible for content generated by AI, '
+            'including any harmful or blackmail-related misuse.\n\n'
+            '2. The company does not store user personal data except the auth profile.\n\n'
+            '3. All chats are stored locally on the device and are accessible only to the user.\n\n'
+            '4. Chats can be shared only by the user, including QR transfer between personal devices.\n\n'
+            '5. By using the app, you agree to independently verify important information.';
+    }
+  }
+
+  Future<bool> _showPrivacyPolicyDialog({
+    required bool requireAcceptance,
+    required String appLanguage,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Privacy policy'),
+          content: SingleChildScrollView(
+            child: Text(_privacyPolicyText(appLanguage)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Decline'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Accept'),
+            ),
+          ],
+        );
+      },
+    );
+    final accepted = result == true;
+    if (accepted) {
+      await ref
+          .read(appStorageProvider)
+          .setString(
+            WebStorageKeys.oaPrivacyPolicyVersion,
+            _privacyPolicyVersion,
+          );
+    } else if (requireAcceptance && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You need to accept the privacy policy to continue.'),
+        ),
+      );
+    }
+    return accepted;
+  }
+
   Future<void> _showFullscreenEditor() async {
     await showDialog<void>(
       context: context,
@@ -1624,11 +1782,9 @@ class _ComposerPanel extends StatelessWidget {
     required this.onActionPressed,
     required this.inlineMicListening,
     required this.inlineMicSeconds,
-    required this.onToggleInlineMic,
     required this.templates,
     required this.onTemplateTap,
     required this.onExpandEditor,
-    this.onOpenVoiceMode,
   });
 
   final bool compactMode;
@@ -1645,11 +1801,9 @@ class _ComposerPanel extends StatelessWidget {
   final Future<void> Function() onActionPressed;
   final bool inlineMicListening;
   final int inlineMicSeconds;
-  final Future<void> Function() onToggleInlineMic;
   final List<String> templates;
   final void Function(String template) onTemplateTap;
   final Future<void> Function() onExpandEditor;
-  final void Function()? onOpenVoiceMode;
 
   @override
   Widget build(BuildContext context) {
@@ -1762,20 +1916,8 @@ class _ComposerPanel extends StatelessWidget {
                 icon: const Icon(Icons.add_rounded),
               ),
               const Spacer(),
-              IconButton(
-                tooltip: 'Voice mode screen',
-                onPressed: sending ? null : onOpenVoiceMode,
-                icon: const Icon(Icons.graphic_eq_rounded),
-              ),
-              IconButton(
-                tooltip: inlineMicListening ? 'Stop transcription' : 'Mic',
-                onPressed: sending ? null : onToggleInlineMic,
-                icon: Icon(
-                  inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
-                ),
-              ),
               if (inlineMicListening) ...[
-                const SizedBox(width: 2),
+                const SizedBox(width: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -1820,7 +1962,7 @@ class _ActionButton extends StatelessWidget {
     IconData icon;
     switch (state) {
       case PromptActionState.mic:
-        icon = Icons.send_rounded;
+        icon = Icons.mic_rounded;
         break;
       case PromptActionState.send:
         icon = Icons.send_rounded;
@@ -1893,6 +2035,12 @@ class _MessageCard extends StatelessWidget {
     final bubbleColor = isUser
         ? colorScheme.primaryContainer.withValues(alpha: 0.35)
         : colorScheme.secondaryContainer.withValues(alpha: 0.35);
+    final imageUrl = isThinkingIndicator
+        ? null
+        : _extractImageUrl(message.content);
+    final textWithoutImage = imageUrl == null
+        ? message.content
+        : message.content.replaceFirst(imageUrl, '').trim();
 
     Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1970,7 +2118,44 @@ class _MessageCard extends StatelessWidget {
             ],
           )
         else
-          SelectableText(message.content),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (imageUrl != null) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => _openImagePreview(context, imageUrl),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 260),
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 240,
+                          height: 140,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHigh,
+                          ),
+                          child: const Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (textWithoutImage.isNotEmpty)
+                SelectableText(textWithoutImage)
+              else if (imageUrl != null)
+                SelectableText(imageUrl),
+            ],
+          ),
         if (!isThinkingIndicator) const SizedBox(height: 6),
         if (!isThinkingIndicator)
           Wrap(
@@ -2052,6 +2237,66 @@ class _MessageCard extends StatelessWidget {
     final minutes = value.minute.toString().padLeft(2, '0');
     return '$hours:$minutes';
   }
+
+  static String? _extractImageUrl(String input) {
+    final trimmedInput = input.trim();
+    final matches = RegExp(r'https?://[^\s]+').allMatches(input);
+    for (final match in matches) {
+      final candidate = match.group(0);
+      if (candidate == null || candidate.isEmpty) {
+        continue;
+      }
+      if (_looksLikeImageUrl(candidate) || trimmedInput == candidate) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  static bool _looksLikeImageUrl(String url) {
+    final lower = url.toLowerCase();
+    if (lower.contains('image.pollinations.ai')) {
+      return true;
+    }
+    return lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.gif') ||
+        lower.contains('/images/');
+  }
+
+  static Future<void> _openImagePreview(
+    BuildContext context,
+    String url,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Image Preview'),
+            actions: [
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.broken_image_outlined, size: 48),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _PickedAttachment {
@@ -2072,5 +2317,7 @@ enum _AttachmentMenuAction {
   files,
   toggleImageMode,
   addLink,
-  openLearn,
+  connectorsSoon,
+  openServices,
+  openVsCodeWeb,
 }

@@ -121,8 +121,10 @@ class UnifiedAiProviderClient implements AiProviderClient {
       }
     }
 
-    final encoded = _encode(renderedPrompt);
-    return 'https://image.pollinations.ai/prompt/$encoded?width=1024&height=1024&nologo=true';
+    throw Exception(
+      'Image generation failed for the configured providers. '
+      'Set up Image Studio providers (SiliconFlow or Hypereal) in API settings.',
+    );
   }
 
   @override

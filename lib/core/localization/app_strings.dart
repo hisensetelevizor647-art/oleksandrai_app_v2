@@ -111,9 +111,10 @@ class AppStrings {
       'sk': 'Code Studio',
     },
     'sidebar_oleksandr_test': {
-      'en': 'OleksandrTest',
-      'uk': 'OleksandrTest',
-      'sk': 'OleksandrTest',
+      'en': 'Connectors (Soon)',
+      'uk':
+          '\u041a\u043e\u043d\u0435\u043a\u0442\u043e\u0440\u0438 (\u0441\u043a\u043e\u0440\u043e)',
+      'sk': 'Connectors (Uz coskoro)',
     },
   };
 

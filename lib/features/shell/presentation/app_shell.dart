@@ -77,6 +77,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= 980;
     final isTablet = width >= 740 && width < 980;
+    const railModes = <AppMode>[
+      AppMode.chat,
+      AppMode.history,
+      AppMode.settings,
+    ];
 
     if (!isDesktop && !isTablet) {
       final sessionMode = ref.watch(chatSessionModeProvider);
@@ -188,9 +193,11 @@ class _AppShellState extends ConsumerState<AppShell> {
             child: NavigationRail(
               extended: railExtended,
               minExtendedWidth: tokens?.sidebarExpandedWidth ?? 286,
-              selectedIndex: AppModeX.shellModes.indexOf(widget.mode),
+              selectedIndex: railModes.contains(widget.mode)
+                  ? railModes.indexOf(widget.mode)
+                  : 0,
               onDestinationSelected: (index) {
-                context.go(AppModeX.shellModes[index].route);
+                context.go(railModes[index].route);
               },
               leading: Column(
                 children: [
@@ -209,7 +216,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ),
                 ],
               ),
-              destinations: AppModeX.shellModes
+              destinations: railModes
                   .map(
                     (mode) => NavigationRailDestination(
                       icon: Icon(mode.icon),
@@ -309,9 +316,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           icon: const Icon(Icons.add_comment_outlined),
         ),
         IconButton(
-          tooltip: 'Widgets',
-          onPressed: () => context.go(AppMode.widgets.route),
-          icon: const Icon(Icons.widgets_outlined),
+          tooltip: 'Oleksandrai Services',
+          onPressed: () => context.push(
+            '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
+          ),
+          icon: const Icon(Icons.public_rounded),
         ),
         const SizedBox(width: 4),
       ],
@@ -324,7 +333,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     final assistantMode = ref.watch(assistantModeProvider);
     ref.watch(selectedModelProvider);
     ref.watch(modelProfilesProvider);
-    final modeItems = AppModeX.shellModes;
+    const modeItems = <AppMode>[
+      AppMode.chat,
+      AppMode.history,
+      AppMode.settings,
+    ];
     final modelLabel = _selectedModelLabel();
 
     return AppBar(
@@ -345,7 +358,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       actions: [
         PopupMenuButton<AppMode>(
           tooltip: 'Switch mode',
-          initialValue: widget.mode,
+          initialValue: modeItems.contains(widget.mode)
+              ? widget.mode
+              : AppMode.chat,
           onSelected: (mode) => context.go(mode.route),
           itemBuilder: (context) => modeItems
               .map(
@@ -757,24 +772,22 @@ class _MobileModeDrawer extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              _DrawerPopupItem(
-                label: "Oleksandr's",
-                active:
-                    currentMode == AppMode.alexander ||
-                    currentMode == AppMode.code,
-                items: const [
-                  _DrawerPopupEntry(
-                    value: 'code',
-                    label: 'Code Studio',
-                    mode: AppMode.code,
-                  ),
-                  _DrawerPopupEntry(
-                    value: 'tests',
-                    label: 'Tests',
-                    mode: AppMode.alexander,
-                  ),
-                ],
-                onSelect: onNavigate,
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                leading: const Icon(Icons.hub_outlined),
+                title: Text(t('sidebar_oleksandr_test')),
+                subtitle: const Text('Soon'),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Connectors are coming soon. Use + in chat for extra tools.',
+                      ),
+                    ),
+                  );
+                },
               ),
               _DrawerItem(
                 icon: Icons.history_rounded,
@@ -783,27 +796,16 @@ class _MobileModeDrawer extends StatelessWidget {
                 onTap: () => onNavigate(AppMode.history),
               ),
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  _MiniModeIcon(
-                    icon: AppMode.search.icon,
-                    active: currentMode == AppMode.search,
-                    onTap: () => onNavigate(AppMode.search),
-                  ),
-                  const SizedBox(width: 8),
-                  _MiniModeIcon(
-                    icon: AppMode.translator.icon,
-                    active: currentMode == AppMode.translator,
-                    onTap: () => onNavigate(AppMode.translator),
-                  ),
-                  const SizedBox(width: 8),
-                  _MiniModeIcon(
-                    icon: AppMode.images.icon,
-                    active: currentMode == AppMode.images,
-                    onTap: () => onNavigate(AppMode.images),
-                  ),
-                ],
+              _DrawerItem(
+                icon: Icons.public_rounded,
+                label: 'Oleksandrai Services',
+                active: false,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  context.push(
+                    '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
+                  );
+                },
               ),
               const SizedBox(height: 10),
               Expanded(
@@ -1189,71 +1191,6 @@ class _ProjectFolderTile extends StatelessWidget {
   }
 }
 
-class _DrawerPopupEntry {
-  const _DrawerPopupEntry({
-    required this.value,
-    required this.label,
-    required this.mode,
-  });
-
-  final String value;
-  final String label;
-  final AppMode mode;
-}
-
-class _DrawerPopupItem extends StatelessWidget {
-  const _DrawerPopupItem({
-    required this.label,
-    required this.active,
-    required this.items,
-    required this.onSelect,
-  });
-
-  final String label;
-  final bool active;
-  final List<_DrawerPopupEntry> items;
-  final ValueChanged<AppMode> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        tileColor: active
-            ? Theme.of(
-                context,
-              ).colorScheme.secondaryContainer.withValues(alpha: 0.55)
-            : null,
-        title: Text(label),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) {
-            for (final item in items) {
-              if (item.value == value) {
-                onSelect(item.mode);
-                return;
-              }
-            }
-          },
-          itemBuilder: (_) => items
-              .map(
-                (item) => PopupMenuItem<String>(
-                  value: item.value,
-                  child: Text(item.label),
-                ),
-              )
-              .toList(growable: false),
-        ),
-        onTap: () {
-          if (items.isNotEmpty) {
-            onSelect(items.first.mode);
-          }
-        },
-      ),
-    );
-  }
-}
-
 class _DrawerItem extends StatelessWidget {
   const _DrawerItem({
     required this.icon,
@@ -1281,41 +1218,6 @@ class _DrawerItem extends StatelessWidget {
             : null,
         leading: Icon(icon),
         title: Text(label),
-      ),
-    );
-  }
-}
-
-class _MiniModeIcon extends StatelessWidget {
-  const _MiniModeIcon({
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool active;
-  final void Function() onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(24),
-      onTap: onTap,
-      child: Ink(
-        width: 44,
-        height: 40,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          color: active
-              ? Theme.of(
-                  context,
-                ).colorScheme.secondaryContainer.withValues(alpha: 0.6)
-              : Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        ),
-        child: Icon(icon, size: 20),
       ),
     );
   }

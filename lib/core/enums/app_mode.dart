@@ -63,7 +63,7 @@ extension AppModeX on AppMode {
       case AppMode.voice:
         return 'Voice';
       case AppMode.alexander:
-        return 'Tests';
+        return 'Connectors';
       case AppMode.settings:
         return 'Settings';
     }
@@ -90,7 +90,7 @@ extension AppModeX on AppMode {
       case AppMode.voice:
         return Icons.graphic_eq_rounded;
       case AppMode.alexander:
-        return Icons.auto_awesome_rounded;
+        return Icons.hub_outlined;
       case AppMode.settings:
         return Icons.settings_outlined;
     }
