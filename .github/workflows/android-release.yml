@@ -41,14 +41,26 @@ jobs:
         run: flutter build apk --release --split-per-abi
 
       - name: Export SHA-1
+        shell: bash
         run: |
           mkdir -p build/app/outputs/flutter-apk
-          keytool -list -v \
-            -alias androiddebugkey \
-            -keystore ~/.android/debug.keystore \
-            -storepass android \
-            -keypass android | grep "SHA1:" | head -n 1 > build/app/outputs/flutter-apk/sha1.txt
-          cat build/app/outputs/flutter-apk/sha1.txt
+          sha_file="build/app/outputs/flutter-apk/sha1.txt"
+
+          if [ -f ~/.android/debug.keystore ]; then
+            keytool -list -v \
+              -alias androiddebugkey \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -keypass android \
+              | awk -F'SHA1:' '/SHA1:/{print $2; exit}' \
+              | xargs > "$sha_file"
+          fi
+
+          if [ ! -s "$sha_file" ]; then
+            echo "SHA1 unavailable in CI" > "$sha_file"
+          fi
+
+          cat "$sha_file"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
