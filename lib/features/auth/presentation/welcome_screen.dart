@@ -151,6 +151,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     }
   }
 
+  Future<void> _setLanguage(String language) async {
+    ref.read(appLanguageProvider.notifier).state = language;
+    final storage = ref.read(appStorageProvider);
+    await storage.setString(WebStorageKeys.language, language);
+    await storage.setBool(WebStorageKeys.languageSelected, true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(appLanguageProvider);
@@ -181,10 +188,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       ButtonSegment(value: 'sk', label: Text(t('lang_sk'))),
                     ],
                     selected: {language},
-                    onSelectionChanged: (selection) {
+                    onSelectionChanged: (selection) async {
                       if (selection.isNotEmpty) {
-                        ref.read(appLanguageProvider.notifier).state =
-                            selection.first;
+                        await _setLanguage(selection.first);
                       }
                     },
                   ),
@@ -193,10 +199,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   const SizedBox(height: 14),
                   TextButton(
                     onPressed: () => _showPolicyDialog(language: language),
-                    child: const Text(
-                      'Privacy policy',
-                      style: TextStyle(decoration: TextDecoration.underline),
-                    ),
+                    child: const Text('Privacy policy'),
                   ),
                   Row(
                     children: [

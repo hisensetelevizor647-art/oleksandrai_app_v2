@@ -315,13 +315,6 @@ class _AppShellState extends ConsumerState<AppShell> {
           onPressed: () => _handleNewChat(context),
           icon: const Icon(Icons.add_comment_outlined),
         ),
-        IconButton(
-          tooltip: 'Oleksandrai Services',
-          onPressed: () => context.push(
-            '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
-          ),
-          icon: const Icon(Icons.public_rounded),
-        ),
         const SizedBox(width: 4),
       ],
     );
@@ -335,6 +328,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.watch(modelProfilesProvider);
     const modeItems = <AppMode>[
       AppMode.chat,
+      AppMode.alexander,
       AppMode.history,
       AppMode.settings,
     ];
@@ -772,23 +766,13 @@ class _MobileModeDrawer extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                leading: const Icon(Icons.hub_outlined),
-                title: Text(t('sidebar_oleksandr_test')),
-                subtitle: const Text('Soon'),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Connectors are coming soon. Use + in chat for extra tools.',
-                      ),
-                    ),
-                  );
-                },
+              _DrawerItem(
+                icon: AppMode.alexander.icon,
+                label: AppMode.alexander.title,
+                active: currentMode == AppMode.alexander,
+                onTap: () => onNavigate(AppMode.alexander),
               ),
+              const SizedBox(height: 10),
               _DrawerItem(
                 icon: Icons.history_rounded,
                 label: t('sidebar_history'),
@@ -803,7 +787,7 @@ class _MobileModeDrawer extends StatelessWidget {
                 onTap: () {
                   Navigator.of(context).pop();
                   context.push(
-                    '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
+                    '/browser?url=https%3A%2F%2Foleksandraiservice.netlify.app%2F',
                   );
                 },
               ),

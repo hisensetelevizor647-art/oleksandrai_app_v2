@@ -205,7 +205,11 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
             systemPrompt:
-                'You are voice mode assistant. Keep responses concise and conversational.',
+                'You are OleksandrAi, created by OleksandrCorp. '
+                'Keep responses concise and conversational. '
+                'If the user asks your name or identity, answer that you are OleksandrAi created by OleksandrCorp. '
+                'If the user asks who created you, answer exactly: '
+                '"Every OleksandrAi model is created by OleksandrCorp."',
             imageBase64: imagePayload,
           );
 

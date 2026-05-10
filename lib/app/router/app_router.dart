@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,6 +6,7 @@ import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/browser/presentation/browser_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/code/presentation/code_screen.dart';
+import '../../features/connectors/presentation/connectors_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/images/presentation/images_screen.dart';
 import '../../features/learn/presentation/learn_screen.dart';
@@ -81,10 +81,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppMode.alexander.route,
-        builder: (context, state) => const AppShell(
-          mode: AppMode.alexander,
-          child: _ConnectorsComingSoonScreen(),
-        ),
+        builder: (context, state) =>
+            const AppShell(mode: AppMode.alexander, child: ConnectorsScreen()),
       ),
       GoRoute(
         path: AppMode.settings.route,
@@ -94,28 +92,3 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-class _ConnectorsComingSoonScreen extends StatelessWidget {
-  const _ConnectorsComingSoonScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              Icon(Icons.hub_outlined, size: 34),
-              SizedBox(height: 10),
-              Text('Connectors'),
-              SizedBox(height: 4),
-              Text('Coming soon'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

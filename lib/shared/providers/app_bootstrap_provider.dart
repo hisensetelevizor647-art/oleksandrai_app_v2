@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/connectors/mcp_connectors.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/interfaces/app_storage.dart';
@@ -11,6 +12,7 @@ import '../../core/interfaces/assistant_integration_service.dart';
 import '../../core/interfaces/health_connect_repository.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../core/models/oauth_profile.dart';
+import '../../core/network/mcp_connector_client.dart';
 import '../../core/network/retrying_http_client.dart';
 import '../../core/network/unified_ai_provider_client.dart';
 import '../../core/parity/parity_manifest_loader.dart';
@@ -127,6 +129,15 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
 
   final language = await storage.getString(WebStorageKeys.language) ?? 'en';
   ref.read(appLanguageProvider.notifier).state = language;
+  final activeConnectorId = await storage.getString(
+    WebStorageKeys.oaMcpActiveConnectorId,
+  );
+  final resolvedConnector = findMcpConnectorById(activeConnectorId);
+  ref.read(activeMcpConnectorIdProvider.notifier).state = resolvedConnector?.id;
+  final onboardingSeen = await _readBoolFlexible(
+    storage,
+    WebStorageKeys.onboardingSeen,
+  );
   final languageSelected = await _readBoolFlexible(
     storage,
     WebStorageKeys.languageSelected,
@@ -135,13 +146,13 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
     storage,
     WebStorageKeys.onboardingCompleted,
   );
-  final hasSignedInUser = currentUser != null;
-  final shouldShowWelcome =
-      !(languageSelected || onboardingCompleted || hasSignedInUser);
+  final shouldShowWelcome = !onboardingSeen;
   ref.read(showWelcomeProvider.notifier).state = shouldShowWelcome;
 
-  if (!shouldShowWelcome) {
-    // Persist resolved onboarding flags for stable startup behavior.
+  if (shouldShowWelcome) {
+    await storage.setBool(WebStorageKeys.onboardingSeen, true);
+  } else {
+    // Keep legacy flags consistent for existing app logic.
     if (!languageSelected) {
       await storage.setBool(WebStorageKeys.languageSelected, true);
     }
@@ -261,6 +272,11 @@ final retryingHttpClientProvider = Provider<RetryingHttpClient>(
   (ref) => RetryingHttpClient(),
 );
 
+final mcpConnectorClientProvider = Provider<McpConnectorClient>(
+  (ref) =>
+      McpConnectorClient(httpClient: ref.watch(retryingHttpClientProvider)),
+);
+
 final aiProviderClientProvider = Provider<UnifiedAiProviderClient>((ref) {
   final settings =
       ref.watch(apiSettingsProvider).value ??
@@ -295,6 +311,7 @@ final selectedTranslateToProvider = StateProvider<String>((ref) => 'en');
 
 final compactModeProvider = StateProvider<bool>((ref) => false);
 final assistantModeProvider = StateProvider<bool>((ref) => false);
+final activeMcpConnectorIdProvider = StateProvider<String?>((ref) => null);
 
 final accentColorProvider = StateProvider<int>((ref) => 0xFF000000);
 final appLanguageProvider = StateProvider<String>((ref) => 'en');
@@ -328,15 +345,73 @@ Future<void> refreshAuthUser(WidgetRef ref) async {
 Future<void> setAppLanguage(WidgetRef ref, String language) async {
   ref.read(appLanguageProvider.notifier).state = language;
   ref.read(showWelcomeProvider.notifier).state = false;
+  final storage = ref.read(appStorageProvider);
+  await storage.setString(WebStorageKeys.language, language);
+  await storage.setBool(WebStorageKeys.languageSelected, true);
+  await storage.setBool(WebStorageKeys.onboardingCompleted, true);
+  await storage.setBool(WebStorageKeys.onboardingSeen, true);
+}
+
+Future<Map<String, String>> readMcpConnectorTokens(WidgetRef ref) async {
+  final raw = await ref
+      .read(appStorageProvider)
+      .getString(WebStorageKeys.oaMcpConnectorTokensV1);
+  if (raw == null || raw.trim().isEmpty) {
+    return const <String, String>{};
+  }
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map<String, dynamic>) {
+      return decoded.map(
+        (key, value) => MapEntry(key, (value ?? '').toString().trim()),
+      )..removeWhere((key, value) => value.isEmpty);
+    }
+  } catch (_) {
+    return const <String, String>{};
+  }
+  return const <String, String>{};
+}
+
+Future<void> setMcpConnectorToken(
+  WidgetRef ref, {
+  required String connectorId,
+  required String token,
+}) async {
+  final current = await readMcpConnectorTokens(ref);
+  final next = Map<String, String>.from(current);
+  final normalizedId = connectorId.trim();
+  final normalizedToken = token.trim();
+  if (normalizedId.isEmpty) {
+    return;
+  }
+  if (normalizedToken.isEmpty) {
+    next.remove(normalizedId);
+  } else {
+    next[normalizedId] = normalizedToken;
+  }
   await ref
       .read(appStorageProvider)
-      .setString(WebStorageKeys.language, language);
-  await ref
-      .read(appStorageProvider)
-      .setBool(WebStorageKeys.languageSelected, true);
-  await ref
-      .read(appStorageProvider)
-      .setBool(WebStorageKeys.onboardingCompleted, true);
+      .setString(WebStorageKeys.oaMcpConnectorTokensV1, jsonEncode(next));
+}
+
+Future<String?> readMcpConnectorToken(WidgetRef ref, String connectorId) async {
+  final map = await readMcpConnectorTokens(ref);
+  final token = map[connectorId.trim()];
+  if (token == null || token.trim().isEmpty) {
+    return null;
+  }
+  return token.trim();
+}
+
+Future<void> setActiveMcpConnector(WidgetRef ref, String? connectorId) async {
+  final resolved = findMcpConnectorById(connectorId);
+  ref.read(activeMcpConnectorIdProvider.notifier).state = resolved?.id;
+  final storage = ref.read(appStorageProvider);
+  if (resolved == null) {
+    await storage.remove(WebStorageKeys.oaMcpActiveConnectorId);
+    return;
+  }
+  await storage.setString(WebStorageKeys.oaMcpActiveConnectorId, resolved.id);
 }
 
 int _powerOrder(String a, String b) {

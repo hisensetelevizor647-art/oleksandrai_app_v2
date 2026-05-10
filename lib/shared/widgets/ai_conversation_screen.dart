@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -15,6 +14,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/connectors/mcp_connectors.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/enums/prompt_action_state.dart';
@@ -26,6 +26,7 @@ import '../../shared/providers/app_bootstrap_provider.dart';
 import '../../shared/providers/message_store_provider.dart';
 import '../../shared/providers/chat_timeline_provider.dart';
 import '../../shared/providers/chat_threads_provider.dart';
+import 'chat_extension_sheets.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
   const AiConversationScreen({
@@ -184,6 +185,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
     final appLanguage = ref.watch(appLanguageProvider);
+    final activeConnector = findMcpConnectorById(
+      ref.watch(activeMcpConnectorIdProvider),
+    );
     final threadsState =
         ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
     final timelineState =
@@ -426,95 +430,77 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           padding: EdgeInsets.fromLTRB(12, 8, 12, compactMode ? 14 : 18),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
                   color: Theme.of(
                     context,
-                  ).colorScheme.surfaceContainerLowest.withValues(alpha: 0.82),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.88),
-                  ),
+                  ).colorScheme.outlineVariant.withValues(alpha: 0.88),
                 ),
-                child: _ComposerPanel(
-                  compactMode: compactMode,
-                  sending: sending,
-                  attachments: attachments,
-                  editingMessageId: editingMessageId,
-                  inputController: inputController,
-                  inputFocusNode: inputFocusNode,
-                  actionState: actionState,
-                  onPickAttachments: _showAttachmentPicker,
-                  onRemoveAttachment: _removeAttachment,
-                  onCancelEdit: () {
-                    setState(() => editingMessageId = null);
-                    inputController.clear();
-                  },
-                  onActionPressed: () => _handlePrimaryAction(actionState),
-                  enableLearnShortcut: widget.enableLearnShortcut,
-                  inlineMicListening: inlineMicListening,
-                  inlineMicSeconds: inlineMicSeconds,
-                  templates: templates,
-                  onTemplateTap: _applyTemplate,
-                  onExpandEditor: _showFullscreenEditor,
-                ),
+              ),
+              child: _ComposerPanel(
+                compactMode: compactMode,
+                sending: sending,
+                attachments: attachments,
+                editingMessageId: editingMessageId,
+                inputController: inputController,
+                inputFocusNode: inputFocusNode,
+                actionState: actionState,
+                onPickAttachments: _showAttachmentPicker,
+                onRemoveAttachment: _removeAttachment,
+                onCancelEdit: () {
+                  setState(() => editingMessageId = null);
+                  inputController.clear();
+                },
+                onActionPressed: () => _handlePrimaryAction(actionState),
+                enableLearnShortcut: widget.enableLearnShortcut,
+                inlineMicListening: inlineMicListening,
+                inlineMicSeconds: inlineMicSeconds,
+                templates: templates,
+                onTemplateTap: _applyTemplate,
+                onExpandEditor: _showFullscreenEditor,
+                showVoiceShortcut: widget.enableTemporaryChat,
+                onOpenVoiceMode: () => context.push('/voice'),
+                activeConnectorName: activeConnector?.name,
+                onClearActiveConnector: () => setActiveMcpConnector(ref, null),
               ),
             ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    style: Theme.of(context).textTheme.labelSmall,
-                    children: [
-                      const TextSpan(
-                        text:
-                            'OleksandrAi may make mistakes. Verify information and read ',
-                      ),
-                      TextSpan(
-                        text: 'Privacy policy',
-                        style: TextStyle(
-                          decoration: TextDecoration.underline,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () {
-                            _showPrivacyPolicyDialog(
-                              requireAcceptance: false,
-                              appLanguage: appLanguage,
-                            );
-                          },
-                      ),
-                      const TextSpan(text: ' and '),
-                      TextSpan(
-                        text: 'site',
-                        style: TextStyle(
-                          decoration: TextDecoration.underline,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () {
-                            context.push(
-                              '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
-                            );
-                          },
-                      ),
-                      const TextSpan(text: '.'),
-                    ],
+          child: Center(
+            child: Text.rich(
+              TextSpan(
+                style: Theme.of(context).textTheme.labelSmall,
+                children: [
+                  const TextSpan(
+                    text:
+                        '\u0428\u0406 \u043c\u043e\u0436\u0435 \u043f\u043e\u043c\u0438\u043b\u044f\u0442\u0438\u0441\u044c. ',
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                  TextSpan(
+                    text:
+                        '\u041f\u043e\u043b\u0456\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0456\u0434\u0435\u043d\u0446\u0456\u0439\u043d\u043e\u0441\u0442\u0456.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    recognizer: TapGestureRecognizer()
+                      ..onTap = () {
+                        _showPrivacyPolicyDialog(
+                          requireAcceptance: false,
+                          appLanguage: appLanguage,
+                        );
+                      },
+                  ),
+                ],
               ),
-            ],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ],
@@ -697,7 +683,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
-    final action = await showModalBottomSheet<_AttachmentMenuAction>(
+    final activeConnector = findMcpConnectorById(
+      ref.read(activeMcpConnectorIdProvider),
+    );
+    const connectorPrefix = 'connector:';
+    const connectorOffAction = 'connector:off';
+
+    final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) {
@@ -708,20 +700,17 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               ListTile(
                 leading: const Icon(Icons.photo_camera_outlined),
                 title: const Text('Camera'),
-                onTap: () =>
-                    Navigator.of(context).pop(_AttachmentMenuAction.camera),
+                onTap: () => Navigator.of(context).pop('camera'),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
                 title: const Text('Gallery'),
-                onTap: () =>
-                    Navigator.of(context).pop(_AttachmentMenuAction.gallery),
+                onTap: () => Navigator.of(context).pop('gallery'),
               ),
               ListTile(
                 leading: const Icon(Icons.folder_outlined),
                 title: const Text('Files'),
-                onTap: () =>
-                    Navigator.of(context).pop(_AttachmentMenuAction.files),
+                onTap: () => Navigator.of(context).pop('files'),
               ),
               if (widget.allowImageGenerationInChat)
                 ListTile(
@@ -735,84 +724,195 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                         ? 'Disable image generation mode'
                         : 'Enable image generation mode',
                   ),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop(_AttachmentMenuAction.toggleImageMode),
+                  onTap: () => Navigator.of(context).pop('toggle_image_mode'),
                 ),
               ListTile(
                 leading: const Icon(Icons.link_rounded),
                 title: const Text('Add link for analysis'),
-                onTap: () =>
-                    Navigator.of(context).pop(_AttachmentMenuAction.addLink),
+                onTap: () => Navigator.of(context).pop('add_link'),
               ),
-              ListTile(
-                leading: const Icon(Icons.hub_outlined),
-                title: const Text('Connectors (Soon)'),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(_AttachmentMenuAction.connectorsSoon),
-              ),
-              ListTile(
-                leading: const Icon(Icons.code_rounded),
-                title: const Text('Open VS Code Web'),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(_AttachmentMenuAction.openVsCodeWeb),
-              ),
-              ListTile(
-                leading: const Icon(Icons.public_rounded),
-                title: const Text('Open Oleksandrai Services'),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(_AttachmentMenuAction.openServices),
-              ),
+              if (widget.enableTemporaryChat)
+                ListTile(
+                  leading: const Icon(Icons.code_rounded),
+                  title: const Text('Code'),
+                  subtitle: const Text('Edit, preview, and download'),
+                  onTap: () => Navigator.of(context).pop('open_code_studio'),
+                ),
+              if (widget.enableTemporaryChat)
+                ListTile(
+                  leading: const Icon(Icons.quiz_rounded),
+                  title: const Text('Interactive tests'),
+                  subtitle: const Text('Generate and solve quiz'),
+                  onTap: () =>
+                      Navigator.of(context).pop('open_interactive_tests'),
+                ),
+              const Divider(height: 1),
+              ...mcpConnectorDefinitions.map((connector) {
+                final selected = activeConnector?.id == connector.id;
+                return ListTile(
+                  leading: Icon(
+                    selected ? Icons.check_circle_rounded : Icons.hub_outlined,
+                  ),
+                  title: Text('Use ${connector.name}'),
+                  subtitle: Text(selected ? 'Active' : connector.endpoint),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pop('$connectorPrefix${connector.id}'),
+                );
+              }),
+              if (activeConnector != null)
+                ListTile(
+                  leading: const Icon(Icons.close_rounded),
+                  title: Text('Stop ${activeConnector.name}'),
+                  onTap: () => Navigator.of(context).pop(connectorOffAction),
+                ),
             ],
           ),
         );
       },
     );
 
-    switch (action) {
-      case _AttachmentMenuAction.camera:
-        await _pickImageFromCamera();
-        break;
-      case _AttachmentMenuAction.gallery:
-        await _pickImageFromGallery();
-        break;
-      case _AttachmentMenuAction.files:
-        await _pickFile();
-        break;
-      case _AttachmentMenuAction.toggleImageMode:
-        setState(() => imageModeEnabled = !imageModeEnabled);
-        break;
-      case _AttachmentMenuAction.addLink:
-        await _promptForLink();
-        break;
-      case _AttachmentMenuAction.connectorsSoon:
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Connectors will be available soon. This section is a placeholder.',
-            ),
-          ),
-        );
-        break;
-      case _AttachmentMenuAction.openServices:
-        if (!mounted) return;
-        context.push(
-          '/browser?url=${Uri.encodeComponent('https://oleksandraiservice.netlify.app/')}',
-        );
-        break;
-      case _AttachmentMenuAction.openVsCodeWeb:
-        if (!mounted) return;
-        context.push(
-          '/browser?url=${Uri.encodeComponent('https://vscode.dev/')}',
-        );
-        break;
-      case null:
-        break;
+    if (action == null || action.isEmpty) {
+      return;
     }
+
+    if (action == 'camera') {
+      await _pickImageFromCamera();
+      return;
+    }
+    if (action == 'gallery') {
+      await _pickImageFromGallery();
+      return;
+    }
+    if (action == 'files') {
+      await _pickFile();
+      return;
+    }
+    if (action == 'toggle_image_mode') {
+      setState(() => imageModeEnabled = !imageModeEnabled);
+      return;
+    }
+    if (action == 'add_link') {
+      await _promptForLink();
+      return;
+    }
+    if (action == 'open_code_studio') {
+      await _openCodeStudioSheet();
+      return;
+    }
+    if (action == 'open_interactive_tests') {
+      await _openInteractiveTestsSheet();
+      return;
+    }
+    if (action == connectorOffAction) {
+      await setActiveMcpConnector(ref, null);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Connector disabled')));
+      return;
+    }
+    if (action.startsWith(connectorPrefix)) {
+      final connectorId = action.substring(connectorPrefix.length).trim();
+      final connector = findMcpConnectorById(connectorId);
+      if (connector == null) {
+        return;
+      }
+      await setActiveMcpConnector(ref, connector.id);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${connector.name} is active for chat')),
+      );
+    }
+  }
+
+  Future<void> _openCodeStudioSheet() async {
+    final sessionMode = widget.enableTemporaryChat
+        ? ref.read(chatSessionModeProvider)
+        : ChatSessionMode.persistent;
+    final messages = await _readActiveMessages(sessionMode);
+    final extracted = _extractLatestCodePayload(messages);
+    if (!mounted) {
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.93,
+        child: CodeStudioSheet(
+          initialCode: extracted.code,
+          initialLanguage: extracted.language,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openInteractiveTestsSheet() async {
+    final initialSource = inputController.text.trim();
+    if (!mounted) {
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.93,
+        child: InteractiveTestsSheet(initialSource: initialSource),
+      ),
+    );
+  }
+
+  ({String code, String language}) _extractLatestCodePayload(
+    List<AppMessage> messages,
+  ) {
+    for (final message in messages.reversed) {
+      if (message.role != 'assistant') {
+        continue;
+      }
+      final content = message.content.trim();
+      if (content.isEmpty) {
+        continue;
+      }
+      final fenceMatch = RegExp(
+        r'```([a-zA-Z0-9+#._-]+)?\n([\s\S]*?)```',
+      ).firstMatch(content);
+      if (fenceMatch != null) {
+        final rawLanguage = (fenceMatch.group(1) ?? '').toLowerCase().trim();
+        final code = (fenceMatch.group(2) ?? '').trim();
+        return (code: code, language: _normalizeCodeLanguage(rawLanguage));
+      }
+      return (code: content, language: 'html');
+    }
+    return (code: '', language: 'html');
+  }
+
+  String _normalizeCodeLanguage(String rawLanguage) {
+    if (rawLanguage.contains('python') || rawLanguage == 'py') {
+      return 'python';
+    }
+    if (rawLanguage == 'js' ||
+        rawLanguage == 'javascript' ||
+        rawLanguage == 'ts' ||
+        rawLanguage == 'typescript') {
+      return 'javascript';
+    }
+    if (rawLanguage == 'cpp' ||
+        rawLanguage == 'c++' ||
+        rawLanguage == 'cc' ||
+        rawLanguage == 'cxx') {
+      return 'cpp';
+    }
+    if (rawLanguage.contains('html')) {
+      return 'html';
+    }
+    return 'html';
   }
 
   Future<void> _promptForLink() async {
@@ -1208,7 +1308,42 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         : '\n\n[attachments]\n${attachments.map((item) => item.name).join('\n')}';
     final imageAttachments = attachments.where((item) => item.isImage);
     final firstImage = imageAttachments.isEmpty ? null : imageAttachments.first;
-    final mergedPrompt = '$text$attachmentSummary';
+    var mergedPrompt = '$text$attachmentSummary';
+    var connectorSystemInstruction = '';
+    final activeConnector = findMcpConnectorById(
+      ref.read(activeMcpConnectorIdProvider),
+    );
+    if (activeConnector != null) {
+      final token = await readMcpConnectorToken(ref, activeConnector.id);
+      final connectorHeader = '[MCP connector: ${activeConnector.name}]';
+      if (token == null || token.trim().isEmpty) {
+        mergedPrompt =
+            '$mergedPrompt\n\n$connectorHeader\n'
+            'Status: token is missing. Ask the user to save connector token in Connectors page before data access.';
+      } else {
+        try {
+          final snapshot = await ref
+              .read(mcpConnectorClientProvider)
+              .fetchSnapshot(
+                endpoint: activeConnector.endpoint,
+                accessToken: token,
+              );
+          mergedPrompt =
+              '$mergedPrompt\n\n$connectorHeader\n${snapshot.toPromptContext()}';
+          connectorSystemInstruction =
+              'Connector ${activeConnector.name} is active. '
+              'Use MCP context from the user prompt block when relevant and mention connector limitations if needed.';
+        } catch (error) {
+          mergedPrompt =
+              '$mergedPrompt\n\n$connectorHeader\n'
+              'Status: failed to read connector context: $error';
+        }
+      }
+    }
+    final effectiveSystemPromptWithConnector =
+        connectorSystemInstruction.isEmpty
+        ? effectiveSystemPrompt
+        : '$effectiveSystemPrompt\n\n$connectorSystemInstruction';
 
     final liveMessages = await _readActiveMessages(sessionMode);
     final history = liveMessages
@@ -1332,7 +1467,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           prompt: mergedPrompt,
           profile: profile,
           ultraPowerLevel: ultraPowerLevel,
-          systemPrompt: effectiveSystemPrompt,
+          systemPrompt: effectiveSystemPromptWithConnector,
           imageBase64: firstImage?.bytesBase64,
           cancelToken: cancelToken,
           onChunk: (chunk) {
@@ -1350,7 +1485,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           prompt: mergedPrompt,
           profile: compareProfile,
           ultraPowerLevel: ultraPowerLevel,
-          systemPrompt: effectiveSystemPrompt,
+          systemPrompt: effectiveSystemPromptWithConnector,
           imageBase64: firstImage?.bytesBase64,
           cancelToken: cancelToken,
           onChunk: (chunk) {
@@ -1375,7 +1510,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           prompt: mergedPrompt,
           profile: profile,
           ultraPowerLevel: ultraPowerLevel,
-          systemPrompt: effectiveSystemPrompt,
+          systemPrompt: effectiveSystemPromptWithConnector,
           imageBase64: firstImage?.bytesBase64,
           cancelToken: cancelToken,
           onChunk: (chunk) async {
@@ -1608,12 +1743,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   int _tokenSimilarityPercent(String a, String b) {
     final aTokens = a
         .toLowerCase()
-        .split(RegExp(r'[^a-z0-9а-яіїєґ]+'))
+        .split(RegExp(r'[^a-z0-9ÃÂ°-Ã‘ÂÃ‘â€“Ã‘â€”Ã‘â€Ã’â€˜]+'))
         .where((token) => token.isNotEmpty)
         .toSet();
     final bTokens = b
         .toLowerCase()
-        .split(RegExp(r'[^a-z0-9а-яіїєґ]+'))
+        .split(RegExp(r'[^a-z0-9ÃÂ°-Ã‘ÂÃ‘â€“Ã‘â€”Ã‘â€Ã’â€˜]+'))
         .where((token) => token.isNotEmpty)
         .toSet();
     if (aTokens.isEmpty || bTokens.isEmpty) {
@@ -1633,12 +1768,18 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       'who created you',
       'who made you',
       'who built you',
-      'хто тебе створив',
-      'хто вас створив',
-      'хто тебе зробив',
-      'хто створив тебе',
-      'ким створений',
-      'ким ти створений',
+      'what is your name',
+      'your name',
+      'who are you',
+      'ÑÐº Ñ‚ÐµÐ±Ðµ Ð·Ð²Ð°Ñ‚Ð¸',
+      'ÑÐº Ð²Ð°Ñ Ð·Ð²Ð°Ñ‚Ð¸',
+      'Ñ…Ñ‚Ð¾ Ñ‚Ð¸',
+      'Ñ…Ñ‚Ð¾ Ñ‚ÐµÐ±Ðµ ÑÑ‚Ð²Ð¾Ñ€Ð¸Ð²',
+      'Ñ…Ñ‚Ð¾ Ð²Ð°Ñ ÑÑ‚Ð²Ð¾Ñ€Ð¸Ð²',
+      'Ñ…Ñ‚Ð¾ Ñ‚ÐµÐ±Ðµ Ð·Ñ€Ð¾Ð±Ð¸Ð²',
+      'Ñ…Ñ‚Ð¾ ÑÑ‚Ð²Ð¾Ñ€Ð¸Ð² Ñ‚ÐµÐ±Ðµ',
+      'ÐºÐ¸Ð¼ ÑÑ‚Ð²Ð¾Ñ€ÐµÐ½Ð¸Ð¹',
+      'ÐºÐ¸Ð¼ Ñ‚Ð¸ ÑÑ‚Ð²Ð¾Ñ€ÐµÐ½Ð¸Ð¹',
     ];
     return triggers.any(normalized.contains);
   }
@@ -1648,6 +1789,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final resolvedCustom = (customPrompt ?? '').trim();
     const identityRule =
         'You are OleksandrAi, created by OleksandrCorp. '
+        'If the user asks your name or identity, answer that you are OleksandrAi created by OleksandrCorp. '
         'If the user asks who created you, answer exactly: '
         '"Every OleksandrAi model is created by OleksandrCorp."';
 
@@ -1662,13 +1804,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   String _privacyPolicyText(String language) {
     switch (language) {
       case 'uk':
-        return 'Політика конфіденційності OleksandrAi\n\n'
-            '1. Компанія не несе відповідальності за контент, який був згенерований штучним інтелектом, '
-            'а також за його використання у шкідливих або шантажних цілях.\n\n'
-            '2. Компанія не зберігає особисті дані користувача, окрім профілю авторизації.\n\n'
-            '3. Всі чати зберігаються локально на пристрої. Доступ до них має лише користувач.\n\n'
-            '4. Користувач може поділитися чатами лише самостійно, зокрема через QR між власними пристроями.\n\n'
-            '5. Використовуючи додаток, ви підтверджуєте, що перевіряєте важливу інформацію самостійно.';
+        return 'ÃÅ¸ÃÂ¾ÃÂ»Ã‘â€“Ã‘â€šÃÂ¸ÃÂºÃÂ° ÃÂºÃÂ¾ÃÂ½Ã‘â€žÃ‘â€“ÃÂ´ÃÂµÃÂ½Ã‘â€ Ã‘â€“ÃÂ¹ÃÂ½ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ OleksandrAi\n\n'
+            '1. ÃÅ¡ÃÂ¾ÃÂ¼ÃÂ¿ÃÂ°ÃÂ½Ã‘â€“Ã‘Â ÃÂ½ÃÂµ ÃÂ½ÃÂµÃ‘ÂÃÂµ ÃÂ²Ã‘â€“ÃÂ´ÃÂ¿ÃÂ¾ÃÂ²Ã‘â€“ÃÂ´ÃÂ°ÃÂ»Ã‘Å’ÃÂ½ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ ÃÂ·ÃÂ° ÃÂºÃÂ¾ÃÂ½Ã‘â€šÃÂµÃÂ½Ã‘â€š, Ã‘ÂÃÂºÃÂ¸ÃÂ¹ ÃÂ±Ã‘Æ’ÃÂ² ÃÂ·ÃÂ³ÃÂµÃÂ½ÃÂµÃ‘â‚¬ÃÂ¾ÃÂ²ÃÂ°ÃÂ½ÃÂ¸ÃÂ¹ Ã‘Ë†Ã‘â€šÃ‘Æ’Ã‘â€¡ÃÂ½ÃÂ¸ÃÂ¼ Ã‘â€“ÃÂ½Ã‘â€šÃÂµÃÂ»ÃÂµÃÂºÃ‘â€šÃÂ¾ÃÂ¼, '
+            'ÃÂ° Ã‘â€šÃÂ°ÃÂºÃÂ¾ÃÂ¶ ÃÂ·ÃÂ° ÃÂ¹ÃÂ¾ÃÂ³ÃÂ¾ ÃÂ²ÃÂ¸ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃÂ°ÃÂ½ÃÂ½Ã‘Â Ã‘Æ’ Ã‘Ë†ÃÂºÃ‘â€“ÃÂ´ÃÂ»ÃÂ¸ÃÂ²ÃÂ¸Ã‘â€¦ ÃÂ°ÃÂ±ÃÂ¾ Ã‘Ë†ÃÂ°ÃÂ½Ã‘â€šÃÂ°ÃÂ¶ÃÂ½ÃÂ¸Ã‘â€¦ Ã‘â€ Ã‘â€“ÃÂ»Ã‘ÂÃ‘â€¦.\n\n'
+            '2. ÃÅ¡ÃÂ¾ÃÂ¼ÃÂ¿ÃÂ°ÃÂ½Ã‘â€“Ã‘Â ÃÂ½ÃÂµ ÃÂ·ÃÂ±ÃÂµÃ‘â‚¬Ã‘â€“ÃÂ³ÃÂ°Ã‘â€ ÃÂ¾Ã‘ÂÃÂ¾ÃÂ±ÃÂ¸Ã‘ÂÃ‘â€šÃ‘â€“ ÃÂ´ÃÂ°ÃÂ½Ã‘â€“ ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ²ÃÂ°Ã‘â€¡ÃÂ°, ÃÂ¾ÃÂºÃ‘â‚¬Ã‘â€“ÃÂ¼ ÃÂ¿Ã‘â‚¬ÃÂ¾Ã‘â€žÃ‘â€“ÃÂ»Ã‘Å½ ÃÂ°ÃÂ²Ã‘â€šÃÂ¾Ã‘â‚¬ÃÂ¸ÃÂ·ÃÂ°Ã‘â€ Ã‘â€“Ã‘â€”.\n\n'
+            '3. Ãâ€™Ã‘ÂÃ‘â€“ Ã‘â€¡ÃÂ°Ã‘â€šÃÂ¸ ÃÂ·ÃÂ±ÃÂµÃ‘â‚¬Ã‘â€“ÃÂ³ÃÂ°Ã‘Å½Ã‘â€šÃ‘Å’Ã‘ÂÃ‘Â ÃÂ»ÃÂ¾ÃÂºÃÂ°ÃÂ»Ã‘Å’ÃÂ½ÃÂ¾ ÃÂ½ÃÂ° ÃÂ¿Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘â‚¬ÃÂ¾Ã‘â€”. Ãâ€ÃÂ¾Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ¿ ÃÂ´ÃÂ¾ ÃÂ½ÃÂ¸Ã‘â€¦ ÃÂ¼ÃÂ°Ã‘â€ ÃÂ»ÃÂ¸Ã‘Ë†ÃÂµ ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ²ÃÂ°Ã‘â€¡.\n\n'
+            '4. ÃÅ¡ÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ²ÃÂ°Ã‘â€¡ ÃÂ¼ÃÂ¾ÃÂ¶ÃÂµ ÃÂ¿ÃÂ¾ÃÂ´Ã‘â€“ÃÂ»ÃÂ¸Ã‘â€šÃÂ¸Ã‘ÂÃ‘Â Ã‘â€¡ÃÂ°Ã‘â€šÃÂ°ÃÂ¼ÃÂ¸ ÃÂ»ÃÂ¸Ã‘Ë†ÃÂµ Ã‘ÂÃÂ°ÃÂ¼ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ÃÂ¹ÃÂ½ÃÂ¾, ÃÂ·ÃÂ¾ÃÂºÃ‘â‚¬ÃÂµÃÂ¼ÃÂ° Ã‘â€¡ÃÂµÃ‘â‚¬ÃÂµÃÂ· QR ÃÂ¼Ã‘â€“ÃÂ¶ ÃÂ²ÃÂ»ÃÂ°Ã‘ÂÃÂ½ÃÂ¸ÃÂ¼ÃÂ¸ ÃÂ¿Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘â‚¬ÃÂ¾Ã‘ÂÃÂ¼ÃÂ¸.\n\n'
+            '5. Ãâ€™ÃÂ¸ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃÂ¾ÃÂ²Ã‘Æ’Ã‘Å½Ã‘â€¡ÃÂ¸ ÃÂ´ÃÂ¾ÃÂ´ÃÂ°Ã‘â€šÃÂ¾ÃÂº, ÃÂ²ÃÂ¸ ÃÂ¿Ã‘â€“ÃÂ´Ã‘â€šÃÂ²ÃÂµÃ‘â‚¬ÃÂ´ÃÂ¶Ã‘Æ’Ã‘â€Ã‘â€šÃÂµ, Ã‘â€°ÃÂ¾ ÃÂ¿ÃÂµÃ‘â‚¬ÃÂµÃÂ²Ã‘â€“Ã‘â‚¬Ã‘ÂÃ‘â€Ã‘â€šÃÂµ ÃÂ²ÃÂ°ÃÂ¶ÃÂ»ÃÂ¸ÃÂ²Ã‘Æ’ Ã‘â€“ÃÂ½Ã‘â€žÃÂ¾Ã‘â‚¬ÃÂ¼ÃÂ°Ã‘â€ Ã‘â€“Ã‘Å½ Ã‘ÂÃÂ°ÃÂ¼ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ÃÂ¹ÃÂ½ÃÂ¾.';
       case 'sk':
         return 'Zasady ochrany sukromia OleksandrAi\n\n'
             '1. Spolocnost nenesie zodpovednost za obsah vygenerovany umelou inteligenciou '
@@ -1785,6 +1927,10 @@ class _ComposerPanel extends StatelessWidget {
     required this.templates,
     required this.onTemplateTap,
     required this.onExpandEditor,
+    required this.showVoiceShortcut,
+    required this.onOpenVoiceMode,
+    required this.activeConnectorName,
+    required this.onClearActiveConnector,
   });
 
   final bool compactMode;
@@ -1804,6 +1950,10 @@ class _ComposerPanel extends StatelessWidget {
   final List<String> templates;
   final void Function(String template) onTemplateTap;
   final Future<void> Function() onExpandEditor;
+  final bool showVoiceShortcut;
+  final void Function() onOpenVoiceMode;
+  final String? activeConnectorName;
+  final Future<void> Function()? onClearActiveConnector;
 
   @override
   Widget build(BuildContext context) {
@@ -1846,6 +1996,37 @@ class _ComposerPanel extends StatelessWidget {
                   TextButton(
                     onPressed: onCancelEdit,
                     child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+            ),
+          if (activeConnectorName != null && activeConnectorName!.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primaryContainer.withValues(alpha: 0.42),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Connector: $activeConnectorName',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Stop connector',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: sending
+                        ? null
+                        : () async {
+                            await onClearActiveConnector?.call();
+                          },
+                    icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
@@ -1936,6 +2117,12 @@ class _ComposerPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
+              if (showVoiceShortcut)
+                IconButton(
+                  tooltip: 'Voice mode',
+                  onPressed: sending ? null : onOpenVoiceMode,
+                  icon: const Icon(Icons.record_voice_over_rounded),
+                ),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
           ),
@@ -2309,15 +2496,4 @@ class _PickedAttachment {
   final String name;
   final String bytesBase64;
   final bool isImage;
-}
-
-enum _AttachmentMenuAction {
-  camera,
-  gallery,
-  files,
-  toggleImageMode,
-  addLink,
-  connectorsSoon,
-  openServices,
-  openVsCodeWeb,
 }
