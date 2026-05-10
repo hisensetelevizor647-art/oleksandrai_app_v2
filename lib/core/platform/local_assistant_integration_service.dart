@@ -6,6 +6,29 @@ class LocalAssistantIntegrationService implements AssistantIntegrationService {
   static const _channel = MethodChannel('ai.oleksandrai.app/assistant');
 
   @override
+  Future<bool> updateLiveStatus({
+    required String source,
+    required String mode,
+    required String title,
+    String? subtitle,
+    bool showChronometer = false,
+  }) async {
+    final result = await _channel.invokeMethod<bool>('updateLiveStatus', {
+      'source': source,
+      'mode': mode,
+      'title': title,
+      'subtitle': subtitle,
+      'showChronometer': showChronometer,
+    });
+    return result ?? false;
+  }
+
+  @override
+  Future<void> clearLiveStatus({required String source}) async {
+    await _channel.invokeMethod('clearLiveStatus', {'source': source});
+  }
+
+  @override
   Future<bool> requestAssistantRole() async {
     final result = await _channel.invokeMethod<bool>('requestAssistantRole');
     return result ?? false;

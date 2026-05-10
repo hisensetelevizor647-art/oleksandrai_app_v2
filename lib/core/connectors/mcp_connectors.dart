@@ -4,6 +4,7 @@ class McpConnectorDefinition {
     required this.name,
     required this.endpoint,
     required this.encodedEndpoint,
+    required this.authorizationUrl,
     required this.description,
   });
 
@@ -11,6 +12,7 @@ class McpConnectorDefinition {
   final String name;
   final String endpoint;
   final String encodedEndpoint;
+  final String authorizationUrl;
   final String description;
 }
 
@@ -20,6 +22,7 @@ const mcpConnectorDefinitions = <McpConnectorDefinition>[
     name: 'GitHub Copilot MCP',
     endpoint: 'https://api.githubcopilot.com/mcp',
     encodedEndpoint: 'https%3A%2F%2Fapi.githubcopilot.com%2Fmcp',
+    authorizationUrl: 'https://github.com/settings/personal-access-tokens',
     description: 'MCP endpoint for Copilot integration.',
   ),
   McpConnectorDefinition(
@@ -27,6 +30,7 @@ const mcpConnectorDefinitions = <McpConnectorDefinition>[
     name: 'Notion MCP',
     endpoint: 'https://mcp.notion.com/mcp',
     encodedEndpoint: 'https%3A%2F%2Fmcp.notion.com%2Fmcp',
+    authorizationUrl: 'https://www.notion.so/my-integrations',
     description: 'MCP endpoint for Notion workflows.',
   ),
   McpConnectorDefinition(
@@ -34,6 +38,7 @@ const mcpConnectorDefinitions = <McpConnectorDefinition>[
     name: 'Linear MCP',
     endpoint: 'https://mcp.linear.app/mcp',
     encodedEndpoint: 'https%3A%2F%2Fmcp.linear.app%2Fmcp',
+    authorizationUrl: 'https://linear.app/settings/api',
     description: 'MCP endpoint for Linear issues and projects.',
   ),
 ];

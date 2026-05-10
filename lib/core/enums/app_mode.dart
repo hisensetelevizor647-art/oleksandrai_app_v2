@@ -88,7 +88,7 @@ extension AppModeX on AppMode {
       case AppMode.learn:
         return Icons.menu_book_rounded;
       case AppMode.voice:
-        return Icons.graphic_eq_rounded;
+        return Icons.headset_mic_rounded;
       case AppMode.alexander:
         return Icons.hub_outlined;
       case AppMode.settings:

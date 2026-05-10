@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -90,6 +91,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   int inlineMicSeconds = 0;
   Timer? inlineMicTimer;
   String inlineMicBaseInput = '';
+  bool notificationPermissionGranted = false;
   String _lastTimelineThreadIdsKey = '';
 
   @override
@@ -107,6 +109,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     thinkingTimer?.cancel();
     inlineMicTimer?.cancel();
     speech.stop();
+    unawaited(_clearLiveStatus());
     inputController.dispose();
     inputFocusNode.dispose();
     scrollController.dispose();
@@ -246,6 +249,17 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final jumpPointId = currentSnapshotPointId ?? currentResumePointId;
 
     final actionState = _resolveActionState();
+    final navBottomInset = MediaQuery.of(context).viewPadding.bottom;
+    final hasSystemNavigationArea = navBottomInset > 0;
+    final isGestureNavigation = hasSystemNavigationArea && navBottomInset <= 24;
+    final adaptiveSafeAreaBottomPadding = !hasSystemNavigationArea
+        ? (compactMode ? 6.0 : 10.0)
+        : (isGestureNavigation
+              ? (compactMode ? 4.0 : 6.0)
+              : (compactMode ? 2.0 : 4.0));
+    final adaptiveComposerBottomPadding = isGestureNavigation
+        ? (compactMode ? 8.0 : 10.0)
+        : (compactMode ? 6.0 : 8.0);
 
     return Column(
       children: [
@@ -311,6 +325,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                         assistantMode: assistantMode,
                         isBusy: isRegenerating,
                         onCopy: () => _copyMessage(message.content),
+                        onDownloadImage: _downloadGeneratedImage,
                         showCompareControl: !isUser && !isThinkingMessage,
                         compareModeEnabled: compareModeEnabled,
                         compareModelLabel: compareProfileLabel,
@@ -426,81 +441,101 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               ),
             ),
           ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(12, 8, 12, compactMode ? 14 : 18),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLowest.withValues(alpha: 0.82),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.outlineVariant.withValues(alpha: 0.88),
+        SafeArea(
+          left: false,
+          top: false,
+          right: false,
+          bottom: true,
+          maintainBottomViewPadding: true,
+          minimum: EdgeInsets.only(bottom: adaptiveSafeAreaBottomPadding),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  8,
+                  12,
+                  adaptiveComposerBottomPadding,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerLowest
+                          .withValues(alpha: 0.82),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.88),
+                      ),
+                    ),
+                    child: _ComposerPanel(
+                      compactMode: compactMode,
+                      sending: sending,
+                      attachments: attachments,
+                      editingMessageId: editingMessageId,
+                      inputController: inputController,
+                      inputFocusNode: inputFocusNode,
+                      actionState: actionState,
+                      onPickAttachments: _showAttachmentPicker,
+                      onRemoveAttachment: _removeAttachment,
+                      onCancelEdit: () {
+                        setState(() => editingMessageId = null);
+                        inputController.clear();
+                      },
+                      onActionPressed: () => _handlePrimaryAction(actionState),
+                      enableLearnShortcut: widget.enableLearnShortcut,
+                      inlineMicListening: inlineMicListening,
+                      inlineMicSeconds: inlineMicSeconds,
+                      templates: templates,
+                      onTemplateTap: _applyTemplate,
+                      onExpandEditor: _showFullscreenEditor,
+                      showVoiceShortcut: widget.enableTemporaryChat,
+                      onOpenVoiceMode: () => context.push('/voice'),
+                      activeConnectorName: activeConnector?.name,
+                      onClearActiveConnector: () =>
+                          setActiveMcpConnector(ref, null),
+                    ),
+                  ),
                 ),
               ),
-              child: _ComposerPanel(
-                compactMode: compactMode,
-                sending: sending,
-                attachments: attachments,
-                editingMessageId: editingMessageId,
-                inputController: inputController,
-                inputFocusNode: inputFocusNode,
-                actionState: actionState,
-                onPickAttachments: _showAttachmentPicker,
-                onRemoveAttachment: _removeAttachment,
-                onCancelEdit: () {
-                  setState(() => editingMessageId = null);
-                  inputController.clear();
-                },
-                onActionPressed: () => _handlePrimaryAction(actionState),
-                enableLearnShortcut: widget.enableLearnShortcut,
-                inlineMicListening: inlineMicListening,
-                inlineMicSeconds: inlineMicSeconds,
-                templates: templates,
-                onTemplateTap: _applyTemplate,
-                onExpandEditor: _showFullscreenEditor,
-                showVoiceShortcut: widget.enableTemporaryChat,
-                onOpenVoiceMode: () => context.push('/voice'),
-                activeConnectorName: activeConnector?.name,
-                onClearActiveConnector: () => setActiveMcpConnector(ref, null),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Center(
-            child: Text.rich(
-              TextSpan(
-                style: Theme.of(context).textTheme.labelSmall,
-                children: [
-                  const TextSpan(
-                    text:
-                        '\u0428\u0406 \u043c\u043e\u0436\u0435 \u043f\u043e\u043c\u0438\u043b\u044f\u0442\u0438\u0441\u044c. ',
-                  ),
-                  TextSpan(
-                    text:
-                        '\u041f\u043e\u043b\u0456\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0456\u0434\u0435\u043d\u0446\u0456\u0439\u043d\u043e\u0441\u0442\u0456.',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: Center(
+                  child: Text.rich(
+                    TextSpan(
+                      style: Theme.of(context).textTheme.labelSmall,
+                      children: [
+                        const TextSpan(
+                          text:
+                              '\u0428\u0406 \u043c\u043e\u0436\u0435 \u043f\u043e\u043c\u0438\u043b\u044f\u0442\u0438\u0441\u044c. ',
+                        ),
+                        TextSpan(
+                          text:
+                              '\u041f\u043e\u043b\u0456\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0456\u0434\u0435\u043d\u0446\u0456\u0439\u043d\u043e\u0441\u0442\u0456.',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () {
+                              _showPrivacyPolicyDialog(
+                                requireAcceptance: false,
+                                appLanguage: appLanguage,
+                              );
+                            },
+                        ),
+                      ],
                     ),
-                    recognizer: TapGestureRecognizer()
-                      ..onTap = () {
-                        _showPrivacyPolicyDialog(
-                          requireAcceptance: false,
-                          appLanguage: appLanguage,
-                        );
-                      },
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
+                ),
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            ],
           ),
         ),
       ],
@@ -594,6 +629,42 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     await ref.read(widget.storeProvider.notifier).add(message);
   }
 
+  Future<bool> _ensureNotificationPermission() async {
+    if (notificationPermissionGranted) {
+      return true;
+    }
+    final status = await Permission.notification.request();
+    notificationPermissionGranted = status.isGranted;
+    return notificationPermissionGranted;
+  }
+
+  Future<void> _updateLiveStatus({
+    required String mode,
+    required String title,
+    String? subtitle,
+    bool showChronometer = false,
+  }) async {
+    final canNotify = await _ensureNotificationPermission();
+    if (!canNotify) {
+      return;
+    }
+    await ref
+        .read(assistantIntegrationServiceProvider)
+        .updateLiveStatus(
+          source: 'chat_inline_mic',
+          mode: mode,
+          title: title,
+          subtitle: subtitle,
+          showChronometer: showChronometer,
+        );
+  }
+
+  Future<void> _clearLiveStatus() async {
+    await ref
+        .read(assistantIntegrationServiceProvider)
+        .clearLiveStatus(source: 'chat_inline_mic');
+  }
+
   Future<void> _toggleInlineMic() async {
     if (inlineMicListening) {
       await speech.stop();
@@ -601,6 +672,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       if (mounted) {
         setState(() => inlineMicListening = false);
       }
+      await _clearLiveStatus();
       return;
     }
 
@@ -623,7 +695,18 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         if (status == 'done' || status == 'notListening') {
           inlineMicTimer?.cancel();
           setState(() => inlineMicListening = false);
+          unawaited(_clearLiveStatus());
         }
+      },
+      onError: (_) {
+        if (!mounted) {
+          return;
+        }
+        inlineMicTimer?.cancel();
+        if (inlineMicListening) {
+          setState(() => inlineMicListening = false);
+        }
+        unawaited(_clearLiveStatus());
       },
     );
     if (!available) {
@@ -644,6 +727,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       inlineMicSeconds = 0;
       inlineMicBaseInput = inputController.text.trim();
     });
+    await _updateLiveStatus(
+      mode: 'voice_recording',
+      title: 'OleksandrAi',
+      subtitle: 'Listening in chat',
+      showChronometer: true,
+    );
     inlineMicTimer?.cancel();
     inlineMicTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !inlineMicListening) {
@@ -671,6 +760,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         if (result.finalResult) {
           inlineMicTimer?.cancel();
           setState(() => inlineMicListening = false);
+          unawaited(_clearLiveStatus());
           inputFocusNode.requestFocus();
         }
       },
@@ -683,11 +773,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
-    final activeConnector = findMcpConnectorById(
-      ref.read(activeMcpConnectorIdProvider),
-    );
-    const connectorPrefix = 'connector:';
-    const connectorOffAction = 'connector:off';
+    const openConnectorsMenuAction = 'open_connectors_menu';
+    const openWidgetsSectionAction = 'open_widgets_section';
 
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -746,26 +833,20 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   onTap: () =>
                       Navigator.of(context).pop('open_interactive_tests'),
                 ),
-              const Divider(height: 1),
-              ...mcpConnectorDefinitions.map((connector) {
-                final selected = activeConnector?.id == connector.id;
-                return ListTile(
-                  leading: Icon(
-                    selected ? Icons.check_circle_rounded : Icons.hub_outlined,
-                  ),
-                  title: Text('Use ${connector.name}'),
-                  subtitle: Text(selected ? 'Active' : connector.endpoint),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop('$connectorPrefix${connector.id}'),
-                );
-              }),
-              if (activeConnector != null)
-                ListTile(
-                  leading: const Icon(Icons.close_rounded),
-                  title: Text('Stop ${activeConnector.name}'),
-                  onTap: () => Navigator.of(context).pop(connectorOffAction),
-                ),
+              ListTile(
+                leading: const Icon(Icons.hub_outlined),
+                title: const Text('Connectors'),
+                subtitle: const Text('Choose connector and authorize'),
+                onTap: () =>
+                    Navigator.of(context).pop(openConnectorsMenuAction),
+              ),
+              ListTile(
+                leading: const Icon(Icons.widgets_outlined),
+                title: const Text('Widgets'),
+                subtitle: const Text('Open widgets section'),
+                onTap: () =>
+                    Navigator.of(context).pop(openWidgetsSectionAction),
+              ),
             ],
           ),
         );
@@ -804,6 +885,75 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       await _openInteractiveTestsSheet();
       return;
     }
+    if (action == openConnectorsMenuAction) {
+      await _showConnectorPickerSheet();
+      return;
+    }
+    if (action == openWidgetsSectionAction) {
+      if (!mounted) {
+        return;
+      }
+      context.go('/widgets');
+    }
+  }
+
+  Future<void> _showConnectorPickerSheet() async {
+    final activeConnector = findMcpConnectorById(
+      ref.read(activeMcpConnectorIdProvider),
+    );
+    const selectPrefix = 'select_connector:';
+    const authPrefix = 'auth_connector:';
+    const connectorOffAction = 'connector:off';
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ...mcpConnectorDefinitions.map((connector) {
+                final selected = activeConnector?.id == connector.id;
+                return ListTile(
+                  leading: Icon(
+                    selected ? Icons.check_circle_rounded : Icons.hub_outlined,
+                  ),
+                  title: Text(connector.name),
+                  subtitle: Text(
+                    selected ? 'Active in chat' : connector.endpoint,
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Authorize',
+                    onPressed: () =>
+                        Navigator.of(context).pop('$authPrefix${connector.id}'),
+                    icon: const Icon(Icons.login_rounded),
+                  ),
+                  onTap: () =>
+                      Navigator.of(context).pop('$selectPrefix${connector.id}'),
+                );
+              }),
+              if (activeConnector != null)
+                ListTile(
+                  leading: const Icon(Icons.close_rounded),
+                  title: Text('Stop ${activeConnector.name}'),
+                  onTap: () => Navigator.of(context).pop(connectorOffAction),
+                ),
+              ListTile(
+                leading: const Icon(Icons.settings_rounded),
+                title: const Text('Open connectors page'),
+                onTap: () => Navigator.of(context).pop('open_connectors_page'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (action == null || action.isEmpty) {
+      return;
+    }
+
     if (action == connectorOffAction) {
       await setActiveMcpConnector(ref, null);
       if (!mounted) {
@@ -814,10 +964,62 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       ).showSnackBar(const SnackBar(content: Text('Connector disabled')));
       return;
     }
-    if (action.startsWith(connectorPrefix)) {
-      final connectorId = action.substring(connectorPrefix.length).trim();
+
+    if (action == 'open_connectors_page') {
+      if (!mounted) {
+        return;
+      }
+      context.go('/alexander');
+      return;
+    }
+
+    if (action.startsWith(authPrefix)) {
+      final connectorId = action.substring(authPrefix.length).trim();
       final connector = findMcpConnectorById(connectorId);
       if (connector == null) {
+        return;
+      }
+      await _openConnectorAuthorizationWebsite(connector);
+      return;
+    }
+
+    if (action.startsWith(selectPrefix)) {
+      final connectorId = action.substring(selectPrefix.length).trim();
+      final connector = findMcpConnectorById(connectorId);
+      if (connector == null) {
+        return;
+      }
+      final tokens = await readMcpConnectorTokens(ref);
+      final savedToken = (tokens[connector.id] ?? '').trim();
+      if (savedToken.isEmpty) {
+        if (!mounted) {
+          return;
+        }
+        final openAuthNow = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text('${connector.name}: token not found'),
+            content: const Text(
+              'Connector token is missing. Open authorization website now?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('No'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Yes'),
+              ),
+            ],
+          ),
+        );
+        if (openAuthNow == true) {
+          await _openConnectorAuthorizationWebsite(
+            connector,
+            askConfirm: false,
+          );
+        }
         return;
       }
       await setActiveMcpConnector(ref, connector.id);
@@ -828,6 +1030,56 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         SnackBar(content: Text('${connector.name} is active for chat')),
       );
     }
+  }
+
+  Future<void> _openConnectorAuthorizationWebsite(
+    McpConnectorDefinition connector, {
+    bool askConfirm = true,
+  }) async {
+    if (askConfirm) {
+      final shouldOpen = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Authorize ${connector.name}?'),
+          content: const Text('Do you want to open website authorization now?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('No'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Yes'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || shouldOpen != true) {
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final encodedUrl = _encodeQueryValue(connector.authorizationUrl);
+    context.push('/browser?url=$encodedUrl');
+  }
+
+  String _encodeQueryValue(String value) {
+    final safe = RegExp(r'[A-Za-z0-9._~-]');
+    final bytes = utf8.encode(value);
+    final buffer = StringBuffer();
+    for (final byte in bytes) {
+      final char = String.fromCharCode(byte);
+      if (safe.hasMatch(char)) {
+        buffer.write(char);
+      } else {
+        buffer.write(
+          '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}',
+        );
+      }
+    }
+    return buffer.toString();
   }
 
   Future<void> _openCodeStudioSheet() async {
@@ -1235,6 +1487,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       if (mounted) {
         setState(() => inlineMicListening = false);
       }
+      await _clearLiveStatus();
     }
     final text = (overridePrompt ?? inputController.text).trim();
     if ((text.isEmpty && attachments.isEmpty) || sending) {
@@ -1906,6 +2159,108 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       },
     );
   }
+
+  Future<void> _downloadGeneratedImage(String imageUrl) async {
+    final trimmedUrl = imageUrl.trim();
+    if (trimmedUrl.isEmpty) {
+      return;
+    }
+
+    try {
+      final response = await ref
+          .read(retryingHttpClientProvider)
+          .dio
+          .get<dynamic>(
+            trimmedUrl,
+            options: Options(responseType: ResponseType.bytes),
+          );
+
+      final statusCode = response.statusCode ?? 500;
+      if (statusCode < 200 || statusCode >= 300) {
+        throw Exception('Image request failed ($statusCode)');
+      }
+
+      final dynamic rawData = response.data;
+      late final List<int> bytes;
+      if (rawData is List<int>) {
+        bytes = rawData;
+      } else {
+        throw Exception('Invalid image payload');
+      }
+
+      final contentType = (response.headers.value('content-type') ?? '')
+          .toLowerCase()
+          .trim();
+      final extension = _resolveImageExtension(
+        imageUrl: trimmedUrl,
+        contentType: contentType,
+      );
+
+      final fileName =
+          'oleksandrai_image_${DateTime.now().millisecondsSinceEpoch}.$extension';
+
+      final filePath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save generated image',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: [extension],
+        bytes: (Platform.isAndroid || Platform.isIOS)
+            ? Uint8List.fromList(bytes)
+            : null,
+      );
+
+      if (filePath == null || filePath.trim().isEmpty) {
+        return;
+      }
+
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(filePath).writeAsBytes(bytes, flush: true);
+      }
+
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Image saved to $filePath')));
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Image download failed: $error')));
+    }
+  }
+
+  String _resolveImageExtension({
+    required String imageUrl,
+    required String contentType,
+  }) {
+    final lowerUrl = imageUrl.toLowerCase();
+    final known = <String>['png', 'jpg', 'jpeg', 'webp', 'gif'];
+    for (final ext in known) {
+      if (lowerUrl.contains('.$ext') ||
+          lowerUrl.contains('.$ext?') ||
+          lowerUrl.contains('.$ext#')) {
+        return ext;
+      }
+    }
+
+    if (contentType.contains('png')) {
+      return 'png';
+    }
+    if (contentType.contains('jpeg') || contentType.contains('jpg')) {
+      return 'jpg';
+    }
+    if (contentType.contains('webp')) {
+      return 'webp';
+    }
+    if (contentType.contains('gif')) {
+      return 'gif';
+    }
+    return 'png';
+  }
 }
 
 class _ComposerPanel extends StatelessWidget {
@@ -2121,7 +2476,7 @@ class _ComposerPanel extends StatelessWidget {
                 IconButton(
                   tooltip: 'Voice mode',
                   onPressed: sending ? null : onOpenVoiceMode,
-                  icon: const Icon(Icons.record_voice_over_rounded),
+                  icon: const Icon(Icons.headset_mic_rounded),
                 ),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
@@ -2177,6 +2532,7 @@ class _MessageCard extends StatelessWidget {
     required this.assistantMode,
     required this.isBusy,
     required this.onCopy,
+    this.onDownloadImage,
     this.showCompareControl = false,
     this.compareModeEnabled = false,
     this.compareModelLabel,
@@ -2200,6 +2556,7 @@ class _MessageCard extends StatelessWidget {
   final bool assistantMode;
   final bool isBusy;
   final Function() onCopy;
+  final Future<void> Function(String imageUrl)? onDownloadImage;
   final bool showCompareControl;
   final bool compareModeEnabled;
   final String? compareModelLabel;
@@ -2336,6 +2693,17 @@ class _MessageCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (onDownloadImage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await onDownloadImage?.call(imageUrl);
+                      },
+                      icon: const Icon(Icons.download_rounded, size: 18),
+                      label: const Text('Download image'),
+                    ),
+                  ),
               ],
               if (textWithoutImage.isNotEmpty)
                 SelectableText(textWithoutImage)

@@ -2,6 +2,7 @@ package ai.oleksandrai.app
 
 import android.app.Activity
 import android.app.StatusBarManager
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.appwidget.AppWidgetManager
@@ -19,6 +20,7 @@ import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.NonNull
+import androidx.core.content.ContextCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -76,6 +78,18 @@ class MainActivity : FlutterFragmentActivity() {
 
         "openOverlayPrompt" -> {
           openMainApp()
+          result.success(true)
+        }
+
+        "updateLiveStatus" -> {
+          val args = call.arguments as? Map<*, *>
+          result.success(updateLiveStatus(args))
+        }
+
+        "clearLiveStatus" -> {
+          val args = call.arguments as? Map<*, *>
+          val source = args?.get("source")?.toString().orEmpty()
+          clearLiveStatus(source)
           result.success(true)
         }
 
@@ -458,6 +472,60 @@ class MainActivity : FlutterFragmentActivity() {
     )
     startActivity(intent)
     return false
+  }
+
+  private fun updateLiveStatus(args: Map<*, *>?): Boolean {
+    if (args == null || !hasNotificationPermission()) {
+      return false
+    }
+    val source = args["source"]?.toString().orEmpty().ifBlank { "app" }
+    val mode = args["mode"]?.toString().orEmpty().ifBlank {
+      LiveStatusService.MODE_AI_SPEAKING
+    }
+    val title = args["title"]?.toString().orEmpty().ifBlank { "OleksandrAi" }
+    val subtitle = args["subtitle"]?.toString()
+    val showChronometer = args["showChronometer"] as? Boolean ?: false
+
+    return try {
+      val intent = Intent(this, LiveStatusService::class.java).apply {
+        action = LiveStatusService.ACTION_UPDATE
+        putExtra(LiveStatusService.EXTRA_SOURCE, source)
+        putExtra(LiveStatusService.EXTRA_MODE, mode)
+        putExtra(LiveStatusService.EXTRA_TITLE, title)
+        putExtra(LiveStatusService.EXTRA_SUBTITLE, subtitle)
+        putExtra(LiveStatusService.EXTRA_SHOW_CHRONOMETER, showChronometer)
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        startForegroundService(intent)
+      } else {
+        startService(intent)
+      }
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun clearLiveStatus(source: String) {
+    val intent = Intent(this, LiveStatusService::class.java).apply {
+      action = LiveStatusService.ACTION_CLEAR
+      putExtra(LiveStatusService.EXTRA_SOURCE, source)
+    }
+    try {
+      startService(intent)
+    } catch (_: Throwable) {
+      // Ignore if service cannot be started in current state.
+    }
+  }
+
+  private fun hasNotificationPermission(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      return true
+    }
+    return ContextCompat.checkSelfPermission(
+      this,
+      android.Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
   }
 
   private fun openMainApp() {

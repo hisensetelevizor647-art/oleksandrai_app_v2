@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -39,26 +40,83 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   String? cameraImageBase64;
   String? screenshotPath;
   String? screenshotImageBase64;
+  bool notificationPermissionGranted = false;
 
   @override
   void initState() {
     super.initState();
     tts.setSpeechRate(0.46);
     tts.setPitch(1.0);
+    tts.setStartHandler(() {
+      unawaited(
+        _updateLiveStatus(
+          mode: 'ai_speaking',
+          title: 'OleksandrAi',
+          subtitle: 'AI voice response',
+        ),
+      );
+    });
+    tts.setCompletionHandler(() {
+      unawaited(_clearLiveStatus());
+    });
+    tts.setCancelHandler(() {
+      unawaited(_clearLiveStatus());
+    });
+    tts.setErrorHandler((_) {
+      unawaited(_clearLiveStatus());
+    });
   }
 
   @override
   void dispose() {
     speech.stop();
     tts.stop();
+    unawaited(_clearLiveStatus());
     promptController.dispose();
     super.dispose();
+  }
+
+  Future<bool> _ensureNotificationPermission() async {
+    if (notificationPermissionGranted) {
+      return true;
+    }
+    final status = await Permission.notification.request();
+    notificationPermissionGranted = status.isGranted;
+    return notificationPermissionGranted;
+  }
+
+  Future<void> _updateLiveStatus({
+    required String mode,
+    required String title,
+    String? subtitle,
+    bool showChronometer = false,
+  }) async {
+    final canNotify = await _ensureNotificationPermission();
+    if (!canNotify) {
+      return;
+    }
+    await ref
+        .read(assistantIntegrationServiceProvider)
+        .updateLiveStatus(
+          source: 'voice_screen',
+          mode: mode,
+          title: title,
+          subtitle: subtitle,
+          showChronometer: showChronometer,
+        );
+  }
+
+  Future<void> _clearLiveStatus() async {
+    await ref
+        .read(assistantIntegrationServiceProvider)
+        .clearLiveStatus(source: 'voice_screen');
   }
 
   Future<void> _toggleMic() async {
     if (listening) {
       await speech.stop();
       setState(() => listening = false);
+      await _clearLiveStatus();
       return;
     }
 
@@ -67,7 +125,28 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       return;
     }
 
-    final available = await speech.initialize();
+    final available = await speech.initialize(
+      onStatus: (status) {
+        if (!mounted) {
+          return;
+        }
+        if (status == 'done' || status == 'notListening') {
+          if (listening) {
+            setState(() => listening = false);
+          }
+          unawaited(_clearLiveStatus());
+        }
+      },
+      onError: (_) {
+        if (!mounted) {
+          return;
+        }
+        if (listening) {
+          setState(() => listening = false);
+        }
+        unawaited(_clearLiveStatus());
+      },
+    );
     if (!available) {
       return;
     }
@@ -76,6 +155,12 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       transcript = '';
       listening = true;
     });
+    await _updateLiveStatus(
+      mode: 'voice_recording',
+      title: 'OleksandrAi',
+      subtitle: 'Listening for your voice prompt',
+      showChronometer: true,
+    );
 
     speech.listen(
       localeId: 'uk_UA',
@@ -85,6 +170,9 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
           listening = !result.finalResult;
         });
 
+        if (result.finalResult) {
+          unawaited(_clearLiveStatus());
+        }
         if (result.finalResult && transcript.trim().isNotEmpty) {
           _requestReply(transcript.trim());
         }
@@ -257,8 +345,8 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                       setState(() => interruptEnabled = !interruptEnabled),
                   icon: Icon(
                     interruptEnabled
-                        ? Icons.record_voice_over_rounded
-                        : Icons.record_voice_over_outlined,
+                        ? Icons.headset_mic_rounded
+                        : Icons.headset_mic_outlined,
                   ),
                 ),
                 IconButton(

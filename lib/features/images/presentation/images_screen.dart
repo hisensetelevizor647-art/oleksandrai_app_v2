@@ -497,7 +497,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                   ),
                   IconButton(
                     onPressed: () => context.push('/voice'),
-                    icon: const Icon(Icons.mic_rounded),
+                    icon: const Icon(Icons.headset_mic_rounded),
                   ),
                   const Spacer(),
                   if (loading)

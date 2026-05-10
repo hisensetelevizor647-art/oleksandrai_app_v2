@@ -79,6 +79,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isTablet = width >= 740 && width < 980;
     const railModes = <AppMode>[
       AppMode.chat,
+      AppMode.images,
+      AppMode.search,
+      AppMode.translator,
+      AppMode.widgets,
+      AppMode.voice,
+      AppMode.alexander,
       AppMode.history,
       AppMode.settings,
     ];
@@ -328,6 +334,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.watch(modelProfilesProvider);
     const modeItems = <AppMode>[
       AppMode.chat,
+      AppMode.images,
+      AppMode.search,
+      AppMode.translator,
+      AppMode.widgets,
+      AppMode.voice,
       AppMode.alexander,
       AppMode.history,
       AppMode.settings,
@@ -766,6 +777,41 @@ class _MobileModeDrawer extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              _DrawerItem(
+                icon: AppMode.images.icon,
+                label: AppMode.images.title,
+                active: currentMode == AppMode.images,
+                onTap: () => onNavigate(AppMode.images),
+              ),
+              const SizedBox(height: 10),
+              _DrawerItem(
+                icon: AppMode.search.icon,
+                label: AppMode.search.title,
+                active: currentMode == AppMode.search,
+                onTap: () => onNavigate(AppMode.search),
+              ),
+              const SizedBox(height: 10),
+              _DrawerItem(
+                icon: AppMode.translator.icon,
+                label: AppMode.translator.title,
+                active: currentMode == AppMode.translator,
+                onTap: () => onNavigate(AppMode.translator),
+              ),
+              const SizedBox(height: 10),
+              _DrawerItem(
+                icon: AppMode.widgets.icon,
+                label: AppMode.widgets.title,
+                active: currentMode == AppMode.widgets,
+                onTap: () => onNavigate(AppMode.widgets),
+              ),
+              const SizedBox(height: 10),
+              _DrawerItem(
+                icon: AppMode.voice.icon,
+                label: AppMode.voice.title,
+                active: currentMode == AppMode.voice,
+                onTap: () => onNavigate(AppMode.voice),
+              ),
+              const SizedBox(height: 10),
               _DrawerItem(
                 icon: AppMode.alexander.icon,
                 label: AppMode.alexander.title,

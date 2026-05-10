@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -107,6 +109,36 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
   }
 
   Future<void> _activate(McpConnectorDefinition connector) async {
+    final token = (tokenControllers[connector.id]?.text ?? '').trim();
+    if (token.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      final openAuthNow = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('${connector.name}: token not found'),
+          content: const Text(
+            'Token is required for connector usage. Open authorization website now?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Authorize'),
+            ),
+          ],
+        ),
+      );
+      if (openAuthNow == true) {
+        await _openAuthorizationWebsite(connector, askConfirm: false);
+      }
+      return;
+    }
+
     await setActiveMcpConnector(ref, connector.id);
     if (!mounted) {
       return;
@@ -114,6 +146,60 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${connector.name} is active')));
+  }
+
+  Future<void> _openAuthorizationWebsite(
+    McpConnectorDefinition connector, {
+    bool askConfirm = true,
+  }) async {
+    if (askConfirm) {
+      final shouldOpen = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Authorize ${connector.name}?'),
+          content: const Text(
+            'Open connector authorization website now and continue after login/token creation?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Authorize'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || shouldOpen != true) {
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+
+    final encodedUrl = _encodeQueryValue(connector.authorizationUrl);
+    context.push('/browser?url=$encodedUrl');
+  }
+
+  String _encodeQueryValue(String value) {
+    final safe = RegExp(r'[A-Za-z0-9._~-]');
+    final bytes = utf8.encode(value);
+    final buffer = StringBuffer();
+    for (final byte in bytes) {
+      final char = String.fromCharCode(byte);
+      if (safe.hasMatch(char)) {
+        buffer.write(char);
+      } else {
+        buffer.write(
+          '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}',
+        );
+      }
+    }
+    return buffer.toString();
   }
 
   Future<void> _deactivate() async {
@@ -183,6 +269,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
             isTesting: isTesting,
             isActive: isActive,
             onSaveToken: () => _saveToken(connector),
+            onAuthorizeWebsite: () => _openAuthorizationWebsite(connector),
             onTestConnection: () => _testConnection(connector),
             onActivate: () => _activate(connector),
           );
@@ -198,6 +285,7 @@ class _ConnectorCard extends StatelessWidget {
     required this.tokenController,
     required this.isTesting,
     required this.isActive,
+    required this.onAuthorizeWebsite,
     required this.onSaveToken,
     required this.onTestConnection,
     required this.onActivate,
@@ -207,6 +295,7 @@ class _ConnectorCard extends StatelessWidget {
   final TextEditingController tokenController;
   final bool isTesting;
   final bool isActive;
+  final void Function() onAuthorizeWebsite;
   final void Function() onSaveToken;
   final void Function() onTestConnection;
   final void Function() onActivate;
@@ -259,11 +348,16 @@ class _ConnectorCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
+                FilledButton.tonalIcon(
+                  onPressed: onAuthorizeWebsite,
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('Authorize'),
+                ),
                 OutlinedButton.icon(
                   onPressed: () =>
                       context.push('/browser?url=${connector.encodedEndpoint}'),
                   icon: const Icon(Icons.open_in_browser_rounded),
-                  label: const Text('Open endpoint'),
+                  label: const Text('Open MCP endpoint'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () async {
