@@ -34,11 +34,14 @@ jobs:
       - name: Sync web parity manifest
         run: dart run tool/generate_web_parity_manifest.dart
 
+      - name: Clean build outputs
+        run: flutter clean
+
+      - name: Flutter pub get (post-clean)
+        run: flutter pub get
+
       - name: Build release APK
         run: flutter build apk --release
-
-      - name: Build split APKs
-        run: flutter build apk --release --split-per-abi
 
       - name: Export SHA-1
         shell: bash
@@ -67,7 +70,7 @@ jobs:
         with:
           name: oleksandrai_app_v2-apk-and-sha1
           path: |
-            build/app/outputs/flutter-apk/*.apk
+            build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/sha1.txt
 
       - name: Create GitHub release
@@ -76,5 +79,5 @@ jobs:
           tag_name: apk-${{ github.run_number }}
           name: APK build ${{ github.run_number }}
           files: |
-            build/app/outputs/flutter-apk/*.apk
+            build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/sha1.txt

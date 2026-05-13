@@ -65,6 +65,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (route.isEmpty) {
       return;
     }
+    final oauthToken = (payload['oauthToken'] ?? '').toString().trim();
+    final oauthConnectorId = (payload['oauthConnectorId'] ?? '')
+        .toString()
+        .trim();
+    if (oauthToken.isNotEmpty && oauthConnectorId.isNotEmpty) {
+      await setMcpConnectorToken(
+        ref,
+        connectorId: oauthConnectorId,
+        token: oauthToken,
+      );
+      await setActiveMcpConnector(ref, oauthConnectorId);
+    }
     await service.clearPendingIntentPayload();
     if (!mounted) {
       return;
@@ -82,7 +94,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       AppMode.images,
       AppMode.search,
       AppMode.translator,
-      AppMode.widgets,
       AppMode.voice,
       AppMode.alexander,
       AppMode.history,
@@ -201,7 +212,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               minExtendedWidth: tokens?.sidebarExpandedWidth ?? 286,
               selectedIndex: railModes.contains(widget.mode)
                   ? railModes.indexOf(widget.mode)
-                  : 0,
+                  : null,
               onDestinationSelected: (index) {
                 context.go(railModes[index].route);
               },
@@ -321,6 +332,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           onPressed: () => _handleNewChat(context),
           icon: const Icon(Icons.add_comment_outlined),
         ),
+        IconButton(
+          tooltip: 'Widgets',
+          onPressed: () => context.go(AppMode.widgets.route),
+          icon: const Icon(Icons.widgets_rounded),
+        ),
         const SizedBox(width: 4),
       ],
     );
@@ -337,7 +353,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       AppMode.images,
       AppMode.search,
       AppMode.translator,
-      AppMode.widgets,
       AppMode.voice,
       AppMode.alexander,
       AppMode.history,
@@ -388,6 +403,16 @@ class _AppShellState extends ConsumerState<AppShell> {
               label: Text(widget.mode.title),
             ),
           ),
+        ),
+        IconButton(
+          tooltip: 'New chat',
+          onPressed: () => _handleNewChat(context),
+          icon: const Icon(Icons.add_comment_outlined),
+        ),
+        IconButton(
+          tooltip: 'Widgets',
+          onPressed: () => context.go(AppMode.widgets.route),
+          icon: const Icon(Icons.widgets_rounded),
         ),
         IconButton(
           tooltip: compactMode ? 'Disable compact mode' : 'Enable compact mode',
@@ -778,31 +803,41 @@ class _MobileModeDrawer extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               _DrawerItem(
-                icon: AppMode.images.icon,
-                label: AppMode.images.title,
-                active: currentMode == AppMode.images,
-                onTap: () => onNavigate(AppMode.images),
+                icon: AppMode.alexander.icon,
+                label: AppMode.alexander.title,
+                active: currentMode == AppMode.alexander,
+                onTap: () => onNavigate(AppMode.alexander),
               ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.search.icon,
-                label: AppMode.search.title,
-                active: currentMode == AppMode.search,
-                onTap: () => onNavigate(AppMode.search),
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.translator.icon,
-                label: AppMode.translator.title,
-                active: currentMode == AppMode.translator,
-                onTap: () => onNavigate(AppMode.translator),
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.widgets.icon,
-                label: AppMode.widgets.title,
-                active: currentMode == AppMode.widgets,
-                onTap: () => onNavigate(AppMode.widgets),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _DrawerIconModeAction(
+                      icon: AppMode.images.icon,
+                      tooltip: AppMode.images.title,
+                      active: currentMode == AppMode.images,
+                      onTap: () => onNavigate(AppMode.images),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _DrawerIconModeAction(
+                      icon: AppMode.search.icon,
+                      tooltip: AppMode.search.title,
+                      active: currentMode == AppMode.search,
+                      onTap: () => onNavigate(AppMode.search),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _DrawerIconModeAction(
+                      icon: AppMode.translator.icon,
+                      tooltip: AppMode.translator.title,
+                      active: currentMode == AppMode.translator,
+                      onTap: () => onNavigate(AppMode.translator),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               _DrawerItem(
@@ -810,13 +845,6 @@ class _MobileModeDrawer extends StatelessWidget {
                 label: AppMode.voice.title,
                 active: currentMode == AppMode.voice,
                 onTap: () => onNavigate(AppMode.voice),
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.alexander.icon,
-                label: AppMode.alexander.title,
-                active: currentMode == AppMode.alexander,
-                onTap: () => onNavigate(AppMode.alexander),
               ),
               const SizedBox(height: 10),
               _DrawerItem(
@@ -1217,6 +1245,52 @@ class _ProjectFolderTile extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _DrawerIconModeAction extends StatelessWidget {
+  const _DrawerIconModeAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    required this.active,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final void Function() onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Ink(
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: active
+                ? Theme.of(
+                    context,
+                  ).colorScheme.secondaryContainer.withValues(alpha: 0.6)
+                : Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            border: Border.all(
+              color: active
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
+                  : Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Icon(icon),
+        ),
+      ),
     );
   }
 }

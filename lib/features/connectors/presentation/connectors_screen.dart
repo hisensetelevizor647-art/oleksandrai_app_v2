@@ -1,12 +1,10 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/connectors/mcp_connectors.dart';
+import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class ConnectorsScreen extends ConsumerStatefulWidget {
@@ -148,6 +146,19 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     ).showSnackBar(SnackBar(content: Text('${connector.name} is active')));
   }
 
+  Future<void> _launchExternal(String url) async {
+    try {
+      await openExternalLink(url);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('External browser failed: $error')),
+      );
+    }
+  }
+
   Future<void> _openAuthorizationWebsite(
     McpConnectorDefinition connector, {
     bool askConfirm = true,
@@ -157,8 +168,8 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text('Authorize ${connector.name}?'),
-          content: const Text(
-            'Open connector authorization website now and continue after login/token creation?',
+          content: Text(
+            'Authorization will open in your external browser. Redirect URI:\n${connectorRedirectUri(connector.id)}',
           ),
           actions: [
             TextButton(
@@ -177,29 +188,17 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
         return;
       }
     }
+    await _launchExternal(resolveConnectorAuthorizationUrl(connector));
     if (!mounted) {
       return;
     }
-
-    final encodedUrl = _encodeQueryValue(connector.authorizationUrl);
-    context.push('/browser?url=$encodedUrl');
-  }
-
-  String _encodeQueryValue(String value) {
-    final safe = RegExp(r'[A-Za-z0-9._~-]');
-    final bytes = utf8.encode(value);
-    final buffer = StringBuffer();
-    for (final byte in bytes) {
-      final char = String.fromCharCode(byte);
-      if (safe.hasMatch(char)) {
-        buffer.write(char);
-      } else {
-        buffer.write(
-          '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}',
-        );
-      }
-    }
-    return buffer.toString();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Complete OAuth in browser, then paste token/code in the connector field.',
+        ),
+      ),
+    );
   }
 
   Future<void> _deactivate() async {
@@ -220,6 +219,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final grouped = groupMcpConnectorsByCategory();
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
@@ -234,14 +234,24 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Save MCP token, test connection, and choose active connector for chat mode.',
+                Text(
+                  'OAuth opens in external browser. Redirect base: $mcpOAuthRedirectBase',
                 ),
                 const SizedBox(height: 8),
                 if (active != null)
                   Row(
                     children: [
-                      Expanded(child: Text('Active connector: ${active.name}')),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Icon(active.icon, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text('Active connector: ${active.name}'),
+                            ),
+                          ],
+                        ),
+                      ),
                       TextButton(
                         onPressed: _deactivate,
                         child: const Text('Deactivate'),
@@ -259,19 +269,53 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        ...mcpConnectorDefinitions.map((connector) {
-          final controller = tokenControllers[connector.id]!;
-          final isTesting = testingByConnector[connector.id] ?? false;
-          final isActive = activeConnectorId == connector.id;
-          return _ConnectorCard(
-            connector: connector,
-            tokenController: controller,
-            isTesting: isTesting,
-            isActive: isActive,
-            onSaveToken: () => _saveToken(connector),
-            onAuthorizeWebsite: () => _openAuthorizationWebsite(connector),
-            onTestConnection: () => _testConnection(connector),
-            onActivate: () => _activate(connector),
+        ...grouped.entries.map((entry) {
+          final category = entry.key;
+          final connectors = entry.value;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(category.icon, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          category.label,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text('${connectors.length}'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ...connectors.map((connector) {
+                    final controller = tokenControllers[connector.id]!;
+                    final isTesting = testingByConnector[connector.id] ?? false;
+                    final isActive = activeConnectorId == connector.id;
+                    return _ConnectorCard(
+                      connector: connector,
+                      tokenController: controller,
+                      isTesting: isTesting,
+                      isActive: isActive,
+                      onSaveToken: () => _saveToken(connector),
+                      onAuthorizeWebsite: () =>
+                          _openAuthorizationWebsite(connector),
+                      onOpenEndpoint: () => _launchExternal(connector.endpoint),
+                      onTestConnection: () => _testConnection(connector),
+                      onActivate: () => _activate(connector),
+                    );
+                  }),
+                ],
+              ),
+            ),
           );
         }),
       ],
@@ -286,6 +330,7 @@ class _ConnectorCard extends StatelessWidget {
     required this.isTesting,
     required this.isActive,
     required this.onAuthorizeWebsite,
+    required this.onOpenEndpoint,
     required this.onSaveToken,
     required this.onTestConnection,
     required this.onActivate,
@@ -296,108 +341,131 @@ class _ConnectorCard extends StatelessWidget {
   final bool isTesting;
   final bool isActive;
   final void Function() onAuthorizeWebsite;
+  final void Function() onOpenEndpoint;
   final void Function() onSaveToken;
   final void Function() onTestConnection;
   final void Function() onActivate;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    connector.name,
-                    style: Theme.of(context).textTheme.titleMedium,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer.withValues(alpha: 0.6),
+                    child: Icon(connector.icon, size: 18),
                   ),
-                ),
-                if (isActive)
-                  Chip(
-                    avatar: const Icon(Icons.check_circle_rounded, size: 16),
-                    label: const Text('Active'),
-                    visualDensity: VisualDensity.compact,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      connector.name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(connector.description),
-            const SizedBox(height: 6),
-            SelectableText(
-              connector.endpoint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: tokenController,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Bearer token',
-                hintText: 'Paste connector OAuth token',
+                  if (isActive)
+                    const Chip(
+                      avatar: Icon(Icons.check_circle_rounded, size: 16),
+                      label: Text('Active'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: onAuthorizeWebsite,
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('Authorize'),
+              const SizedBox(height: 8),
+              Text(connector.description),
+              const SizedBox(height: 6),
+              SelectableText(
+                connector.endpoint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                'Redirect URI: ${connectorRedirectUri(connector.id)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: tokenController,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Bearer token or OAuth code',
+                  hintText: 'Paste connector token after browser auth',
                 ),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      context.push('/browser?url=${connector.encodedEndpoint}'),
-                  icon: const Icon(Icons.open_in_browser_rounded),
-                  label: const Text('Open MCP endpoint'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      ClipboardData(text: connector.endpoint),
-                    );
-                    if (!context.mounted) {
-                      return;
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Copied: ${connector.endpoint}')),
-                    );
-                  },
-                  icon: const Icon(Icons.copy_rounded),
-                  label: const Text('Copy URL'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onSaveToken,
-                  icon: const Icon(Icons.save_rounded),
-                  label: const Text('Save token'),
-                ),
-                FilledButton.icon(
-                  onPressed: isTesting ? null : onTestConnection,
-                  icon: isTesting
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.link_rounded),
-                  label: const Text('Test'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: onActivate,
-                  icon: const Icon(Icons.bolt_rounded),
-                  label: const Text('Use in chat'),
-                ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: onAuthorizeWebsite,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('OAuth'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onOpenEndpoint,
+                    icon: const Icon(Icons.public_rounded),
+                    label: const Text('Open MCP'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: connector.endpoint),
+                      );
+                      if (!context.mounted) {
+                        return;
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Copied: ${connector.endpoint}'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded),
+                    label: const Text('Copy URL'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onSaveToken,
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text('Save token'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: isTesting ? null : onTestConnection,
+                    icon: isTesting
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.link_rounded),
+                    label: const Text('Test'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: onActivate,
+                    icon: const Icon(Icons.workspace_premium_rounded),
+                    label: const Text('Use in chat'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

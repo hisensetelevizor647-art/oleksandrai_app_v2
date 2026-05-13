@@ -345,8 +345,8 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                       setState(() => interruptEnabled = !interruptEnabled),
                   icon: Icon(
                     interruptEnabled
-                        ? Icons.headset_mic_rounded
-                        : Icons.headset_mic_outlined,
+                        ? Icons.graphic_eq_rounded
+                        : Icons.graphic_eq_outlined,
                   ),
                 ),
                 IconButton(

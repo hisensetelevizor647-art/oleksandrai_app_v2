@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -20,6 +19,7 @@ import '../../core/constants/web_storage_keys.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/enums/prompt_action_state.dart';
 import '../../core/models/ai_model_profile.dart';
+import '../../core/utils/external_link_launcher.dart';
 import '../../shared/models/app_message.dart';
 import '../../shared/models/chat_thread.dart';
 import '../../shared/models/image_history_record.dart';
@@ -901,6 +901,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final activeConnector = findMcpConnectorById(
       ref.read(activeMcpConnectorIdProvider),
     );
+    final grouped = groupMcpConnectorsByCategory();
     const selectPrefix = 'select_connector:';
     const authPrefix = 'auth_connector:';
     const connectorOffAction = 'connector:off';
@@ -913,25 +914,39 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ...mcpConnectorDefinitions.map((connector) {
-                final selected = activeConnector?.id == connector.id;
-                return ListTile(
-                  leading: Icon(
-                    selected ? Icons.check_circle_rounded : Icons.hub_outlined,
+              ...grouped.entries.expand((entry) {
+                final category = entry.key;
+                final connectors = entry.value;
+                return [
+                  ListTile(
+                    dense: true,
+                    leading: Icon(category.icon, size: 18),
+                    title: Text(category.label),
                   ),
-                  title: Text(connector.name),
-                  subtitle: Text(
-                    selected ? 'Active in chat' : connector.endpoint,
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Authorize',
-                    onPressed: () =>
-                        Navigator.of(context).pop('$authPrefix${connector.id}'),
-                    icon: const Icon(Icons.login_rounded),
-                  ),
-                  onTap: () =>
-                      Navigator.of(context).pop('$selectPrefix${connector.id}'),
-                );
+                  ...connectors.map((connector) {
+                    final selected = activeConnector?.id == connector.id;
+                    return ListTile(
+                      leading: Icon(
+                        selected ? Icons.check_circle_rounded : connector.icon,
+                      ),
+                      title: Text(connector.name),
+                      subtitle: Text(
+                        selected ? 'Active in chat' : connector.endpoint,
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Authorize',
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pop('$authPrefix${connector.id}'),
+                        icon: const Icon(Icons.open_in_new_rounded),
+                      ),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pop('$selectPrefix${connector.id}'),
+                    );
+                  }),
+                  const Divider(height: 1),
+                ];
               }),
               if (activeConnector != null)
                 ListTile(
@@ -1041,7 +1056,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text('Authorize ${connector.name}?'),
-          content: const Text('Do you want to open website authorization now?'),
+          content: Text(
+            'OAuth will open in external browser.\nRedirect URI: ${connectorRedirectUri(connector.id)}',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1061,25 +1078,26 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     if (!mounted) {
       return;
     }
-    final encodedUrl = _encodeQueryValue(connector.authorizationUrl);
-    context.push('/browser?url=$encodedUrl');
-  }
-
-  String _encodeQueryValue(String value) {
-    final safe = RegExp(r'[A-Za-z0-9._~-]');
-    final bytes = utf8.encode(value);
-    final buffer = StringBuffer();
-    for (final byte in bytes) {
-      final char = String.fromCharCode(byte);
-      if (safe.hasMatch(char)) {
-        buffer.write(char);
-      } else {
-        buffer.write(
-          '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}',
-        );
+    try {
+      await openExternalLink(resolveConnectorAuthorizationUrl(connector));
+      if (!mounted) {
+        return;
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Browser OAuth opened. Paste token/code in Connectors to activate.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to open external browser: $error')),
+      );
     }
-    return buffer.toString();
   }
 
   Future<void> _openCodeStudioSheet() async {
@@ -1668,12 +1686,16 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
       if (widget.allowImageGenerationInChat && imageModeEnabled) {
         final imageMode = ref.read(selectedImageModelProvider);
-        final url = await aiClient.generateImage(
+        final rawImage = await aiClient.generateImage(
           prompt: mergedPrompt,
           imageModel: imageMode,
           profile: profile,
         );
-        streamed = url;
+        final normalizedImage = _normalizeGeneratedImageSource(rawImage);
+        if (normalizedImage.isEmpty) {
+          throw Exception('Image provider returned empty payload');
+        }
+        streamed = normalizedImage;
         final existingRaw = await storage.getString(
           WebStorageKeys.imageHistory,
         );
@@ -1686,7 +1708,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         }
         final record = ImageHistoryRecord(
           id: uuid.v4(),
-          url: url,
+          url: normalizedImage,
           prompt: text,
           createdAt: DateTime.now(),
           sourceRoute: '/chat',
@@ -2160,6 +2182,38 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     );
   }
 
+  String _normalizeGeneratedImageSource(String rawValue) {
+    final trimmed = rawValue.trim();
+    if (trimmed.isEmpty) {
+      return '';
+    }
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:image/')) {
+      return trimmed;
+    }
+
+    final markdown = RegExp(r'!\[[^\]]*\]\(([^)]+)\)').firstMatch(trimmed);
+    final markdownUrl = markdown?.group(1)?.trim() ?? '';
+    if (markdownUrl.startsWith('http://') ||
+        markdownUrl.startsWith('https://')) {
+      return markdownUrl;
+    }
+
+    final compact = trimmed.replaceAll(RegExp(r'\s+'), '');
+    if (_looksLikeBase64Image(compact)) {
+      return 'data:image/png;base64,$compact';
+    }
+    return '';
+  }
+
+  bool _looksLikeBase64Image(String value) {
+    if (value.length < 64 || value.length % 4 != 0) {
+      return false;
+    }
+    return RegExp(r'^[A-Za-z0-9+/=]+$').hasMatch(value);
+  }
+
   Future<void> _downloadGeneratedImage(String imageUrl) async {
     final trimmedUrl = imageUrl.trim();
     if (trimmedUrl.isEmpty) {
@@ -2167,34 +2221,45 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     }
 
     try {
-      final response = await ref
-          .read(retryingHttpClientProvider)
-          .dio
-          .get<dynamic>(
-            trimmedUrl,
-            options: Options(responseType: ResponseType.bytes),
-          );
-
-      final statusCode = response.statusCode ?? 500;
-      if (statusCode < 200 || statusCode >= 300) {
-        throw Exception('Image request failed ($statusCode)');
-      }
-
-      final dynamic rawData = response.data;
       late final List<int> bytes;
-      if (rawData is List<int>) {
-        bytes = rawData;
-      } else {
-        throw Exception('Invalid image payload');
-      }
+      late final String extension;
 
-      final contentType = (response.headers.value('content-type') ?? '')
-          .toLowerCase()
-          .trim();
-      final extension = _resolveImageExtension(
-        imageUrl: trimmedUrl,
-        contentType: contentType,
-      );
+      if (trimmedUrl.startsWith('data:image/')) {
+        final decoded = _decodeDataImagePayload(trimmedUrl);
+        if (decoded == null) {
+          throw Exception('Invalid data image payload');
+        }
+        bytes = decoded.bytes;
+        extension = decoded.extension;
+      } else {
+        final response = await ref
+            .read(retryingHttpClientProvider)
+            .dio
+            .get<dynamic>(
+              trimmedUrl,
+              options: Options(responseType: ResponseType.bytes),
+            );
+
+        final statusCode = response.statusCode ?? 500;
+        if (statusCode < 200 || statusCode >= 300) {
+          throw Exception('Image request failed ($statusCode)');
+        }
+
+        final dynamic rawData = response.data;
+        if (rawData is List<int>) {
+          bytes = rawData;
+        } else {
+          throw Exception('Invalid image payload');
+        }
+
+        final contentType = (response.headers.value('content-type') ?? '')
+            .toLowerCase()
+            .trim();
+        extension = _resolveImageExtension(
+          imageUrl: trimmedUrl,
+          contentType: contentType,
+        );
+      }
 
       final fileName =
           'oleksandrai_image_${DateTime.now().millisecondsSinceEpoch}.$extension';
@@ -2204,9 +2269,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         fileName: fileName,
         type: FileType.custom,
         allowedExtensions: [extension],
-        bytes: (Platform.isAndroid || Platform.isIOS)
-            ? Uint8List.fromList(bytes)
-            : null,
+        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
       );
 
       if (filePath == null || filePath.trim().isEmpty) {
@@ -2230,6 +2293,27 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Image download failed: $error')));
+    }
+  }
+
+  _DataImagePayload? _decodeDataImagePayload(String source) {
+    final match = RegExp(
+      r'^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$',
+    ).firstMatch(source.trim());
+    if (match == null) {
+      return null;
+    }
+    final extensionRaw = (match.group(1) ?? 'png').toLowerCase();
+    final payload = (match.group(2) ?? '').replaceAll(RegExp(r'\s+'), '');
+    if (payload.isEmpty) {
+      return null;
+    }
+    try {
+      final decoded = base64Decode(payload);
+      final extension = extensionRaw == 'jpeg' ? 'jpg' : extensionRaw;
+      return _DataImagePayload(bytes: decoded, extension: extension);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -2476,7 +2560,7 @@ class _ComposerPanel extends StatelessWidget {
                 IconButton(
                   tooltip: 'Voice mode',
                   onPressed: sending ? null : onOpenVoiceMode,
-                  icon: const Icon(Icons.headset_mic_rounded),
+                  icon: const Icon(Icons.graphic_eq_rounded),
                 ),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
@@ -2673,10 +2757,10 @@ class _MessageCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 260),
-                      child: Image.network(
+                      child: _buildImageWidget(
                         imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
+                        errorBuilder: (context) => Container(
                           width: 240,
                           height: 140,
                           alignment: Alignment.center,
@@ -2794,10 +2878,32 @@ class _MessageCard extends StatelessWidget {
   }
 
   static String? _extractImageUrl(String input) {
+    final dataMatch = RegExp(
+      r'data:image/[a-zA-Z0-9.+-]+;base64,[a-zA-Z0-9+/=\s]+',
+      caseSensitive: false,
+    ).firstMatch(input);
+    if (dataMatch != null) {
+      final candidate = dataMatch.group(0)?.replaceAll(RegExp(r'\s+'), '');
+      if (candidate != null && candidate.isNotEmpty) {
+        return candidate;
+      }
+    }
+
+    final markdownMatch = RegExp(
+      r'!\[[^\]]*\]\((https?://[^)\s]+)\)',
+      caseSensitive: false,
+    ).firstMatch(input);
+    if (markdownMatch != null) {
+      final candidate = markdownMatch.group(1);
+      if (candidate != null && candidate.isNotEmpty) {
+        return candidate;
+      }
+    }
+
     final trimmedInput = input.trim();
     final matches = RegExp(r'https?://[^\s]+').allMatches(input);
     for (final match in matches) {
-      final candidate = match.group(0);
+      final candidate = _sanitizeImageUrl(match.group(0));
       if (candidate == null || candidate.isEmpty) {
         continue;
       }
@@ -2813,12 +2919,46 @@ class _MessageCard extends StatelessWidget {
     if (lower.contains('image.pollinations.ai')) {
       return true;
     }
+    if (lower.contains('api.siliconflow.com') ||
+        lower.contains('hypereal.cloud') ||
+        lower.startsWith('data:image/')) {
+      return true;
+    }
     return lower.endsWith('.png') ||
         lower.endsWith('.jpg') ||
         lower.endsWith('.jpeg') ||
         lower.endsWith('.webp') ||
         lower.endsWith('.gif') ||
+        lower.contains('.png?') ||
+        lower.contains('.jpg?') ||
+        lower.contains('.jpeg?') ||
+        lower.contains('.webp?') ||
+        lower.contains('.gif?') ||
         lower.contains('/images/');
+  }
+
+  static String? _sanitizeImageUrl(String? raw) {
+    if (raw == null) {
+      return null;
+    }
+    var candidate = raw.trim();
+    while (candidate.isNotEmpty &&
+        RegExp(r"""[)\],.;"'`]$""").hasMatch(candidate)) {
+      candidate = candidate.substring(0, candidate.length - 1);
+    }
+    return candidate.trim();
+  }
+
+  static Widget _buildImageWidget(
+    String source, {
+    BoxFit fit = BoxFit.cover,
+    required Widget Function(BuildContext context) errorBuilder,
+  }) {
+    return Image.network(
+      source,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => errorBuilder(context),
+    );
   }
 
   static Future<void> _openImagePreview(
@@ -2840,10 +2980,10 @@ class _MessageCard extends StatelessWidget {
           ),
           body: Center(
             child: InteractiveViewer(
-              child: Image.network(
+              child: _buildImageWidget(
                 url,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
+                errorBuilder: (context) =>
                     const Icon(Icons.broken_image_outlined, size: 48),
               ),
             ),
@@ -2864,4 +3004,11 @@ class _PickedAttachment {
   final String name;
   final String bytesBase64;
   final bool isImage;
+}
+
+class _DataImagePayload {
+  const _DataImagePayload({required this.bytes, required this.extension});
+
+  final List<int> bytes;
+  final String extension;
 }

@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -241,6 +241,10 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
             aspectRatio: selectedAspect,
             profile: profile,
           );
+      final normalizedImage = _normalizeImageSource(url);
+      if (normalizedImage.isEmpty) {
+        throw Exception('Empty image payload from provider');
+      }
 
       if (stopRequested) {
         return;
@@ -248,7 +252,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
       final record = ImageHistoryRecord(
         id: uuid.v4(),
-        url: url,
+        url: normalizedImage,
         prompt: prompt,
         createdAt: DateTime.now(),
         sourceRoute: '/images',
@@ -281,16 +285,42 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   Future<void> _saveImageToDevice(ImageHistoryRecord record) async {
     try {
-      final response = await http.get(Uri.parse(record.url));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('HTTP ${response.statusCode}');
+      late final List<int> bytes;
+      var extension = 'png';
+      if (_isDataImage(record.url)) {
+        final decoded = _decodeDataImage(record.url);
+        if (decoded == null) {
+          throw Exception('Invalid data image payload');
+        }
+        bytes = decoded.bytes;
+        extension = decoded.extension;
+      } else {
+        final response = await ref
+            .read(retryingHttpClientProvider)
+            .dio
+            .get<dynamic>(
+              record.url,
+              options: Options(responseType: ResponseType.bytes),
+            );
+        final statusCode = response.statusCode ?? 500;
+        if (statusCode < 200 || statusCode >= 300) {
+          throw Exception('HTTP $statusCode');
+        }
+        final raw = response.data;
+        if (raw is! List<int> || raw.isEmpty) {
+          throw Exception('Invalid image payload');
+        }
+        bytes = raw;
+        extension = _resolveExtensionFromResponse(
+          imageUrl: record.url,
+          contentType: response.headers.value('content-type') ?? '',
+        );
       }
-      final bytes = response.bodyBytes;
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save image',
-        fileName: 'oleksandrai_${record.id}.png',
+        fileName: 'oleksandrai_${record.id}.$extension',
         type: FileType.custom,
-        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+        allowedExtensions: [extension],
         bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
       );
       if (path == null) {
@@ -345,6 +375,93 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
         },
       ),
     );
+  }
+
+  String _normalizeImageSource(String rawValue) {
+    final trimmed = rawValue.trim();
+    if (trimmed.isEmpty) {
+      return '';
+    }
+    if (_isDataImage(trimmed) ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+
+    final markdown = RegExp(r'!\[[^\]]*\]\(([^)]+)\)').firstMatch(trimmed);
+    final markdownUrl = markdown?.group(1)?.trim() ?? '';
+    if (markdownUrl.startsWith('http://') ||
+        markdownUrl.startsWith('https://')) {
+      return markdownUrl;
+    }
+
+    final compact = trimmed.replaceAll(RegExp(r'\s+'), '');
+    if (_looksLikeBase64(compact)) {
+      return 'data:image/png;base64,$compact';
+    }
+    return '';
+  }
+
+  bool _isDataImage(String value) {
+    return value.startsWith('data:image/');
+  }
+
+  bool _looksLikeBase64(String value) {
+    if (value.length < 64 || value.length % 4 != 0) {
+      return false;
+    }
+    return RegExp(r'^[A-Za-z0-9+/=]+$').hasMatch(value);
+  }
+
+  _DecodedDataImage? _decodeDataImage(String source) {
+    final match = RegExp(
+      r'^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$',
+    ).firstMatch(source.trim());
+    if (match == null) {
+      return null;
+    }
+    final ext = (match.group(1) ?? 'png').toLowerCase();
+    final payload = (match.group(2) ?? '').replaceAll(RegExp(r'\s+'), '');
+    if (payload.isEmpty) {
+      return null;
+    }
+    try {
+      final bytes = base64Decode(payload);
+      final normalized = ext == 'jpeg' ? 'jpg' : ext;
+      return _DecodedDataImage(bytes: bytes, extension: normalized);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _resolveExtensionFromResponse({
+    required String imageUrl,
+    required String contentType,
+  }) {
+    final lowerUrl = imageUrl.toLowerCase();
+    const known = <String>['png', 'jpg', 'jpeg', 'webp', 'gif'];
+    for (final ext in known) {
+      if (lowerUrl.endsWith('.$ext') ||
+          lowerUrl.contains('.$ext?') ||
+          lowerUrl.contains('.$ext#')) {
+        return ext == 'jpeg' ? 'jpg' : ext;
+      }
+    }
+
+    final lowerType = contentType.toLowerCase();
+    if (lowerType.contains('png')) {
+      return 'png';
+    }
+    if (lowerType.contains('jpeg') || lowerType.contains('jpg')) {
+      return 'jpg';
+    }
+    if (lowerType.contains('webp')) {
+      return 'webp';
+    }
+    if (lowerType.contains('gif')) {
+      return 'gif';
+    }
+    return 'png';
   }
 
   @override
@@ -497,7 +614,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                   ),
                   IconButton(
                     onPressed: () => context.push('/voice'),
-                    icon: const Icon(Icons.headset_mic_rounded),
+                    icon: const Icon(Icons.graphic_eq_rounded),
                   ),
                   const Spacer(),
                   if (loading)
@@ -536,14 +653,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                         children: [
                           InkWell(
                             onTap: () => _openImageFullscreen(record),
-                            child: Image.network(
-                              record.url,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Center(
-                                    child: Icon(Icons.broken_image_outlined),
-                                  ),
-                            ),
+                            child: _SmartImage(source: record.url),
                           ),
                           Positioned(
                             right: 6,
@@ -607,11 +717,13 @@ class _ImageFullscreenDialogState extends State<_ImageFullscreenDialog> {
             Expanded(
               child: InteractiveViewer(
                 child: Center(
-                  child: Image.network(
-                    widget.record.url,
+                  child: _SmartImage(
+                    source: widget.record.url,
                     fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const Icon(Icons.broken_image_outlined, size: 44),
+                    errorWidget: const Icon(
+                      Icons.broken_image_outlined,
+                      size: 44,
+                    ),
                   ),
                 ),
               ),
@@ -692,3 +804,32 @@ class _AttachedAsset {
 }
 
 enum _AttachmentAction { camera, switchCamera, gallery, files }
+
+class _DecodedDataImage {
+  const _DecodedDataImage({required this.bytes, required this.extension});
+
+  final List<int> bytes;
+  final String extension;
+}
+
+class _SmartImage extends StatelessWidget {
+  const _SmartImage({
+    required this.source,
+    this.fit = BoxFit.cover,
+    this.errorWidget,
+  });
+
+  final String source;
+  final BoxFit fit;
+  final Widget? errorWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.network(
+      source,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) =>
+          errorWidget ?? const Center(child: Icon(Icons.broken_image_outlined)),
+    );
+  }
+}

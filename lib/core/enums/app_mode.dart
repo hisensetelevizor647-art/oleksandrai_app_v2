@@ -74,13 +74,13 @@ extension AppModeX on AppMode {
       case AppMode.chat:
         return Icons.chat_bubble_outline_rounded;
       case AppMode.images:
-        return Icons.image_outlined;
+        return Icons.auto_awesome_rounded;
       case AppMode.search:
-        return Icons.travel_explore_rounded;
+        return Icons.manage_search_rounded;
       case AppMode.translator:
-        return Icons.translate_rounded;
+        return Icons.g_translate_rounded;
       case AppMode.widgets:
-        return Icons.widgets_outlined;
+        return Icons.dashboard_customize_rounded;
       case AppMode.history:
         return Icons.history_rounded;
       case AppMode.code:
@@ -88,7 +88,7 @@ extension AppModeX on AppMode {
       case AppMode.learn:
         return Icons.menu_book_rounded;
       case AppMode.voice:
-        return Icons.headset_mic_rounded;
+        return Icons.graphic_eq_rounded;
       case AppMode.alexander:
         return Icons.hub_outlined;
       case AppMode.settings:

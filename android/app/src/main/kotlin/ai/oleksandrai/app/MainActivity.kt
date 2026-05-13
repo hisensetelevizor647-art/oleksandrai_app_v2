@@ -613,6 +613,24 @@ class MainActivity : FlutterFragmentActivity() {
           )
           return
         }
+        val deepLink = intent.data
+        if (deepLink != null &&
+          deepLink.scheme.equals("oleksandrai", ignoreCase = true) &&
+          deepLink.host.equals("oauth", ignoreCase = true)
+        ) {
+          pendingIntentPayload = mapOf(
+            "type" to "open_route",
+            "route" to "/alexander",
+            "oauthUri" to deepLink.toString(),
+            "oauthConnectorId" to deepLink.getQueryParameter("connector"),
+            "oauthToken" to (
+              deepLink.getQueryParameter("access_token")
+                ?: deepLink.getQueryParameter("token")
+                ?: deepLink.getQueryParameter("code")
+              ),
+          )
+          return
+        }
         val route = intent.getStringExtra("initial_route")
         if (!route.isNullOrBlank()) {
           pendingIntentPayload = mapOf(

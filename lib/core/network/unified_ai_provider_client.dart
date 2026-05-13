@@ -474,7 +474,11 @@ class UnifiedAiProviderClient implements AiProviderClient {
     final response = await httpClient.postJson(
       endpoint,
       headers: {'Authorization': 'Bearer $key'},
-      body: {'model': model, 'prompt': prompt, 'image_size': aspectRatio},
+      body: {
+        'model': model,
+        'prompt': prompt,
+        'image_size': _normalizeSiliconFlowImageSize(aspectRatio),
+      },
     );
 
     if ((response.statusCode ?? 500) < 200 ||
@@ -483,11 +487,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
     }
 
     final decoded = _map(response.data);
-    final data = decoded['data'];
-    if (data is List && data.isNotEmpty && data.first is Map<String, dynamic>) {
-      return ((data.first as Map<String, dynamic>)['url'] ?? '').toString();
-    }
-    return '';
+    return _extractImageReference(decoded);
   }
 
   Future<String> _generateHypereal({
@@ -506,7 +506,11 @@ class UnifiedAiProviderClient implements AiProviderClient {
         'https://api.hypereal.cloud/api/v1/images/generate',
       ),
       headers: {'Authorization': 'Bearer $key'},
-      body: {'model': model, 'prompt': prompt, 'aspect_ratio': aspectRatio},
+      body: {
+        'model': model,
+        'prompt': prompt,
+        'aspect_ratio': _normalizeHyperealAspectRatio(aspectRatio),
+      },
     );
 
     if ((response.statusCode ?? 500) < 200 ||
@@ -515,20 +519,153 @@ class UnifiedAiProviderClient implements AiProviderClient {
     }
 
     final decoded = _map(response.data);
-    final data = decoded['data'];
-    if (data is Map<String, dynamic>) {
-      final image = data['url'] ?? data['image_url'] ?? data['imageUrl'];
-      return (image ?? '').toString();
+    return _extractImageReference(decoded);
+  }
+
+  String _normalizeSiliconFlowImageSize(String aspectRatio) {
+    final normalized = aspectRatio.trim().toLowerCase();
+    switch (normalized) {
+      case '1:1':
+        return '1024x1024';
+      case '16:9':
+        return '1216x684';
+      case '9:16':
+        return '684x1216';
+      case '4:3':
+        return '1152x864';
+      case '3:4':
+        return '864x1152';
+      default:
+        if (RegExp(r'^\d{2,5}x\d{2,5}$').hasMatch(normalized)) {
+          return normalized;
+        }
+        return '1024x1024';
     }
-    if (data is List && data.isNotEmpty) {
-      final first = data.first;
-      if (first is Map<String, dynamic>) {
-        final image = first['url'] ?? first['image_url'] ?? first['imageUrl'];
-        return (image ?? '').toString();
+  }
+
+  String _normalizeHyperealAspectRatio(String aspectRatio) {
+    final normalized = aspectRatio.trim().toLowerCase();
+    if (normalized.contains(':')) {
+      return normalized;
+    }
+    switch (normalized) {
+      case '1024x1024':
+        return '1:1';
+      case '1216x684':
+        return '16:9';
+      case '684x1216':
+        return '9:16';
+      case '1152x864':
+        return '4:3';
+      case '864x1152':
+        return '3:4';
+      default:
+        return '1:1';
+    }
+  }
+
+  String _extractImageReference(dynamic payload, {int depth = 0}) {
+    if (payload == null || depth > 6) {
+      return '';
+    }
+
+    if (payload is String) {
+      final trimmed = payload.trim();
+      if (trimmed.isEmpty) {
+        return '';
+      }
+      if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+        return trimmed;
+      }
+      final compact = trimmed.replaceAll(RegExp(r'\s+'), '');
+      if (_looksLikeBase64(compact)) {
+        return 'data:image/png;base64,$compact';
+      }
+      return '';
+    }
+
+    if (payload is List) {
+      for (final item in payload.take(6)) {
+        final resolved = _extractImageReference(item, depth: depth + 1);
+        if (resolved.isNotEmpty) {
+          return resolved;
+        }
+      }
+      return '';
+    }
+
+    if (payload is Map<String, dynamic>) {
+      const urlKeys = <String>[
+        'url',
+        'image_url',
+        'imageUrl',
+        'output_url',
+        'src',
+      ];
+      const nestedKeys = <String>[
+        'data',
+        'images',
+        'image',
+        'result',
+        'results',
+        'output',
+        'outputs',
+      ];
+      const base64Keys = <String>[
+        'b64_json',
+        'base64',
+        'image_base64',
+        'imageBase64',
+      ];
+
+      for (final key in urlKeys) {
+        if (!payload.containsKey(key)) {
+          continue;
+        }
+        final resolved = _extractImageReference(payload[key], depth: depth + 1);
+        if (resolved.isNotEmpty) {
+          return resolved;
+        }
+      }
+
+      for (final key in base64Keys) {
+        if (!payload.containsKey(key)) {
+          continue;
+        }
+        final raw = (payload[key] ?? '').toString().trim();
+        if (raw.isEmpty) {
+          continue;
+        }
+        final compact = raw.replaceAll(RegExp(r'\s+'), '');
+        if (_looksLikeBase64(compact)) {
+          return 'data:image/png;base64,$compact';
+        }
+      }
+
+      for (final key in nestedKeys) {
+        if (!payload.containsKey(key)) {
+          continue;
+        }
+        final resolved = _extractImageReference(payload[key], depth: depth + 1);
+        if (resolved.isNotEmpty) {
+          return resolved;
+        }
       }
     }
-    final image = decoded['url'] ?? decoded['image_url'] ?? decoded['imageUrl'];
-    return (image ?? '').toString();
+
+    if (payload is Map) {
+      final casted = payload.map((k, v) => MapEntry(k.toString(), v));
+      return _extractImageReference(casted, depth: depth + 1);
+    }
+
+    return '';
+  }
+
+  bool _looksLikeBase64(String value) {
+    if (value.length < 64 || value.length % 4 != 0) {
+      return false;
+    }
+    return RegExp(r'^[A-Za-z0-9+/=]+$').hasMatch(value);
   }
 
   String _readStreamingDelta(String payload) {
