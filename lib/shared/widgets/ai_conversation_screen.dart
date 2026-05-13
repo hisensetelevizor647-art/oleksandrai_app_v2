@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -2269,7 +2270,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         fileName: fileName,
         type: FileType.custom,
         allowedExtensions: [extension],
-        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
+        bytes: (Platform.isAndroid || Platform.isIOS)
+            ? Uint8List.fromList(bytes)
+            : null,
       );
 
       if (filePath == null || filePath.trim().isEmpty) {

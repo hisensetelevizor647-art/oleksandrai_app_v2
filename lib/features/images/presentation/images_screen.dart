@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -321,7 +322,9 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
         fileName: 'oleksandrai_${record.id}.$extension',
         type: FileType.custom,
         allowedExtensions: [extension],
-        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
+        bytes: (Platform.isAndroid || Platform.isIOS)
+            ? Uint8List.fromList(bytes)
+            : null,
       );
       if (path == null) {
         return;
