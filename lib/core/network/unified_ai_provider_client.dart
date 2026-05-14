@@ -31,46 +31,67 @@ class UnifiedAiProviderClient implements AiProviderClient {
     CancelToken? cancelToken,
     void Function(String chunk)? onChunk,
   }) async {
-    final route = modeRouter.resolveChatRoute(
-      profile.id,
-      ChatRouteContext(ultraPowerLevel: ultraPowerLevel),
-    );
-
-    if (route.provider == RouteProvider.gemini) {
-      final response = await _sendGemini(
-        prompt: prompt,
-        modelName: route.model,
-        systemPrompt: systemPrompt,
-        cancelToken: cancelToken,
-      );
-      if (onChunk != null && response.isNotEmpty) {
-        onChunk(response);
-      }
-      return response;
-    }
-
     final mergedPrompt = (imageBase64 != null && imageBase64.isNotEmpty)
         ? '$prompt\n\n[image_base64]\n$imageBase64'
         : prompt;
-
-    return _sendOpenAiCompat(
-      endpointKey: route.endpointKey,
-      providerKey: route.providerKey,
-      prompt: mergedPrompt,
-      history: history,
-      modelName: route.model,
-      temperature: route.temperature,
-      maxTokens: route.maxTokens,
-      reasoningEffort: route.reasoningEffort,
-      cancelToken: cancelToken,
-      onChunk: onChunk,
-      extraHeaders: route.provider == RouteProvider.openrouter
-          ? const {
-              'HTTP-Referer': 'https://oleksandrai.netlify.app/',
-              'X-OpenRouter-Title': 'OleksandrAi',
-            }
-          : const {},
+    final candidateRoutes = _buildCandidateChatRoutes(
+      preferredMode: profile.id,
+      ultraPowerLevel: ultraPowerLevel,
     );
+
+    Object? lastError;
+    for (final route in candidateRoutes) {
+      var emittedChunk = false;
+      try {
+        if (route.provider == RouteProvider.gemini) {
+          final response = await _sendGemini(
+            prompt: mergedPrompt,
+            modelName: route.model,
+            systemPrompt: systemPrompt,
+            cancelToken: cancelToken,
+          );
+          if (onChunk != null && response.isNotEmpty) {
+            onChunk(response);
+          }
+          return response;
+        }
+
+        final response = await _sendOpenAiCompat(
+          endpointKey: route.endpointKey,
+          providerKey: route.providerKey,
+          prompt: mergedPrompt,
+          history: history,
+          modelName: route.model,
+          temperature: route.temperature,
+          maxTokens: route.maxTokens,
+          reasoningEffort: route.reasoningEffort,
+          cancelToken: cancelToken,
+          onChunk: onChunk == null
+              ? null
+              : (chunk) {
+                  emittedChunk = true;
+                  onChunk(chunk);
+                },
+          extraHeaders: route.provider == RouteProvider.openrouter
+              ? const {
+                  'HTTP-Referer': 'https://oleksandrai.netlify.app/',
+                  'X-OpenRouter-Title': 'OleksandrAi',
+                }
+              : const {},
+        );
+        return response;
+      } catch (error) {
+        if (error is DioException && error.type == DioExceptionType.cancel) {
+          rethrow;
+        }
+        if (emittedChunk) {
+          rethrow;
+        }
+        lastError = error;
+      }
+    }
+
+    throw Exception('Chat request failed across providers: $lastError');
   }
 
   @override
@@ -248,6 +269,48 @@ class UnifiedAiProviderClient implements AiProviderClient {
     }
 
     return 'Provider not implemented: $provider';
+  }
+
+  List<ChatRoute> _buildCandidateChatRoutes({
+    required String preferredMode,
+    required String ultraPowerLevel,
+  }) {
+    final modeCandidates = _candidateModes(preferredMode);
+    final routes = <ChatRoute>[];
+    final seen = <String>{};
+    for (final mode in modeCandidates) {
+      final route = modeRouter.resolveChatRoute(
+        mode,
+        ChatRouteContext(ultraPowerLevel: ultraPowerLevel),
+      );
+      final key = '${route.provider}:${route.endpointKey}:${route.model}';
+      if (seen.add(key)) {
+        routes.add(route);
+      }
+    }
+    return routes;
+  }
+
+  List<String> _candidateModes(String preferredMode) {
+    const fallbackByMode = <String, List<String>>{
+      'pro-3': <String>['fast-3', 'thinking-3', 'ultra-3'],
+      'fast-3': <String>['pro-3', 'thinking-3'],
+      'thinking-3': <String>['pro-3', 'fast-3', 'ultra-3'],
+      'ultra-3': <String>['pro-3', 'thinking-3', 'fast-3'],
+      'design-1-2': <String>['pro-3', 'fast-3'],
+      'pro': <String>['flash', 'thinking', 'pro-3'],
+      'flash': <String>['pro', 'thinking', 'fast-3'],
+      'thinking': <String>['pro', 'flash', 'thinking-3'],
+      'gemini': <String>['pro-3', 'fast-3'],
+      'jules': <String>['pro-3', 'fast-3'],
+    };
+    final normalized = preferredMode.trim();
+    final candidates = <String>[normalized];
+    candidates.addAll(fallbackByMode[normalized] ?? const <String>[]);
+    if (!candidates.contains('pro-3')) {
+      candidates.add('pro-3');
+    }
+    return candidates;
   }
 
   Future<String> _sendGemini({

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/connectors/mcp_connector_health.dart';
 import '../../core/connectors/mcp_connectors.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/constants/web_storage_keys.dart';
@@ -134,6 +135,18 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   );
   final resolvedConnector = findMcpConnectorById(activeConnectorId);
   ref.read(activeMcpConnectorIdProvider.notifier).state = resolvedConnector?.id;
+  final autoRoutingRaw = await storage.getString(
+    WebStorageKeys.oaAutoTaskRoutingEnabled,
+  );
+  final autoRoutingBool = await storage.getBool(
+    WebStorageKeys.oaAutoTaskRoutingEnabled,
+  );
+  final autoRoutingEnabled = switch (autoRoutingRaw?.trim().toLowerCase()) {
+    'false' || '0' || 'off' || 'no' => false,
+    'true' || '1' || 'on' || 'yes' => true,
+    _ => autoRoutingBool ?? true,
+  };
+  ref.read(autoTaskRoutingEnabledProvider.notifier).state = autoRoutingEnabled;
   final onboardingSeen = await _readBoolFlexible(
     storage,
     WebStorageKeys.onboardingSeen,
@@ -330,6 +343,7 @@ final chatSessionModeProvider = StateProvider<ChatSessionMode>(
 final chatResetCounterProvider = StateProvider<int>((ref) => 0);
 
 final chatImageGenerationModeProvider = StateProvider<bool>((ref) => false);
+final autoTaskRoutingEnabledProvider = StateProvider<bool>((ref) => true);
 
 Future<void> persistAccent(WidgetRef ref) async {
   final storage = ref.read(appStorageProvider);
@@ -350,6 +364,13 @@ Future<void> setAppLanguage(WidgetRef ref, String language) async {
   await storage.setBool(WebStorageKeys.languageSelected, true);
   await storage.setBool(WebStorageKeys.onboardingCompleted, true);
   await storage.setBool(WebStorageKeys.onboardingSeen, true);
+}
+
+Future<void> setAutoTaskRoutingEnabled(WidgetRef ref, bool enabled) async {
+  ref.read(autoTaskRoutingEnabledProvider.notifier).state = enabled;
+  await ref
+      .read(appStorageProvider)
+      .setBool(WebStorageKeys.oaAutoTaskRoutingEnabled, enabled);
 }
 
 Future<Map<String, String>> readMcpConnectorTokens(WidgetRef ref) async {
@@ -386,8 +407,20 @@ Future<void> setMcpConnectorToken(
   }
   if (normalizedToken.isEmpty) {
     next.remove(normalizedId);
+    await setMcpConnectorHealth(
+      ref,
+      connectorId: normalizedId,
+      state: McpConnectorHealthState.tokenMissing,
+      message: 'Token removed',
+    );
   } else {
     next[normalizedId] = normalizedToken;
+    await setMcpConnectorHealth(
+      ref,
+      connectorId: normalizedId,
+      state: McpConnectorHealthState.unknown,
+      message: 'Token saved. Run test to verify connectivity.',
+    );
   }
   await ref
       .read(appStorageProvider)
@@ -401,6 +434,94 @@ Future<String?> readMcpConnectorToken(WidgetRef ref, String connectorId) async {
     return null;
   }
   return token.trim();
+}
+
+Future<Map<String, McpConnectorHealthRecord>> readMcpConnectorHealthMap(
+  WidgetRef ref,
+) async {
+  final raw = await ref
+      .read(appStorageProvider)
+      .getString(WebStorageKeys.oaMcpConnectorHealthV1);
+  if (raw == null || raw.trim().isEmpty) {
+    return const <String, McpConnectorHealthRecord>{};
+  }
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      return const <String, McpConnectorHealthRecord>{};
+    }
+    final map = <String, McpConnectorHealthRecord>{};
+    for (final entry in decoded.entries) {
+      final key = entry.key.trim();
+      if (key.isEmpty) {
+        continue;
+      }
+      final value = entry.value;
+      if (value is Map<String, dynamic>) {
+        map[key] = McpConnectorHealthRecord.fromJson(value);
+      } else if (value is Map) {
+        map[key] = McpConnectorHealthRecord.fromJson(
+          value.map((k, v) => MapEntry(k.toString(), v)),
+        );
+      }
+    }
+    return map;
+  } catch (_) {
+    return const <String, McpConnectorHealthRecord>{};
+  }
+}
+
+Future<McpConnectorHealthRecord?> readMcpConnectorHealth(
+  WidgetRef ref,
+  String connectorId,
+) async {
+  final normalizedId = connectorId.trim();
+  if (normalizedId.isEmpty) {
+    return null;
+  }
+  final map = await readMcpConnectorHealthMap(ref);
+  return map[normalizedId];
+}
+
+Future<void> setMcpConnectorHealth(
+  WidgetRef ref, {
+  required String connectorId,
+  required McpConnectorHealthState state,
+  String message = '',
+  DateTime? checkedAt,
+}) async {
+  final normalizedId = connectorId.trim();
+  if (normalizedId.isEmpty) {
+    return;
+  }
+  final current = await readMcpConnectorHealthMap(ref);
+  final next = Map<String, McpConnectorHealthRecord>.from(current);
+  next[normalizedId] = McpConnectorHealthRecord(
+    state: state,
+    checkedAt: checkedAt ?? DateTime.now(),
+    message: message.trim(),
+  );
+  final encoded = next.map((key, value) => MapEntry(key, value.toJson()));
+  await ref
+      .read(appStorageProvider)
+      .setString(WebStorageKeys.oaMcpConnectorHealthV1, jsonEncode(encoded));
+}
+
+Future<void> clearMcpConnectorHealth(WidgetRef ref, String connectorId) async {
+  final normalizedId = connectorId.trim();
+  if (normalizedId.isEmpty) {
+    return;
+  }
+  final current = await readMcpConnectorHealthMap(ref);
+  if (!current.containsKey(normalizedId)) {
+    return;
+  }
+  final next = Map<String, McpConnectorHealthRecord>.from(current)
+    ..remove(normalizedId);
+  final encoded = next.map((key, value) => MapEntry(key, value.toJson()));
+  await ref
+      .read(appStorageProvider)
+      .setString(WebStorageKeys.oaMcpConnectorHealthV1, jsonEncode(encoded));
 }
 
 Future<void> setActiveMcpConnector(WidgetRef ref, String? connectorId) async {

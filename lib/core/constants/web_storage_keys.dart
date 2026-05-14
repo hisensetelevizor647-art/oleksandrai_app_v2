@@ -43,6 +43,8 @@ class WebStorageKeys {
   static const oaPro3SeenV2 = 'oa_pro3_seen_v2';
   static const oaMcpConnectorTokensV1 = 'oa_mcp_connector_tokens_v1';
   static const oaMcpActiveConnectorId = 'oa_mcp_active_connector_id';
+  static const oaMcpConnectorHealthV1 = 'oa_mcp_connector_health_v1';
+  static const oaAutoTaskRoutingEnabled = 'oa_auto_task_routing_enabled';
   static const oaServicesBadgeSeen = 'oa_services_badge_seen';
   static const oaThinking3SeenV2 = 'oa_thinking3_seen_v2';
   static const oaTimelineMemoryV1 = 'oa_timeline_memory_v1';

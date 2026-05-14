@@ -3,9 +3,41 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connectors/mcp_connector_health.dart';
 import '../../../core/connectors/mcp_connectors.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+
+enum _ConnectorStatusFilter {
+  all,
+  connected,
+  attention,
+  tokenMissing,
+  expired,
+  error,
+  unknown,
+}
+
+extension _ConnectorStatusFilterX on _ConnectorStatusFilter {
+  String get label {
+    switch (this) {
+      case _ConnectorStatusFilter.all:
+        return 'All';
+      case _ConnectorStatusFilter.connected:
+        return 'Connected';
+      case _ConnectorStatusFilter.attention:
+        return 'Attention';
+      case _ConnectorStatusFilter.tokenMissing:
+        return 'Token missing';
+      case _ConnectorStatusFilter.expired:
+        return 'Expired';
+      case _ConnectorStatusFilter.error:
+        return 'Error';
+      case _ConnectorStatusFilter.unknown:
+        return 'Unknown';
+    }
+  }
+}
 
 class ConnectorsScreen extends ConsumerStatefulWidget {
   const ConnectorsScreen({super.key});
@@ -18,14 +50,21 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
   final Map<String, TextEditingController> tokenControllers =
       <String, TextEditingController>{};
   final Map<String, bool> testingByConnector = <String, bool>{};
+  final TextEditingController searchController = TextEditingController();
 
-  bool loadingTokens = true;
+  Map<String, McpConnectorHealthRecord> healthByConnector =
+      const <String, McpConnectorHealthRecord>{};
+  McpConnectorCategory? selectedCategory;
+  _ConnectorStatusFilter selectedStatusFilter = _ConnectorStatusFilter.all;
+
+  bool loading = true;
+  bool refreshingAll = false;
   String? statusMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadTokens();
+    _loadHubData();
   }
 
   @override
@@ -33,26 +72,132 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     for (final controller in tokenControllers.values) {
       controller.dispose();
     }
+    searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadTokens() async {
-    final saved = await readMcpConnectorTokens(ref);
+  Future<void> _loadHubData() async {
+    final savedTokens = await readMcpConnectorTokens(ref);
+    final savedHealth = await readMcpConnectorHealthMap(ref);
+
     for (final connector in mcpConnectorDefinitions) {
-      tokenControllers[connector.id] = TextEditingController(
-        text: saved[connector.id] ?? '',
+      tokenControllers.putIfAbsent(
+        connector.id,
+        () => TextEditingController(text: savedTokens[connector.id] ?? ''),
       );
-      testingByConnector[connector.id] = false;
+      testingByConnector.putIfAbsent(connector.id, () => false);
     }
+
     if (!mounted) {
       return;
     }
-    setState(() => loadingTokens = false);
+    setState(() {
+      healthByConnector = savedHealth;
+      loading = false;
+    });
+  }
+
+  Future<void> _refreshHealthState() async {
+    final savedHealth = await readMcpConnectorHealthMap(ref);
+    if (!mounted) {
+      return;
+    }
+    setState(() => healthByConnector = savedHealth);
+  }
+
+  McpConnectorHealthRecord _effectiveHealth(McpConnectorDefinition connector) {
+    final token = (tokenControllers[connector.id]?.text ?? '').trim();
+    final current = healthByConnector[connector.id];
+
+    if (token.isEmpty) {
+      return McpConnectorHealthRecord(
+        state: McpConnectorHealthState.tokenMissing,
+        checkedAt: current?.checkedAt ?? DateTime.now(),
+        message: current?.message.isNotEmpty == true
+            ? current!.message
+            : 'Token is required',
+      );
+    }
+
+    if (current == null ||
+        current.state == McpConnectorHealthState.tokenMissing) {
+      return McpConnectorHealthRecord(
+        state: McpConnectorHealthState.unknown,
+        checkedAt: DateTime.now(),
+        message: 'Token saved. Run test to verify connectivity.',
+      );
+    }
+
+    return current;
+  }
+
+  bool _matchesSearch(McpConnectorDefinition connector, String query) {
+    if (query.isEmpty) {
+      return true;
+    }
+    final text =
+        '${connector.name} ${connector.description} ${connector.endpoint}'
+            .toLowerCase();
+    return text.contains(query);
+  }
+
+  bool _matchesStatus(McpConnectorHealthRecord health) {
+    switch (selectedStatusFilter) {
+      case _ConnectorStatusFilter.all:
+        return true;
+      case _ConnectorStatusFilter.connected:
+        return health.state == McpConnectorHealthState.connected;
+      case _ConnectorStatusFilter.attention:
+        return health.state != McpConnectorHealthState.connected;
+      case _ConnectorStatusFilter.tokenMissing:
+        return health.state == McpConnectorHealthState.tokenMissing;
+      case _ConnectorStatusFilter.expired:
+        return health.state == McpConnectorHealthState.expired;
+      case _ConnectorStatusFilter.error:
+        return health.state == McpConnectorHealthState.error;
+      case _ConnectorStatusFilter.unknown:
+        return health.state == McpConnectorHealthState.unknown;
+    }
+  }
+
+  List<McpConnectorDefinition> _filteredConnectors() {
+    final query = searchController.text.trim().toLowerCase();
+    return mcpConnectorDefinitions
+        .where((connector) {
+          if (selectedCategory != null &&
+              connector.category != selectedCategory) {
+            return false;
+          }
+          if (!_matchesSearch(connector, query)) {
+            return false;
+          }
+          final health = _effectiveHealth(connector);
+          if (!_matchesStatus(health)) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
+  }
+
+  Map<McpConnectorCategory, List<McpConnectorDefinition>> _groupByCategory(
+    List<McpConnectorDefinition> list,
+  ) {
+    final grouped = <McpConnectorCategory, List<McpConnectorDefinition>>{};
+    for (final connector in list) {
+      final bucket = grouped.putIfAbsent(
+        connector.category,
+        () => <McpConnectorDefinition>[],
+      );
+      bucket.add(connector);
+    }
+    return grouped;
   }
 
   Future<void> _saveToken(McpConnectorDefinition connector) async {
     final token = tokenControllers[connector.id]?.text ?? '';
     await setMcpConnectorToken(ref, connectorId: connector.id, token: token);
+    await _refreshHealthState();
     if (!mounted) {
       return;
     }
@@ -61,18 +206,44 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     ).showSnackBar(SnackBar(content: Text('${connector.name}: token saved')));
   }
 
-  Future<void> _testConnection(McpConnectorDefinition connector) async {
+  McpConnectorHealthState _healthStateFromError(String message) {
+    final raw = message.toLowerCase();
+    if (raw.contains('401') ||
+        raw.contains('unauthorized') ||
+        raw.contains('forbidden') ||
+        raw.contains('token')) {
+      return McpConnectorHealthState.expired;
+    }
+    return McpConnectorHealthState.error;
+  }
+
+  Future<bool> _testConnection(
+    McpConnectorDefinition connector, {
+    bool showFeedback = true,
+  }) async {
     final token = (tokenControllers[connector.id]?.text ?? '').trim();
     if (token.isEmpty) {
+      await setMcpConnectorHealth(
+        ref,
+        connectorId: connector.id,
+        state: McpConnectorHealthState.tokenMissing,
+        message: 'Token is required',
+      );
+      await _refreshHealthState();
+      if (!mounted || !showFeedback) {
+        return false;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${connector.name}: token is required')),
       );
-      return;
+      return false;
     }
+
     setState(() {
       testingByConnector[connector.id] = true;
       statusMessage = null;
     });
+
     try {
       final snapshot = await ref
           .read(mcpConnectorClientProvider)
@@ -81,24 +252,48 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
             accessToken: token,
             cancelToken: CancelToken(),
           );
+
+      final summary =
+          'Tools ${snapshot.tools.length}, resources ${snapshot.resources.length}, prompts ${snapshot.prompts.length}';
+      await setMcpConnectorHealth(
+        ref,
+        connectorId: connector.id,
+        state: McpConnectorHealthState.connected,
+        message: summary,
+      );
+      await _refreshHealthState();
+
       if (!mounted) {
-        return;
+        return true;
       }
       setState(() {
-        statusMessage =
-            '${connector.name}: connected. Tools ${snapshot.tools.length}, resources ${snapshot.resources.length}, prompts ${snapshot.prompts.length}.';
+        statusMessage = '${connector.name}: connected. $summary.';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${connector.name}: connection successful')),
-      );
+      if (showFeedback) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${connector.name}: connection successful')),
+        );
+      }
+      return true;
     } catch (error) {
+      final message = error.toString();
+      await setMcpConnectorHealth(
+        ref,
+        connectorId: connector.id,
+        state: _healthStateFromError(message),
+        message: message,
+      );
+      await _refreshHealthState();
       if (!mounted) {
-        return;
+        return false;
       }
       setState(() => statusMessage = '${connector.name}: $error');
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${connector.name}: $error')));
+      if (showFeedback) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${connector.name}: $error')));
+      }
+      return false;
     } finally {
       if (mounted) {
         setState(() => testingByConnector[connector.id] = false);
@@ -144,6 +339,54 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${connector.name} is active')));
+  }
+
+  Future<void> _reconnect(McpConnectorDefinition connector) async {
+    final token = (tokenControllers[connector.id]?.text ?? '').trim();
+    if (token.isEmpty) {
+      await _openAuthorizationWebsite(connector, askConfirm: false);
+      return;
+    }
+
+    final ok = await _testConnection(connector, showFeedback: true);
+    if (!ok || !mounted) {
+      return;
+    }
+    await setActiveMcpConnector(ref, connector.id);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${connector.name}: reconnected and active')),
+    );
+  }
+
+  Future<void> _refreshAllStatuses() async {
+    if (refreshingAll) {
+      return;
+    }
+    setState(() => refreshingAll = true);
+    for (final connector in mcpConnectorDefinitions) {
+      final token = (tokenControllers[connector.id]?.text ?? '').trim();
+      if (token.isEmpty) {
+        await setMcpConnectorHealth(
+          ref,
+          connectorId: connector.id,
+          state: McpConnectorHealthState.tokenMissing,
+          message: 'Token is required',
+        );
+        continue;
+      }
+      await _testConnection(connector, showFeedback: false);
+    }
+    await _refreshHealthState();
+    if (!mounted) {
+      return;
+    }
+    setState(() => refreshingAll = false);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Connector health refreshed')));
   }
 
   Future<void> _launchExternal(String url) async {
@@ -211,15 +454,40 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     ).showSnackBar(const SnackBar(content: Text('Connector deactivated')));
   }
 
+  int _countByState(
+    List<McpConnectorDefinition> connectors,
+    bool Function(McpConnectorHealthRecord health) predicate,
+  ) {
+    var count = 0;
+    for (final connector in connectors) {
+      if (predicate(_effectiveHealth(connector))) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeConnectorId = ref.watch(activeMcpConnectorIdProvider);
     final active = findMcpConnectorById(activeConnectorId);
-    if (loadingTokens) {
+
+    if (loading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final grouped = groupMcpConnectorsByCategory();
+    final filtered = _filteredConnectors();
+    final grouped = _groupByCategory(filtered);
+    final totalConnectors = mcpConnectorDefinitions.length;
+    final connectedCount = _countByState(
+      mcpConnectorDefinitions,
+      (health) => health.state == McpConnectorHealthState.connected,
+    );
+    final attentionCount = _countByState(
+      mcpConnectorDefinitions,
+      (health) => health.state != McpConnectorHealthState.connected,
+    );
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
@@ -229,13 +497,95 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Connectors',
-                  style: Theme.of(context).textTheme.titleLarge,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Connector Hub v2',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: refreshingAll ? null : _refreshAllStatuses,
+                      icon: refreshingAll
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded),
+                      label: const Text('Refresh'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'OAuth opens in external browser. Redirect base: $mcpOAuthRedirectBase',
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Search connectors',
+                    hintText: 'name, endpoint, description',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('All categories'),
+                      selected: selectedCategory == null,
+                      onSelected: (_) =>
+                          setState(() => selectedCategory = null),
+                    ),
+                    ...McpConnectorCategory.values.map((category) {
+                      final count = mcpConnectorDefinitions
+                          .where((c) => c.category == category)
+                          .length;
+                      return ChoiceChip(
+                        avatar: Icon(category.icon, size: 16),
+                        label: Text('${category.label} ($count)'),
+                        selected: selectedCategory == category,
+                        onSelected: (_) => setState(() {
+                          selectedCategory = selectedCategory == category
+                              ? null
+                              : category;
+                        }),
+                      );
+                    }),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _ConnectorStatusFilter.values
+                      .map((filter) {
+                        return ChoiceChip(
+                          label: Text(filter.label),
+                          selected: selectedStatusFilter == filter,
+                          onSelected: (_) =>
+                              setState(() => selectedStatusFilter = filter),
+                        );
+                      })
+                      .toList(growable: false),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Chip(
+                      label: Text('Shown: ${filtered.length}/$totalConnectors'),
+                    ),
+                    Chip(label: Text('Connected: $connectedCount')),
+                    Chip(label: Text('Attention: $attentionCount')),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 if (active != null)
@@ -269,6 +619,16 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        if (grouped.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'No connectors match your filters.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ),
         ...grouped.entries.map((entry) {
           final category = entry.key;
           final connectors = entry.value;
@@ -300,9 +660,11 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                     final controller = tokenControllers[connector.id]!;
                     final isTesting = testingByConnector[connector.id] ?? false;
                     final isActive = activeConnectorId == connector.id;
+                    final health = _effectiveHealth(connector);
                     return _ConnectorCard(
                       connector: connector,
                       tokenController: controller,
+                      health: health,
                       isTesting: isTesting,
                       isActive: isActive,
                       onSaveToken: () => _saveToken(connector),
@@ -311,6 +673,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                       onOpenEndpoint: () => _launchExternal(connector.endpoint),
                       onTestConnection: () => _testConnection(connector),
                       onActivate: () => _activate(connector),
+                      onReconnect: () => _reconnect(connector),
                     );
                   }),
                 ],
@@ -327,6 +690,7 @@ class _ConnectorCard extends StatelessWidget {
   const _ConnectorCard({
     required this.connector,
     required this.tokenController,
+    required this.health,
     required this.isTesting,
     required this.isActive,
     required this.onAuthorizeWebsite,
@@ -334,10 +698,12 @@ class _ConnectorCard extends StatelessWidget {
     required this.onSaveToken,
     required this.onTestConnection,
     required this.onActivate,
+    required this.onReconnect,
   });
 
   final McpConnectorDefinition connector;
   final TextEditingController tokenController;
+  final McpConnectorHealthRecord health;
   final bool isTesting;
   final bool isActive;
   final void Function() onAuthorizeWebsite;
@@ -345,9 +711,42 @@ class _ConnectorCard extends StatelessWidget {
   final void Function() onSaveToken;
   final void Function() onTestConnection;
   final void Function() onActivate;
+  final void Function() onReconnect;
+
+  IconData _statusIcon() {
+    switch (health.state) {
+      case McpConnectorHealthState.connected:
+        return Icons.check_circle_rounded;
+      case McpConnectorHealthState.tokenMissing:
+        return Icons.key_off_rounded;
+      case McpConnectorHealthState.expired:
+        return Icons.schedule_rounded;
+      case McpConnectorHealthState.error:
+        return Icons.error_rounded;
+      case McpConnectorHealthState.unknown:
+        return Icons.help_rounded;
+    }
+  }
+
+  _statusColor(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    switch (health.state) {
+      case McpConnectorHealthState.connected:
+        return Colors.green.shade700;
+      case McpConnectorHealthState.tokenMissing:
+        return scheme.onSurfaceVariant;
+      case McpConnectorHealthState.expired:
+        return Colors.amber.shade800;
+      case McpConnectorHealthState.error:
+        return scheme.error;
+      case McpConnectorHealthState.unknown:
+        return scheme.primary;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final statusColor = _statusColor(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: DecoratedBox(
@@ -387,6 +786,26 @@ class _ConnectorCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(_statusIcon(), size: 16, color: statusColor),
+                  const SizedBox(width: 6),
+                  Text(
+                    health.state.label,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: statusColor),
+                  ),
+                ],
+              ),
+              if (health.message.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  health.message.trim(),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 8),
               Text(connector.description),
               const SizedBox(height: 6),
               SelectableText(
@@ -414,6 +833,11 @@ class _ConnectorCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  FilledButton.tonalIcon(
+                    onPressed: onReconnect,
+                    icon: const Icon(Icons.sync_rounded),
+                    label: const Text('Reconnect'),
+                  ),
                   FilledButton.tonalIcon(
                     onPressed: onAuthorizeWebsite,
                     icon: const Icon(Icons.open_in_new_rounded),

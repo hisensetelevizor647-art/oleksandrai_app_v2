@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 
@@ -15,6 +17,7 @@ class RetryingHttpClient {
   final int maxAttempts;
   final int initialBackoffMs;
   final Dio dio;
+  Future<void> _queueTail = Future<void>.value();
 
   Future<Response<dynamic>> postJson(
     String url, {
@@ -22,15 +25,17 @@ class RetryingHttpClient {
     required Map<String, dynamic> body,
     CancelToken? cancelToken,
   }) async {
-    return _withRetry(() {
-      return dio.post<dynamic>(
-        url,
-        data: jsonEncode(body),
-        cancelToken: cancelToken,
-        options: Options(
-          headers: {'Content-Type': 'application/json', ...headers},
-        ),
-      );
+    return _runQueued(() {
+      return _withRetry(() {
+        return dio.post<dynamic>(
+          url,
+          data: jsonEncode(body),
+          cancelToken: cancelToken,
+          options: Options(
+            headers: {'Content-Type': 'application/json', ...headers},
+          ),
+        );
+      });
     });
   }
 
@@ -40,16 +45,18 @@ class RetryingHttpClient {
     required Map<String, dynamic> body,
     CancelToken? cancelToken,
   }) async {
-    return _withRetry<ResponseBody>(() {
-      return dio.post<ResponseBody>(
-        url,
-        data: jsonEncode(body),
-        cancelToken: cancelToken,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: {'Content-Type': 'application/json', ...headers},
-        ),
-      );
+    return _runQueued(() {
+      return _withRetry<ResponseBody>(() {
+        return dio.post<ResponseBody>(
+          url,
+          data: jsonEncode(body),
+          cancelToken: cancelToken,
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: {'Content-Type': 'application/json', ...headers},
+          ),
+        );
+      });
     });
   }
 
@@ -59,14 +66,33 @@ class RetryingHttpClient {
     Map<String, dynamic> queryParameters = const {},
     CancelToken? cancelToken,
   }) async {
-    return _withRetry(() {
-      return dio.get<dynamic>(
-        url,
-        cancelToken: cancelToken,
-        queryParameters: queryParameters,
-        options: Options(headers: headers),
-      );
+    return _runQueued(() {
+      return _withRetry(() {
+        return dio.get<dynamic>(
+          url,
+          cancelToken: cancelToken,
+          queryParameters: queryParameters,
+          options: Options(headers: headers),
+        );
+      });
     });
+  }
+
+  Future<T> _runQueued<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _queueTail = _queueTail.catchError((_) {}).then((_) async {
+      try {
+        final result = await action();
+        if (!completer.isCompleted) {
+          completer.complete(result);
+        }
+      } catch (error, stackTrace) {
+        if (!completer.isCompleted) {
+          completer.completeError(error, stackTrace);
+        }
+      }
+    });
+    return completer.future;
   }
 
   Future<Response<T>> _withRetry<T>(
@@ -77,27 +103,55 @@ class RetryingHttpClient {
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         final response = await request();
-        if ((response.statusCode ?? 500) < 500) {
+        if (!_shouldRetryStatusCode(response.statusCode)) {
           return response;
         }
-
-        if (attempt == maxAttempts) {
-          return response;
-        }
+        lastError = Exception('Server status ${response.statusCode}');
       } catch (error) {
         if (error is DioException && error.type == DioExceptionType.cancel) {
           rethrow;
         }
-        lastError = error;
-        if (attempt == maxAttempts) {
+        if (error is DioException && !_shouldRetryDioError(error)) {
           rethrow;
         }
+        lastError = error;
       }
 
-      final backoff = initialBackoffMs * attempt;
-      await Future<void>.delayed(Duration(milliseconds: backoff));
+      if (attempt == maxAttempts) {
+        break;
+      }
+
+      final baseBackoff = initialBackoffMs * pow(2, attempt - 1).toInt();
+      final jitter = Random().nextInt(220);
+      await Future<void>.delayed(Duration(milliseconds: baseBackoff + jitter));
     }
 
     throw Exception('Request failed: $lastError');
+  }
+
+  bool _shouldRetryStatusCode(int? statusCode) {
+    if (statusCode == null) {
+      return true;
+    }
+    if (statusCode == 408 || statusCode == 425 || statusCode == 429) {
+      return true;
+    }
+    return statusCode >= 500;
+  }
+
+  bool _shouldRetryDioError(DioException error) {
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return true;
+      case DioExceptionType.badResponse:
+        return _shouldRetryStatusCode(error.response?.statusCode);
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.cancel:
+        return false;
+    }
   }
 }

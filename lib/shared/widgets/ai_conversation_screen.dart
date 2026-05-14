@@ -15,6 +15,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/connectors/mcp_connector_health.dart';
 import '../../core/connectors/mcp_connectors.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/enums/chat_session_mode.dart';
@@ -56,6 +57,43 @@ class AiConversationScreen extends ConsumerStatefulWidget {
       _AiConversationScreenState();
 }
 
+const Map<String, List<String>> _autoRouteConnectorKeywords =
+    <String, List<String>>{
+      'github_copilot': <String>[
+        'github',
+        'repo',
+        'repository',
+        'pull request',
+        'pr review',
+        'commit',
+      ],
+      'figma': <String>['figma', 'design system', 'ui kit', 'component'],
+      'canva': <String>['canva', 'poster', 'banner', 'social post'],
+      'notion': <String>['notion', 'workspace note', 'database page', 'wiki'],
+      'linear': <String>['linear', 'issue', 'sprint', 'roadmap'],
+      'atlassian': <String>['jira', 'confluence', 'atlassian', 'ticket'],
+      'slack': <String>['slack', 'channel', 'teammate'],
+      'zoom': <String>['zoom', 'meeting recap', 'recording'],
+      'shopify': <String>['shopify', 'storefront', 'ecommerce', 'product sku'],
+      'supabase': <String>['supabase', 'postgres', 'database schema', 'sql'],
+      'vercel': <String>['vercel', 'deployment', 'preview deploy'],
+      'cloudflare': <String>['cloudflare', 'workers', 'dns', 'cdn'],
+    };
+
+class _AutoRouteDecision {
+  const _AutoRouteDecision({
+    required this.modelId,
+    required this.imageMode,
+    required this.connectorId,
+    required this.reason,
+  });
+
+  final String modelId;
+  final String imageMode;
+  final String? connectorId;
+  final String reason;
+}
+
 class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   static const String _creatorAttributionReply =
       'Every OleksandrAi model is created by OleksandrCorp.';
@@ -94,6 +132,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   String inlineMicBaseInput = '';
   bool notificationPermissionGranted = false;
   String _lastTimelineThreadIdsKey = '';
+  String? autoRouteSummary;
 
   @override
   void initState() {
@@ -188,6 +227,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final modelProfiles = ref.watch(modelProfilesProvider);
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
+    final autoRoutingEnabled = ref.watch(autoTaskRoutingEnabledProvider);
     final appLanguage = ref.watch(appLanguageProvider);
     final activeConnector = findMcpConnectorById(
       ref.watch(activeMcpConnectorIdProvider),
@@ -437,6 +477,39 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   TextButton(
                     onPressed: () => setState(() => imageModeEnabled = false),
                     child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (autoRoutingEnabled &&
+            autoRouteSummary != null &&
+            autoRouteSummary!.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(
+                  context,
+                ).colorScheme.secondaryContainer.withValues(alpha: 0.42),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome_rounded, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      autoRouteSummary!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => autoRouteSummary = null),
+                    child: const Text('Hide'),
                   ),
                 ],
               ),
@@ -776,6 +849,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     const openConnectorsMenuAction = 'open_connectors_menu';
     const openWidgetsSectionAction = 'open_widgets_section';
+    const toggleAutoRouteAction = 'toggle_auto_route';
+    final autoRoutingEnabled = ref.read(autoTaskRoutingEnabledProvider);
 
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -848,6 +923,22 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 onTap: () =>
                     Navigator.of(context).pop(openWidgetsSectionAction),
               ),
+              ListTile(
+                leading: Icon(
+                  autoRoutingEnabled
+                      ? Icons.auto_awesome_rounded
+                      : Icons.auto_awesome,
+                ),
+                title: Text(
+                  autoRoutingEnabled
+                      ? 'Disable auto-task router'
+                      : 'Enable auto-task router',
+                ),
+                subtitle: const Text(
+                  'Auto-pick model and connector by task intent',
+                ),
+                onTap: () => Navigator.of(context).pop(toggleAutoRouteAction),
+              ),
             ],
           ),
         );
@@ -895,6 +986,26 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         return;
       }
       context.go('/widgets');
+      return;
+    }
+    if (action == toggleAutoRouteAction) {
+      final nextValue = !autoRoutingEnabled;
+      await setAutoTaskRoutingEnabled(ref, nextValue);
+      if (!mounted) {
+        return;
+      }
+      if (!nextValue) {
+        setState(() => autoRouteSummary = null);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            nextValue
+                ? 'Auto-task router enabled'
+                : 'Auto-task router disabled',
+          ),
+        ),
+      );
     }
   }
 
@@ -902,6 +1013,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final activeConnector = findMcpConnectorById(
       ref.read(activeMcpConnectorIdProvider),
     );
+    final tokenByConnector = await readMcpConnectorTokens(ref);
+    final healthByConnector = await readMcpConnectorHealthMap(ref);
     final grouped = groupMcpConnectorsByCategory();
     const selectPrefix = 'select_connector:';
     const authPrefix = 'auth_connector:';
@@ -926,13 +1039,20 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   ),
                   ...connectors.map((connector) {
                     final selected = activeConnector?.id == connector.id;
+                    final token = (tokenByConnector[connector.id] ?? '').trim();
+                    final health = healthByConnector[connector.id];
+                    final state = token.isEmpty
+                        ? McpConnectorHealthState.tokenMissing
+                        : (health?.state ?? McpConnectorHealthState.unknown);
                     return ListTile(
                       leading: Icon(
                         selected ? Icons.check_circle_rounded : connector.icon,
                       ),
                       title: Text(connector.name),
                       subtitle: Text(
-                        selected ? 'Active in chat' : connector.endpoint,
+                        selected
+                            ? 'Active in chat • ${state.label}'
+                            : '${state.label} • ${connector.endpoint}',
                       ),
                       trailing: IconButton(
                         tooltip: 'Authorize',
@@ -1005,8 +1125,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       if (connector == null) {
         return;
       }
-      final tokens = await readMcpConnectorTokens(ref);
-      final savedToken = (tokens[connector.id] ?? '').trim();
+      final savedToken = (tokenByConnector[connector.id] ?? '').trim();
       if (savedToken.isEmpty) {
         if (!mounted) {
           return;
@@ -1488,6 +1607,104 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     });
   }
 
+  _AutoRouteDecision _resolveAutoRouteDecision({
+    required String prompt,
+    required List<_PickedAttachment> attachments,
+    required String fallbackModelId,
+    required String fallbackImageMode,
+    required String? currentConnectorId,
+    required Set<String> availableModelIds,
+    required Map<String, String> tokenByConnectorId,
+  }) {
+    final text = prompt.trim().toLowerCase();
+    final hasImageAttachment = attachments.any((item) => item.isImage);
+    var resolvedModelId = fallbackModelId;
+    var resolvedImageMode = fallbackImageMode;
+
+    final designIntent =
+        text.contains('figma') ||
+        text.contains('design') ||
+        text.contains('ui') ||
+        text.contains('prototype') ||
+        text.contains('mockup');
+    final deepReasoningIntent =
+        text.contains('analy') ||
+        text.contains('architecture') ||
+        text.contains('root cause') ||
+        text.contains('step by step') ||
+        text.contains('reasoning');
+    final quickIntent =
+        text.contains('quick') ||
+        text.contains('fast') ||
+        text.contains('short answer') ||
+        text.contains('tl;dr');
+    final codingIntent =
+        text.contains('code') ||
+        text.contains('bug') ||
+        text.contains('refactor') ||
+        text.contains('stack trace') ||
+        text.contains('flutter');
+    final highQualityImageIntent =
+        text.contains('4k') ||
+        text.contains('8k') ||
+        text.contains('ultra') ||
+        text.contains('photoreal');
+
+    if (designIntent && availableModelIds.contains('design-1-2')) {
+      resolvedModelId = 'design-1-2';
+    } else if (deepReasoningIntent &&
+        availableModelIds.contains('thinking-3')) {
+      resolvedModelId = 'thinking-3';
+    } else if (codingIntent && availableModelIds.contains('pro-3')) {
+      resolvedModelId = 'pro-3';
+    } else if (quickIntent && availableModelIds.contains('fast-3')) {
+      resolvedModelId = 'fast-3';
+    }
+
+    if (highQualityImageIntent) {
+      resolvedImageMode = 'ultra';
+    } else if (quickIntent) {
+      resolvedImageMode = 'fast';
+    } else if (hasImageAttachment || designIntent) {
+      resolvedImageMode = 'pro';
+    }
+
+    String? resolvedConnectorId;
+    for (final entry in _autoRouteConnectorKeywords.entries) {
+      final connectorId = entry.key;
+      final token = (tokenByConnectorId[connectorId] ?? '').trim();
+      if (token.isEmpty) {
+        continue;
+      }
+      final matched = entry.value.any((keyword) => text.contains(keyword));
+      if (matched) {
+        resolvedConnectorId = connectorId;
+        break;
+      }
+    }
+
+    final connectorName =
+        findMcpConnectorById(resolvedConnectorId)?.name ?? 'none';
+    final changedModel = resolvedModelId != fallbackModelId;
+    final changedImage = resolvedImageMode != fallbackImageMode;
+    final changedConnector =
+        resolvedConnectorId != null &&
+        resolvedConnectorId != currentConnectorId;
+
+    final reason =
+        'Auto-route: model=$resolvedModelId'
+        '${changedImage ? ', image=$resolvedImageMode' : ''}'
+        '${resolvedConnectorId != null ? ', connector=$connectorName' : ''}'
+        '${!changedModel && !changedImage && !changedConnector ? ' (fallback defaults)' : ''}';
+
+    return _AutoRouteDecision(
+      modelId: resolvedModelId,
+      imageMode: resolvedImageMode,
+      connectorId: resolvedConnectorId,
+      reason: reason,
+    );
+  }
+
   void _cancelActiveRequest() {
     final token = activeCancelToken;
     if (token != null && !token.isCancelled) {
@@ -1527,8 +1744,38 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     final aiClient = ref.read(aiProviderClientProvider);
     final storage = ref.read(appStorageProvider);
-    final modelId = ref.read(selectedModelProvider);
+    var modelId = ref.read(selectedModelProvider);
+    var imageModelId = ref.read(selectedImageModelProvider);
+    var activeConnectorId = ref.read(activeMcpConnectorIdProvider);
     final profiles = ref.read(modelProfilesProvider);
+    final autoRoutingEnabled = ref.read(autoTaskRoutingEnabledProvider);
+    final availableModelIds = profiles.map((item) => item.id).toSet();
+    Map<String, String>? savedTokens;
+    if (!autoRoutingEnabled && autoRouteSummary != null && mounted) {
+      setState(() => autoRouteSummary = null);
+    }
+    if (autoRoutingEnabled) {
+      savedTokens = await readMcpConnectorTokens(ref);
+      final decision = _resolveAutoRouteDecision(
+        prompt: text,
+        attachments: attachments,
+        fallbackModelId: modelId,
+        fallbackImageMode: imageModelId,
+        currentConnectorId: activeConnectorId,
+        availableModelIds: availableModelIds,
+        tokenByConnectorId: savedTokens,
+      );
+      modelId = decision.modelId;
+      imageModelId = decision.imageMode;
+      if (decision.connectorId != null &&
+          decision.connectorId != activeConnectorId) {
+        activeConnectorId = decision.connectorId;
+        await setActiveMcpConnector(ref, activeConnectorId);
+      }
+      if (mounted) {
+        setState(() => autoRouteSummary = decision.reason);
+      }
+    }
     final profile = AiModelProfile.byId(modelId, profiles: profiles);
     final ultraPowerLevel = ref.read(selectedUltraPowerProvider);
     final customSystemPromptRaw = await storage.getString(
@@ -1582,13 +1829,20 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final firstImage = imageAttachments.isEmpty ? null : imageAttachments.first;
     var mergedPrompt = '$text$attachmentSummary';
     var connectorSystemInstruction = '';
-    final activeConnector = findMcpConnectorById(
-      ref.read(activeMcpConnectorIdProvider),
-    );
+    final activeConnector = findMcpConnectorById(activeConnectorId);
     if (activeConnector != null) {
-      final token = await readMcpConnectorToken(ref, activeConnector.id);
+      final cachedToken = (savedTokens?[activeConnector.id] ?? '').trim();
+      final token = cachedToken.isNotEmpty
+          ? cachedToken
+          : (await readMcpConnectorToken(ref, activeConnector.id) ?? '');
       final connectorHeader = '[MCP connector: ${activeConnector.name}]';
-      if (token == null || token.trim().isEmpty) {
+      if (token.trim().isEmpty) {
+        await setMcpConnectorHealth(
+          ref,
+          connectorId: activeConnector.id,
+          state: McpConnectorHealthState.tokenMissing,
+          message: 'Token is required',
+        );
         mergedPrompt =
             '$mergedPrompt\n\n$connectorHeader\n'
             'Status: token is missing. Ask the user to save connector token in Connectors page before data access.';
@@ -1600,12 +1854,32 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 endpoint: activeConnector.endpoint,
                 accessToken: token,
               );
+          await setMcpConnectorHealth(
+            ref,
+            connectorId: activeConnector.id,
+            state: McpConnectorHealthState.connected,
+            message:
+                'Tools ${snapshot.tools.length}, resources ${snapshot.resources.length}, prompts ${snapshot.prompts.length}',
+          );
           mergedPrompt =
               '$mergedPrompt\n\n$connectorHeader\n${snapshot.toPromptContext()}';
           connectorSystemInstruction =
               'Connector ${activeConnector.name} is active. '
               'Use MCP context from the user prompt block when relevant and mention connector limitations if needed.';
         } catch (error) {
+          final raw = error.toString().toLowerCase();
+          final state =
+              raw.contains('401') ||
+                  raw.contains('unauthorized') ||
+                  raw.contains('forbidden')
+              ? McpConnectorHealthState.expired
+              : McpConnectorHealthState.error;
+          await setMcpConnectorHealth(
+            ref,
+            connectorId: activeConnector.id,
+            state: state,
+            message: error.toString(),
+          );
           mergedPrompt =
               '$mergedPrompt\n\n$connectorHeader\n'
               'Status: failed to read connector context: $error';
@@ -1686,10 +1960,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
 
       if (widget.allowImageGenerationInChat && imageModeEnabled) {
-        final imageMode = ref.read(selectedImageModelProvider);
         final rawImage = await aiClient.generateImage(
           prompt: mergedPrompt,
-          imageModel: imageMode,
+          imageModel: imageModelId,
           profile: profile,
         );
         final normalizedImage = _normalizeGeneratedImageSource(rawImage);
