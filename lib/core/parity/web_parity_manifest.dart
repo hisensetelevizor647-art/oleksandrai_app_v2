@@ -34,22 +34,22 @@ class WebParityManifest {
   factory WebParityManifest.fromJson(Map<String, dynamic> json) {
     final providersJson =
         (json['providers'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final endpointsJson =
         (json['endpoints'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final profileJson =
         (json['modelProfiles'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final routingJson =
         (json['modeRouting'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final uiTokensJson =
         (json['uiTokens'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final featureFlagsJson =
         (json['featureFlags'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
 
     final parsedProfiles = <String, ManifestModelProfile>{};
     for (final entry in profileJson.entries) {
@@ -70,12 +70,14 @@ class WebParityManifest {
     final uiElements = ((json['uiElements'] as List?) ?? const <dynamic>[])
         .whereType<Map>()
         .map(
-          (entry) => UiElementLogicRecord.fromJson(entry.cast<String, dynamic>()),
+          (entry) =>
+              UiElementLogicRecord.fromJson(entry.cast<String, dynamic>()),
         )
         .toList(growable: false);
 
     return WebParityManifest(
-      generatedAt: DateTime.tryParse((json['generatedAt'] ?? '').toString()) ??
+      generatedAt:
+          DateTime.tryParse((json['generatedAt'] ?? '').toString()) ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       webRoot: (json['webRoot'] ?? '').toString(),
       providers: ManifestProviders.fromJson(providersJson),
@@ -84,7 +86,8 @@ class WebParityManifest {
       ),
       modelProfiles: parsedProfiles,
       modeRouting: ManifestModeRouting.fromJson(routingJson),
-      storageKeys: (json['storageKeys'] as List?)
+      storageKeys:
+          (json['storageKeys'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
@@ -97,7 +100,7 @@ class WebParityManifest {
       actionHandlers: _toStringListMap(json['actionHandlers']),
       modeBehavior:
           (json['modeBehavior'] as Map?)?.cast<String, dynamic>() ??
-              const <String, dynamic>{},
+          const <String, dynamic>{},
     );
   }
 
@@ -236,7 +239,8 @@ class ManifestProviders {
 
     return ManifestProviders(
       keys: keys,
-      heygenDefaults: (json['heygenDefaults'] as List?)
+      heygenDefaults:
+          (json['heygenDefaults'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
@@ -285,12 +289,12 @@ class ManifestFirebaseConfig {
   }
 
   const ManifestFirebaseConfig.empty()
-      : apiKey = '',
-        authDomain = '',
-        projectId = '',
-        storageBucket = '',
-        messagingSenderId = '',
-        appId = '';
+    : apiKey = '',
+      authDomain = '',
+      projectId = '',
+      storageBucket = '',
+      messagingSenderId = '',
+      appId = '';
 }
 
 class ManifestModelProfile {
@@ -343,11 +347,13 @@ class ManifestModeRouting {
 
   factory ManifestModeRouting.fromJson(Map<String, dynamic> json) {
     return ManifestModeRouting(
-      chatModes: (json['chatModes'] as List?)
+      chatModes:
+          (json['chatModes'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
-      imageModes: (json['imageModes'] as List?)
+      imageModes:
+          (json['imageModes'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],

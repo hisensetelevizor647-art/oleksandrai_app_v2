@@ -481,7 +481,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                       Icon(
                         healthAvailable
                             ? Icons.favorite_rounded
-                            : Icons.health_and_safety_outlined,
+                            : Icons.health_and_safety_rounded,
                       ),
                       const SizedBox(width: 8),
                       Expanded(

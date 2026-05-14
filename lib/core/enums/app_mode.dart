@@ -76,11 +76,38 @@ extension AppModeX on AppMode {
       case AppMode.images:
         return Icons.auto_awesome_rounded;
       case AppMode.search:
+        return Icons.search_rounded;
+      case AppMode.translator:
+        return Icons.translate;
+      case AppMode.widgets:
+        return Icons.widgets_rounded;
+      case AppMode.history:
+        return Icons.history_rounded;
+      case AppMode.code:
+        return Icons.code_rounded;
+      case AppMode.learn:
+        return Icons.menu_book_rounded;
+      case AppMode.voice:
+        return Icons.keyboard_voice_rounded;
+      case AppMode.alexander:
+        return Icons.account_tree_rounded;
+      case AppMode.settings:
+        return Icons.settings_rounded;
+    }
+  }
+
+  IconData get selectedIcon {
+    switch (this) {
+      case AppMode.chat:
+        return Icons.chat_rounded;
+      case AppMode.images:
+        return Icons.auto_awesome_rounded;
+      case AppMode.search:
         return Icons.manage_search_rounded;
       case AppMode.translator:
-        return Icons.g_translate_rounded;
+        return Icons.translate;
       case AppMode.widgets:
-        return Icons.dashboard_customize_rounded;
+        return Icons.widgets_rounded;
       case AppMode.history:
         return Icons.history_rounded;
       case AppMode.code:
@@ -90,9 +117,9 @@ extension AppModeX on AppMode {
       case AppMode.voice:
         return Icons.graphic_eq_rounded;
       case AppMode.alexander:
-        return Icons.hub_outlined;
+        return Icons.account_tree_rounded;
       case AppMode.settings:
-        return Icons.settings_outlined;
+        return Icons.settings_rounded;
     }
   }
 

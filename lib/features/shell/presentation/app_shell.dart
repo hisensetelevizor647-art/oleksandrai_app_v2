@@ -236,7 +236,11 @@ class _AppShellState extends ConsumerState<AppShell> {
               destinations: railModes
                   .map(
                     (mode) => NavigationRailDestination(
-                      icon: Icon(mode.icon),
+                      icon: _PremiumModeGlyph(icon: mode.icon, active: false),
+                      selectedIcon: _PremiumModeGlyph(
+                        icon: mode.selectedIcon,
+                        active: true,
+                      ),
                       label: Text(mode.title),
                     ),
                   )
@@ -330,12 +334,16 @@ class _AppShellState extends ConsumerState<AppShell> {
         IconButton(
           tooltip: 'New chat',
           onPressed: () => _handleNewChat(context),
-          icon: const Icon(Icons.add_comment_outlined),
+          icon: const Icon(Icons.add_comment_rounded),
         ),
         IconButton(
           tooltip: 'Widgets',
           onPressed: () => context.go(AppMode.widgets.route),
-          icon: const Icon(Icons.widgets_rounded),
+          icon: Icon(
+            widget.mode == AppMode.widgets
+                ? AppMode.widgets.selectedIcon
+                : AppMode.widgets.icon,
+          ),
         ),
         const SizedBox(width: 4),
       ],
@@ -388,7 +396,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                   value: mode,
                   child: Row(
                     children: [
-                      Icon(mode.icon, size: 18),
+                      Icon(
+                        mode == widget.mode ? mode.selectedIcon : mode.icon,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Text(mode.title),
                     ],
@@ -399,7 +410,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Chip(
-              avatar: Icon(widget.mode.icon, size: 18),
+              avatar: Icon(widget.mode.selectedIcon, size: 18),
               label: Text(widget.mode.title),
             ),
           ),
@@ -407,21 +418,23 @@ class _AppShellState extends ConsumerState<AppShell> {
         IconButton(
           tooltip: 'New chat',
           onPressed: () => _handleNewChat(context),
-          icon: const Icon(Icons.add_comment_outlined),
+          icon: const Icon(Icons.add_comment_rounded),
         ),
         IconButton(
           tooltip: 'Widgets',
           onPressed: () => context.go(AppMode.widgets.route),
-          icon: const Icon(Icons.widgets_rounded),
+          icon: Icon(
+            widget.mode == AppMode.widgets
+                ? AppMode.widgets.selectedIcon
+                : AppMode.widgets.icon,
+          ),
         ),
         IconButton(
           tooltip: compactMode ? 'Disable compact mode' : 'Enable compact mode',
           onPressed: () =>
               ref.read(compactModeProvider.notifier).state = !compactMode,
           icon: Icon(
-            compactMode
-                ? Icons.view_stream_rounded
-                : Icons.view_agenda_outlined,
+            compactMode ? Icons.view_stream_rounded : Icons.view_agenda_rounded,
           ),
         ),
         IconButton(
@@ -430,17 +443,15 @@ class _AppShellState extends ConsumerState<AppShell> {
               : 'Enable assistant mode',
           onPressed: () =>
               ref.read(assistantModeProvider.notifier).state = !assistantMode,
-          icon: Icon(
-            assistantMode ? Icons.smart_toy_rounded : Icons.smart_toy_outlined,
-          ),
+          icon: Icon(assistantMode ? Icons.smart_toy_rounded : Icons.smart_toy),
         ),
         IconButton(
           tooltip: 'Toggle theme',
           onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           icon: Icon(
             Theme.of(context).brightness == Brightness.dark
-                ? Icons.light_mode_outlined
-                : Icons.dark_mode_outlined,
+                ? Icons.light_mode_rounded
+                : Icons.dark_mode_rounded,
           ),
         ),
         Padding(
@@ -586,7 +597,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   leading: Icon(
                     profile.id == selectedId
                         ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
+                        : Icons.circle,
                   ),
                   title: Text(profile.displayName),
                   subtitle: Text(profile.id),
@@ -769,7 +780,7 @@ class _MobileModeDrawer extends StatelessWidget {
                     Expanded(
                       child: TextButton.icon(
                         onPressed: onNewChat,
-                        icon: const Icon(Icons.add_comment_outlined),
+                        icon: const Icon(Icons.add_comment_rounded),
                         label: Text(t('sidebar_new_chat')),
                       ),
                     ),
@@ -778,7 +789,7 @@ class _MobileModeDrawer extends StatelessWidget {
                       icon: Icon(
                         sessionMode == ChatSessionMode.temporary
                             ? Icons.timer
-                            : Icons.timer_outlined,
+                            : Icons.timer_rounded,
                       ),
                       onSelected: (value) {
                         if (value == 'new') {
@@ -804,6 +815,7 @@ class _MobileModeDrawer extends StatelessWidget {
               const SizedBox(height: 14),
               _DrawerItem(
                 icon: AppMode.alexander.icon,
+                activeIcon: AppMode.alexander.selectedIcon,
                 label: AppMode.alexander.title,
                 active: currentMode == AppMode.alexander,
                 onTap: () => onNavigate(AppMode.alexander),
@@ -814,6 +826,7 @@ class _MobileModeDrawer extends StatelessWidget {
                   Expanded(
                     child: _DrawerIconModeAction(
                       icon: AppMode.images.icon,
+                      activeIcon: AppMode.images.selectedIcon,
                       tooltip: AppMode.images.title,
                       active: currentMode == AppMode.images,
                       onTap: () => onNavigate(AppMode.images),
@@ -823,6 +836,7 @@ class _MobileModeDrawer extends StatelessWidget {
                   Expanded(
                     child: _DrawerIconModeAction(
                       icon: AppMode.search.icon,
+                      activeIcon: AppMode.search.selectedIcon,
                       tooltip: AppMode.search.title,
                       active: currentMode == AppMode.search,
                       onTap: () => onNavigate(AppMode.search),
@@ -832,6 +846,7 @@ class _MobileModeDrawer extends StatelessWidget {
                   Expanded(
                     child: _DrawerIconModeAction(
                       icon: AppMode.translator.icon,
+                      activeIcon: AppMode.translator.selectedIcon,
                       tooltip: AppMode.translator.title,
                       active: currentMode == AppMode.translator,
                       onTap: () => onNavigate(AppMode.translator),
@@ -842,13 +857,15 @@ class _MobileModeDrawer extends StatelessWidget {
               const SizedBox(height: 10),
               _DrawerItem(
                 icon: AppMode.voice.icon,
+                activeIcon: AppMode.voice.selectedIcon,
                 label: AppMode.voice.title,
                 active: currentMode == AppMode.voice,
                 onTap: () => onNavigate(AppMode.voice),
               ),
               const SizedBox(height: 10),
               _DrawerItem(
-                icon: Icons.history_rounded,
+                icon: AppMode.history.icon,
+                activeIcon: AppMode.history.selectedIcon,
                 label: t('sidebar_history'),
                 active: currentMode == AppMode.history,
                 onTap: () => onNavigate(AppMode.history),
@@ -885,7 +902,7 @@ class _MobileModeDrawer extends StatelessWidget {
                         IconButton(
                           tooltip: t('sidebar_create_project'),
                           onPressed: () => _showCreateFolderDialog(context),
-                          icon: const Icon(Icons.create_new_folder_outlined),
+                          icon: const Icon(Icons.create_new_folder),
                         ),
                       ],
                     ),
@@ -950,7 +967,8 @@ class _MobileModeDrawer extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               _DrawerItem(
-                icon: Icons.settings_outlined,
+                icon: AppMode.settings.icon,
+                activeIcon: AppMode.settings.selectedIcon,
                 label: t('sidebar_settings'),
                 active: currentMode == AppMode.settings,
                 onTap: () => onNavigate(AppMode.settings),
@@ -1051,7 +1069,7 @@ class _MobileModeDrawer extends StatelessWidget {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.create_new_folder_outlined),
+                leading: const Icon(Icons.create_new_folder),
                 title: const Text('Create new project'),
                 onTap: () => Navigator.of(sheetContext).pop('__create__'),
               ),
@@ -1252,12 +1270,14 @@ class _ProjectFolderTile extends StatelessWidget {
 class _DrawerIconModeAction extends StatelessWidget {
   const _DrawerIconModeAction({
     required this.icon,
+    required this.activeIcon,
     required this.tooltip,
     required this.onTap,
     required this.active,
   });
 
   final IconData icon;
+  final IconData activeIcon;
   final String tooltip;
   final void Function() onTap;
   final bool active;
@@ -1276,19 +1296,27 @@ class _DrawerIconModeAction extends StatelessWidget {
             color: active
                 ? Theme.of(
                     context,
-                  ).colorScheme.secondaryContainer.withValues(alpha: 0.6)
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.75)
                 : Theme.of(
                     context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
             border: Border.all(
               color: active
-                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
+                  ? Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.45)
                   : Theme.of(
                       context,
                     ).colorScheme.outlineVariant.withValues(alpha: 0.4),
             ),
           ),
-          child: Icon(icon),
+          child: Center(
+            child: _PremiumModeGlyph(
+              icon: active ? activeIcon : icon,
+              active: active,
+              size: 18,
+            ),
+          ),
         ),
       ),
     );
@@ -1301,9 +1329,11 @@ class _DrawerItem extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.active,
+    this.activeIcon,
   });
 
   final IconData icon;
+  final IconData? activeIcon;
   final String label;
   final void Function() onTap;
   final bool active;
@@ -1318,11 +1348,59 @@ class _DrawerItem extends StatelessWidget {
         tileColor: active
             ? Theme.of(
                 context,
-              ).colorScheme.secondaryContainer.withValues(alpha: 0.55)
+              ).colorScheme.primaryContainer.withValues(alpha: 0.52)
             : null,
-        leading: Icon(icon),
+        leading: _PremiumModeGlyph(
+          icon: active ? (activeIcon ?? icon) : icon,
+          active: active,
+          size: 18,
+        ),
         title: Text(label),
       ),
+    );
+  }
+}
+
+class _PremiumModeGlyph extends StatelessWidget {
+  const _PremiumModeGlyph({
+    required this.icon,
+    required this.active,
+    this.size = 20,
+  });
+
+  final IconData icon;
+  final bool active;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = active ? scheme.primary : scheme.onSurfaceVariant;
+    final borderColor = active
+        ? scheme.primary.withValues(alpha: 0.4)
+        : scheme.outlineVariant.withValues(alpha: 0.55);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: size + 14,
+      height: size + 14,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: active
+            ? scheme.primaryContainer.withValues(alpha: 0.9)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        border: Border.all(color: borderColor),
+        boxShadow: active
+            ? [
+                BoxShadow(
+                  color: scheme.primary.withValues(alpha: 0.14),
+                  blurRadius: 10,
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
+      ),
+      child: Icon(icon, size: size, color: color),
     );
   }
 }

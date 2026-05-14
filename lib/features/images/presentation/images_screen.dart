@@ -88,7 +88,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
+                leading: const Icon(Icons.photo_camera_rounded),
                 title: const Text('Take photo'),
                 subtitle: Text(
                   preferredCamera == CameraDevice.rear
@@ -99,19 +99,19 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                     Navigator.of(context).pop(_AttachmentAction.camera),
               ),
               ListTile(
-                leading: const Icon(Icons.cameraswitch_outlined),
+                leading: const Icon(Icons.cameraswitch_rounded),
                 title: const Text('Switch camera'),
                 onTap: () =>
                     Navigator.of(context).pop(_AttachmentAction.switchCamera),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
+                leading: const Icon(Icons.photo_library_rounded),
                 title: const Text('Gallery'),
                 onTap: () =>
                     Navigator.of(context).pop(_AttachmentAction.gallery),
               ),
               ListTile(
-                leading: const Icon(Icons.folder_outlined),
+                leading: const Icon(Icons.folder_rounded),
                 title: const Text('Files'),
                 onTap: () => Navigator.of(context).pop(_AttachmentAction.files),
               ),
@@ -595,7 +595,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                         label: Text(item.name),
                         avatar: Icon(
                           item.isImage
-                              ? Icons.image_outlined
+                              ? Icons.image_rounded
                               : Icons.attach_file_rounded,
                           size: 16,
                         ),
@@ -724,7 +724,7 @@ class _ImageFullscreenDialogState extends State<_ImageFullscreenDialog> {
                     source: widget.record.url,
                     fit: BoxFit.contain,
                     errorWidget: const Icon(
-                      Icons.broken_image_outlined,
+                      Icons.broken_image_rounded,
                       size: 44,
                     ),
                   ),
@@ -832,7 +832,7 @@ class _SmartImage extends StatelessWidget {
       source,
       fit: fit,
       errorBuilder: (context, error, stackTrace) =>
-          errorWidget ?? const Center(child: Icon(Icons.broken_image_outlined)),
+          errorWidget ?? const Center(child: Icon(Icons.broken_image_rounded)),
     );
   }
 }

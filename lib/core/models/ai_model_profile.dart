@@ -114,19 +114,21 @@ class AiModelProfile {
       return fallbackProfiles;
     }
 
-    return entries.map((entry) {
-      final id = entry.key;
-      final source = entry.value;
-      return AiModelProfile(
-        id: id,
-        displayName: _displayName(id),
-        provider: _providerForMode(id),
-        modelName: source.model,
-        temperature: source.temperature,
-        maxTokens: source.maxTokens,
-        reasoningEffort: id == 'thinking-3' ? 'medium' : null,
-      );
-    }).toList(growable: false);
+    return entries
+        .map((entry) {
+          final id = entry.key;
+          final source = entry.value;
+          return AiModelProfile(
+            id: id,
+            displayName: _displayName(id),
+            provider: _providerForMode(id),
+            modelName: source.model,
+            temperature: source.temperature,
+            maxTokens: source.maxTokens,
+            reasoningEffort: id == 'thinking-3' ? 'medium' : null,
+          );
+        })
+        .toList(growable: false);
   }
 
   static AiModelProfile byId(String id, {List<AiModelProfile>? profiles}) {

@@ -346,7 +346,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                   icon: Icon(
                     interruptEnabled
                         ? Icons.graphic_eq_rounded
-                        : Icons.graphic_eq_outlined,
+                        : Icons.graphic_eq,
                   ),
                 ),
                 IconButton(
@@ -455,7 +455,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                           ? Icons.hourglass_top_rounded
                           : screenAnalysisEnabled
                           ? Icons.screen_share_rounded
-                          : Icons.screen_share_outlined,
+                          : Icons.screen_share,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -473,7 +473,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                     icon: Icon(
                       cameraAttached
                           ? Icons.photo_camera_rounded
-                          : Icons.photo_camera_outlined,
+                          : Icons.photo_camera,
                     ),
                   ),
                 ],

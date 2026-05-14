@@ -16,7 +16,8 @@ class ParityStorage {
       storage.setString(WebStorageKeys.aiMode, mode);
 
   Future<String> getUltraPowerLevel({String fallback = 'ultra'}) async {
-    return await storage.getString(WebStorageKeys.oaUltraPowerLevel) ?? fallback;
+    return await storage.getString(WebStorageKeys.oaUltraPowerLevel) ??
+        fallback;
   }
 
   Future<void> setUltraPowerLevel(String level) =>
@@ -34,7 +35,8 @@ class ParityStorage {
   }
 
   Future<String> getImageMode({String fallback = 'fast'}) async {
-    return await storage.getString(WebStorageKeys.tempChatImageModel) ?? fallback;
+    return await storage.getString(WebStorageKeys.tempChatImageModel) ??
+        fallback;
   }
 
   Future<void> setImageMode(String imageMode) =>

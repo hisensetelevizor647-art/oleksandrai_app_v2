@@ -51,7 +51,7 @@ class _LearnScreenState extends State<LearnScreen> {
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
+            icon: Icon(Icons.folder_rounded),
             selectedIcon: Icon(Icons.folder_rounded),
             label: 'Files',
           ),
@@ -61,7 +61,7 @@ class _LearnScreenState extends State<LearnScreen> {
             label: 'Chat',
           ),
           NavigationDestination(
-            icon: Icon(Icons.science_outlined),
+            icon: Icon(Icons.science_rounded),
             selectedIcon: Icon(Icons.science_rounded),
             label: 'Studio',
           ),
@@ -104,7 +104,7 @@ class _FilesTab extends StatelessWidget {
                   ...files.map(
                     (file) => ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.description_outlined),
+                      leading: const Icon(Icons.description_rounded),
                       title: Text(file.name),
                       subtitle: Text('${file.size} bytes'),
                     ),

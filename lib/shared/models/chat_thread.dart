@@ -86,10 +86,7 @@ class ChatThread {
 }
 
 class ChatThreadsState {
-  const ChatThreadsState({
-    required this.activeThreadId,
-    required this.threads,
-  });
+  const ChatThreadsState({required this.activeThreadId, required this.threads});
 
   final String activeThreadId;
   final List<ChatThread> threads;

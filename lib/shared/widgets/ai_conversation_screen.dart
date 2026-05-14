@@ -786,17 +786,17 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
+                leading: const Icon(Icons.photo_camera_rounded),
                 title: const Text('Camera'),
                 onTap: () => Navigator.of(context).pop('camera'),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
+                leading: const Icon(Icons.photo_library_rounded),
                 title: const Text('Gallery'),
                 onTap: () => Navigator.of(context).pop('gallery'),
               ),
               ListTile(
-                leading: const Icon(Icons.folder_outlined),
+                leading: const Icon(Icons.folder_rounded),
                 title: const Text('Files'),
                 onTap: () => Navigator.of(context).pop('files'),
               ),
@@ -804,8 +804,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 ListTile(
                   leading: Icon(
                     imageModeEnabled
-                        ? Icons.image_not_supported_outlined
-                        : Icons.image_search_outlined,
+                        ? Icons.image_not_supported_rounded
+                        : Icons.image_search_rounded,
                   ),
                   title: Text(
                     imageModeEnabled
@@ -835,14 +835,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                       Navigator.of(context).pop('open_interactive_tests'),
                 ),
               ListTile(
-                leading: const Icon(Icons.hub_outlined),
+                leading: const Icon(Icons.hub_rounded),
                 title: const Text('Connectors'),
                 subtitle: const Text('Choose connector and authorize'),
                 onTap: () =>
                     Navigator.of(context).pop(openConnectorsMenuAction),
               ),
               ListTile(
-                leading: const Icon(Icons.widgets_outlined),
+                leading: const Icon(Icons.widgets_rounded),
                 title: const Text('Widgets'),
                 subtitle: const Text('Open widgets section'),
                 onTap: () =>
@@ -1463,7 +1463,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   leading: Icon(
                     compareModeEnabled && profile.id == compareModelId
                         ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
+                        : Icons.circle,
                   ),
                   title: Text(profile.displayName),
                   subtitle: Text(profile.id),
@@ -2520,7 +2520,7 @@ class _ComposerPanel extends StatelessWidget {
                   return InputChip(
                     avatar: Icon(
                       item.isImage
-                          ? Icons.image_outlined
+                          ? Icons.image_rounded
                           : Icons.attach_file_rounded,
                     ),
                     label: Text(item.name, overflow: TextOverflow.ellipsis),
@@ -2706,7 +2706,7 @@ class _MessageCard extends StatelessWidget {
                       ? Icons.bookmark_rounded
                       : (isResumePoint
                             ? Icons.bookmark_border_rounded
-                            : Icons.bookmark_add_outlined),
+                            : Icons.bookmark_add_rounded),
                   size: 18,
                 ),
               ),
@@ -2723,8 +2723,8 @@ class _MessageCard extends StatelessWidget {
                   isCurrentSnapshotPoint
                       ? Icons.auto_awesome_rounded
                       : (isSnapshotPoint
-                            ? Icons.auto_awesome_outlined
-                            : Icons.auto_fix_high_outlined),
+                            ? Icons.auto_awesome_rounded
+                            : Icons.auto_fix_high_rounded),
                   size: 18,
                 ),
               ),
@@ -2773,7 +2773,7 @@ class _MessageCard extends StatelessWidget {
                               context,
                             ).colorScheme.surfaceContainerHigh,
                           ),
-                          child: const Icon(Icons.broken_image_outlined),
+                          child: const Icon(Icons.broken_image_rounded),
                         ),
                       ),
                     ),
@@ -2829,7 +2829,7 @@ class _MessageCard extends StatelessWidget {
                   tooltip: 'Edit',
                   visualDensity: VisualDensity.compact,
                   onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  icon: const Icon(Icons.edit_rounded, size: 18),
                 ),
               if (onRegenerate != null)
                 IconButton(
@@ -2987,7 +2987,7 @@ class _MessageCard extends StatelessWidget {
                 url,
                 fit: BoxFit.contain,
                 errorBuilder: (context) =>
-                    const Icon(Icons.broken_image_outlined, size: 48),
+                    const Icon(Icons.broken_image_rounded, size: 48),
               ),
             ),
           ),

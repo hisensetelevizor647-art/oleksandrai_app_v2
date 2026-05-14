@@ -28,16 +28,19 @@ class UiElementLogicRecord {
       action: (json['action'] ?? '').toString(),
       stateBefore: (json['stateBefore'] ?? '').toString(),
       stateAfter: (json['stateAfter'] ?? '').toString(),
-      storageKeys: (json['storageKeys'] as List?)
+      storageKeys:
+          (json['storageKeys'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
-      apiCalls: (json['apiCalls'] as List?)
+      apiCalls:
+          (json['apiCalls'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],
       flutterTarget: (json['flutterTarget'] ?? '').toString(),
-      edgeCases: (json['edgeCases'] as List?)
+      edgeCases:
+          (json['edgeCases'] as List?)
               ?.map((item) => item.toString())
               .toList(growable: false) ??
           const <String>[],

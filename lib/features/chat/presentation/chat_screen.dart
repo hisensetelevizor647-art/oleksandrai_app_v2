@@ -17,19 +17,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    ref.listenManual<AsyncValue<List<AppMessage>>>(
-      chatMessageStoreProvider,
-      (_, next) async {
-        final messages = next.value;
-        if (messages == null) {
-          return;
-        }
-        await ref.read(chatThreadsProvider.notifier).syncFromActiveMessages(
-          messages,
-        );
-      },
-      fireImmediately: true,
-    );
+    ref.listenManual<AsyncValue<List<AppMessage>>>(chatMessageStoreProvider, (
+      _,
+      next,
+    ) async {
+      final messages = next.value;
+      if (messages == null) {
+        return;
+      }
+      await ref
+          .read(chatThreadsProvider.notifier)
+          .syncFromActiveMessages(messages);
+    }, fireImmediately: true);
   }
 
   @override

@@ -93,9 +93,10 @@ class ModeRouter {
     final profile = profiles[normalized] ?? profiles['pro-3'];
 
     if (normalized == 'ultra-3') {
-      final selectedPower = manifest.modeRouting.openRouterPower.containsKey(
-        context.ultraPowerLevel,
-      )
+      final selectedPower =
+          manifest.modeRouting.openRouterPower.containsKey(
+            context.ultraPowerLevel,
+          )
           ? context.ultraPowerLevel
           : 'ultra';
       final model =
@@ -118,10 +119,9 @@ class ModeRouter {
         provider: RouteProvider.openrouter,
         endpointKey: 'openRouterChat',
         providerKey: 'openrouter',
-        model:
-            manifest.modeRouting.openRouterDesignModel.isNotEmpty
-                ? manifest.modeRouting.openRouterDesignModel
-                : 'nousresearch/hermes-3-llama-3.1-405b:free',
+        model: manifest.modeRouting.openRouterDesignModel.isNotEmpty
+            ? manifest.modeRouting.openRouterDesignModel
+            : 'nousresearch/hermes-3-llama-3.1-405b:free',
         temperature: 0.6,
         maxTokens: 8192,
       );
@@ -147,7 +147,9 @@ class ModeRouter {
       );
     }
 
-    if (normalized == 'pro' || normalized == 'flash' || normalized == 'thinking') {
+    if (normalized == 'pro' ||
+        normalized == 'flash' ||
+        normalized == 'thinking') {
       final mappedModel =
           manifest.modeRouting.pollinationsModelRouting[normalized] ??
           profile?.model ??
@@ -178,11 +180,16 @@ class ModeRouter {
     return resolveChatRoute('pro-3', context);
   }
 
-  ImageRoute resolveImageRoute(String imageModel, {bool preferHypereal = false}) {
-    final normalized = manifest.modeRouting.imageModelMap.containsKey(imageModel)
+  ImageRoute resolveImageRoute(
+    String imageModel, {
+    bool preferHypereal = false,
+  }) {
+    final normalized =
+        manifest.modeRouting.imageModelMap.containsKey(imageModel)
         ? imageModel
         : 'fast';
-    final model = manifest.modeRouting.imageModelMap[normalized] ??
+    final model =
+        manifest.modeRouting.imageModelMap[normalized] ??
         'black-forest-labs/FLUX.1-schnell';
 
     if (preferHypereal || normalized == 'ultra') {
@@ -226,7 +233,9 @@ class ModeRouter {
   ModeBehavior resolveModeBehavior(String mode) {
     final normalized = mode.toLowerCase();
     final modeData = manifest.modeBehavior[normalized];
-    final modeMap = modeData is Map ? modeData.cast<String, dynamic>() : const <String, dynamic>{};
+    final modeMap = modeData is Map
+        ? modeData.cast<String, dynamic>()
+        : const <String, dynamic>{};
     final actions = manifest.actionHandlers.entries
         .where((entry) => entry.key.toLowerCase().contains(normalized))
         .expand((entry) => entry.value)

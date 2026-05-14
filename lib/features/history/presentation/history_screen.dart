@@ -311,7 +311,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.create_new_folder_outlined),
+                leading: const Icon(Icons.create_new_folder),
                 title: const Text('Create new folder'),
                 onTap: () => Navigator.of(sheetContext).pop('__create__'),
               ),
@@ -600,7 +600,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     IconButton(
                       tooltip: 'Create folder',
                       onPressed: _createFolderFlow,
-                      icon: const Icon(Icons.create_new_folder_outlined),
+                      icon: const Icon(Icons.create_new_folder),
                     ),
                   ],
                 ),
@@ -976,7 +976,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             title: '${thread.title} (${message.role})',
             snippet: _snippetForQuery(message.content, normalizedQuery),
             route: '/chat',
-            leadingIcon: Icons.message_outlined,
+            leadingIcon: Icons.message_rounded,
             threadId: thread.id,
             timestamp: message.timestamp,
           ),

@@ -188,7 +188,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.dashboard_customize_outlined),
+                      icon: const Icon(Icons.dashboard_customize_rounded),
                       label: const Text('Quick tile'),
                     ),
                   ],
