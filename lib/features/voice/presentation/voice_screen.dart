@@ -9,7 +9,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
+import '../../../core/prompts/company_prompts.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class VoiceScreen extends ConsumerStatefulWidget {
@@ -283,6 +285,9 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         profiles: ref.read(modelProfilesProvider),
       );
       final imagePayload = screenshotImageBase64 ?? cameraImageBase64;
+      final custom = await ref
+          .read(appStorageProvider)
+          .getString(WebStorageKeys.customSystemPrompt);
       final prompt =
           '$text\n\nVoice settings:\nsubtitles=$subtitlesEnabled\nscreen_analysis=$screenAnalysisEnabled\ncamera_attached=$cameraAttached';
       final reply = await ref
@@ -292,12 +297,11 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             prompt: prompt,
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
-            systemPrompt:
-                'You are OleksandrAi, created by OleksandrCorp. '
-                'Keep responses concise and conversational. '
-                'If the user asks your name or identity, answer that you are OleksandrAi created by OleksandrCorp. '
-                'If the user asks who created you, answer exactly: '
-                '"Every OleksandrAi model is created by OleksandrCorp."',
+            systemPrompt: CompanyPrompts.compose(
+              basePrompt:
+                  'Keep responses concise and conversational in voice mode.',
+              userInstruction: custom,
+            ),
             imageBase64: imagePayload,
           );
 

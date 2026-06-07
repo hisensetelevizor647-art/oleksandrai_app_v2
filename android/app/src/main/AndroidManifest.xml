@@ -75,6 +75,9 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|microphone" />
         <service
+            android:name=".OverlayPromptService"
+            android:exported="false" />
+        <service
             android:name=".OleksandrAiQuickTileService"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true"
@@ -134,6 +137,10 @@
         </intent>
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 </manifest>

@@ -2,6 +2,8 @@ abstract interface class AssistantIntegrationService {
   Future<bool> requestAssistantRole();
   Future<bool> requestOverlayPermission();
   Future<void> openOverlayPrompt();
+  Future<bool> startOverlayAssistant();
+  Future<void> stopOverlayAssistant();
   Future<bool> updateLiveStatus({
     required String source,
     required String mode,

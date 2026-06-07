@@ -9,6 +9,7 @@ enum AppMode {
   history,
   code,
   learn,
+  test,
   voice,
   alexander,
   settings,
@@ -33,6 +34,8 @@ extension AppModeX on AppMode {
         return '/code';
       case AppMode.learn:
         return '/learn';
+      case AppMode.test:
+        return '/test';
       case AppMode.voice:
         return '/voice';
       case AppMode.alexander:
@@ -60,6 +63,8 @@ extension AppModeX on AppMode {
         return 'Code Studio';
       case AppMode.learn:
         return 'Learn';
+      case AppMode.test:
+        return 'Oleksandr Test';
       case AppMode.voice:
         return 'Voice';
       case AppMode.alexander:
@@ -86,13 +91,15 @@ extension AppModeX on AppMode {
       case AppMode.code:
         return CupertinoIcons.chevron_left_slash_chevron_right;
       case AppMode.learn:
+        return CupertinoIcons.book;
+      case AppMode.test:
         return CupertinoIcons.checkmark_seal;
       case AppMode.voice:
         return CupertinoIcons.waveform;
       case AppMode.alexander:
         return CupertinoIcons.link;
       case AppMode.settings:
-        return CupertinoIcons.slider_horizontal_3;
+        return CupertinoIcons.gear;
     }
   }
 
@@ -113,13 +120,15 @@ extension AppModeX on AppMode {
       case AppMode.code:
         return CupertinoIcons.chevron_left_slash_chevron_right;
       case AppMode.learn:
+        return CupertinoIcons.book_fill;
+      case AppMode.test:
         return CupertinoIcons.checkmark_seal_fill;
       case AppMode.voice:
         return CupertinoIcons.waveform;
       case AppMode.alexander:
         return CupertinoIcons.link_circle_fill;
       case AppMode.settings:
-        return CupertinoIcons.slider_horizontal_3;
+        return CupertinoIcons.gear_solid;
     }
   }
 
@@ -132,6 +141,7 @@ extension AppModeX on AppMode {
     AppMode.history,
     AppMode.code,
     AppMode.learn,
+    AppMode.test,
     AppMode.voice,
     AppMode.alexander,
     AppMode.settings,

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../interfaces/ai_provider_client.dart';
 import '../models/ai_model_profile.dart';
+import '../prompts/company_prompts.dart';
 import '../routing/mode_router.dart';
 import 'retrying_http_client.dart';
 
@@ -38,6 +39,9 @@ class UnifiedAiProviderClient implements AiProviderClient {
       preferredMode: profile.id,
       ultraPowerLevel: ultraPowerLevel,
     );
+    final effectiveSystemPrompt = CompanyPrompts.compose(
+      basePrompt: systemPrompt,
+    );
 
     Object? lastError;
     for (final route in candidateRoutes) {
@@ -47,7 +51,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
           final response = await _sendGemini(
             prompt: mergedPrompt,
             modelName: route.model,
-            systemPrompt: systemPrompt,
+            systemPrompt: effectiveSystemPrompt,
             cancelToken: cancelToken,
           );
           if (onChunk != null && response.isNotEmpty) {
@@ -65,6 +69,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
           temperature: route.temperature,
           maxTokens: route.maxTokens,
           reasoningEffort: route.reasoningEffort,
+          systemPrompt: effectiveSystemPrompt,
           cancelToken: cancelToken,
           onChunk: onChunk == null
               ? null
@@ -391,14 +396,20 @@ class UnifiedAiProviderClient implements AiProviderClient {
     required double temperature,
     required int maxTokens,
     String? reasoningEffort,
+    String? systemPrompt,
     CancelToken? cancelToken,
     void Function(String chunk)? onChunk,
     Map<String, String> extraHeaders = const {},
   }) async {
     final apiKey = getApiKey(providerKey);
     final endpoint = _resolveOpenAiCompatEndpoint(endpointKey);
+    final effectiveSystemPrompt = CompanyPrompts.compose(
+      basePrompt: systemPrompt,
+    );
 
     final messages = <Map<String, String>>[
+      if (effectiveSystemPrompt.isNotEmpty)
+        {'role': 'system', 'content': effectiveSystemPrompt},
       ...history,
       {'role': 'user', 'content': prompt},
     ];

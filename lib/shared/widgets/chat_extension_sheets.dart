@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/web_storage_keys.dart';
 import '../../core/models/ai_model_profile.dart';
+import '../../core/prompts/company_prompts.dart';
 import '../providers/app_bootstrap_provider.dart';
 
 class CodeStudioSheet extends StatefulWidget {
@@ -309,6 +311,9 @@ class _InteractiveTestsSheetState extends ConsumerState<InteractiveTestsSheet> {
         ref.read(selectedModelProvider),
         profiles: ref.read(modelProfilesProvider),
       );
+      final custom = await ref
+          .read(appStorageProvider)
+          .getString(WebStorageKeys.customSystemPrompt);
       final response = await ref
           .read(aiProviderClientProvider)
           .sendChat(
@@ -320,8 +325,11 @@ class _InteractiveTestsSheetState extends ConsumerState<InteractiveTestsSheet> {
                 'No markdown.\n\nContent:\n$source',
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
-            systemPrompt:
-                'You are OleksandrAi test generator. Return only strict JSON array.',
+            systemPrompt: CompanyPrompts.compose(
+              basePrompt:
+                  'You are OleksandrAi test generator. Return only strict JSON array.',
+              userInstruction: custom,
+            ),
           );
 
       final parsed = _parseQuestions(response);

@@ -326,7 +326,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Custom instruction'),
+                const Text('Custom instructions'),
+                const SizedBox(height: 8),
+                const Text(
+                  'These instructions are appended after OleksandrCorp company rules.',
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: customInstructionController,

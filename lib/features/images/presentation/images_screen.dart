@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -323,7 +322,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
         type: FileType.custom,
         allowedExtensions: [extension],
         bytes: (Platform.isAndroid || Platform.isIOS)
-            ? Uint8List.fromList(bytes)
+            ? base64Decode(base64Encode(bytes)) as dynamic
             : null,
       );
       if (path == null) {
@@ -483,162 +482,25 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              TextField(
-                controller: promptController,
-                minLines: 1,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Describe image you want to generate...',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: selectedAspect,
-                      decoration: const InputDecoration(labelText: 'Aspect'),
-                      items: const [
-                        DropdownMenuItem(value: '1:1', child: Text('1:1')),
-                        DropdownMenuItem(value: '16:9', child: Text('16:9')),
-                        DropdownMenuItem(value: '9:16', child: Text('9:16')),
-                        DropdownMenuItem(value: '4:3', child: Text('4:3')),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => selectedAspect = value);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey('image-model-$safeImageMode'),
-                      initialValue: safeImageMode,
-                      decoration: const InputDecoration(labelText: 'Model'),
-                      items: imageModeOptions
-                          .map(
-                            (mode) => DropdownMenuItem(
-                              value: mode,
-                              child: Text(mode),
-                            ),
-                          )
-                          .toList(growable: false),
-                      onChanged: (value) {
-                        if (value == null) {
-                          return;
-                        }
-                        ref.read(selectedImageModelProvider.notifier).state =
-                            value;
-                        ref.read(parityStorageProvider).setImageMode(value);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: selectedStyle.isEmpty
-                          ? null
-                          : selectedStyle,
-                      decoration: const InputDecoration(labelText: 'Style'),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('Default'),
-                        ),
-                        ...styles.map(
-                          (style) => DropdownMenuItem(
-                            value: style,
-                            child: Text(style),
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) => setState(() {
-                        selectedStyle = value ?? '';
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: selectedRotation,
-                decoration: const InputDecoration(labelText: 'Rotation'),
-                items: const [
-                  DropdownMenuItem(value: '0 deg', child: Text('0 deg')),
-                  DropdownMenuItem(value: '90 deg', child: Text('90 deg')),
-                  DropdownMenuItem(value: '180 deg', child: Text('180 deg')),
-                  DropdownMenuItem(value: '270 deg', child: Text('270 deg')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => selectedRotation = value);
-                  }
-                },
-              ),
-              if (attachments.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 42,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: attachments.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final item = attachments[index];
-                      return InputChip(
-                        label: Text(item.name),
-                        avatar: Icon(
-                          item.isImage
-                              ? Icons.image_rounded
-                              : Icons.attach_file_rounded,
-                          size: 16,
-                        ),
-                        onDeleted: () {
-                          final next = [...attachments]..removeAt(index);
-                          setState(() => attachments = next);
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: _openAttachmentPicker,
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                  IconButton(
-                    onPressed: () => context.push('/voice'),
-                    icon: const Icon(Icons.graphic_eq_rounded),
-                  ),
-                  const Spacer(),
-                  if (loading)
-                    IconButton.filled(
-                      onPressed: _stopGeneration,
-                      icon: const Icon(Icons.stop_rounded),
-                    )
-                  else
-                    IconButton.filled(
-                      onPressed: _generate,
-                      icon: const Icon(Icons.send_rounded),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
         Expanded(
           child: history.isEmpty
-              ? const Center(child: Text('No generated images yet.'))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipOval(
+                        child: Image.asset(
+                          'assets/branding/logo_square.png',
+                          width: 58,
+                          height: 58,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('Describe an image to generate.'),
+                    ],
+                  ),
+                )
               : GridView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: history.length,
@@ -671,6 +533,34 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                     );
                   },
                 ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+          child: _ImagePromptPanel(
+            controller: promptController,
+            attachments: attachments,
+            selectedAspect: selectedAspect,
+            selectedStyle: selectedStyle,
+            selectedRotation: selectedRotation,
+            selectedModel: safeImageMode,
+            styles: styles,
+            models: imageModeOptions,
+            loading: loading,
+            onAttach: _openAttachmentPicker,
+            onRemoveAttachment: (index) {
+              final next = [...attachments]..removeAt(index);
+              setState(() => attachments = next);
+            },
+            onAspect: (value) => setState(() => selectedAspect = value),
+            onStyle: (value) => setState(() => selectedStyle = value),
+            onRotation: (value) => setState(() => selectedRotation = value),
+            onModel: (value) {
+              ref.read(selectedImageModelProvider.notifier).state = value;
+              ref.read(parityStorageProvider).setImageMode(value);
+            },
+            onGenerate: _generate,
+            onStop: _stopGeneration,
+          ),
         ),
       ],
     );
@@ -813,6 +703,235 @@ class _DecodedDataImage {
 
   final List<int> bytes;
   final String extension;
+}
+
+class _ImagePromptPanel extends StatelessWidget {
+  const _ImagePromptPanel({
+    required this.controller,
+    required this.attachments,
+    required this.selectedAspect,
+    required this.selectedStyle,
+    required this.selectedRotation,
+    required this.selectedModel,
+    required this.styles,
+    required this.models,
+    required this.loading,
+    required this.onAttach,
+    required this.onRemoveAttachment,
+    required this.onAspect,
+    required this.onStyle,
+    required this.onRotation,
+    required this.onModel,
+    required this.onGenerate,
+    required this.onStop,
+  });
+
+  final TextEditingController controller;
+  final List<_AttachedAsset> attachments;
+  final String selectedAspect;
+  final String selectedStyle;
+  final String selectedRotation;
+  final String selectedModel;
+  final List<String> styles;
+  final List<String> models;
+  final bool loading;
+  final Future<void> Function() onAttach;
+  final ValueChanged<int> onRemoveAttachment;
+  final ValueChanged<String> onAspect;
+  final ValueChanged<String> onStyle;
+  final ValueChanged<String> onRotation;
+  final ValueChanged<String> onModel;
+  final Future<void> Function() onGenerate;
+  final void Function() onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .55)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: controller,
+            minLines: 1,
+            maxLines: 5,
+            decoration: const InputDecoration.collapsed(
+              hintText: 'Describe image you want to generate...',
+            ),
+          ),
+          if (attachments.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 42,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: attachments.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final item = attachments[index];
+                  return InputChip(
+                    label: Text(item.name),
+                    avatar: Icon(
+                      item.isImage
+                          ? CupertinoIcons.photo
+                          : CupertinoIcons.paperclip,
+                      size: 16,
+                    ),
+                    onDeleted: () => onRemoveAttachment(index),
+                  );
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _ImageOptionChip(
+                  icon: CupertinoIcons.slider_horizontal_3,
+                  label: selectedModel,
+                  onTap: () => _pickOption(
+                    context: context,
+                    title: 'Image model',
+                    values: models,
+                    current: selectedModel,
+                    onPick: onModel,
+                  ),
+                ),
+                _ImageOptionChip(
+                  icon: CupertinoIcons.rectangle_3_offgrid,
+                  label: selectedAspect,
+                  onTap: () => _pickOption(
+                    context: context,
+                    title: 'Aspect ratio',
+                    values: const ['1:1', '16:9', '9:16', '4:3'],
+                    current: selectedAspect,
+                    onPick: onAspect,
+                  ),
+                ),
+                _ImageOptionChip(
+                  icon: CupertinoIcons.paintbrush,
+                  label: selectedStyle.isEmpty ? 'Default' : selectedStyle,
+                  onTap: () => _pickOption(
+                    context: context,
+                    title: 'Style',
+                    values: ['', ...styles],
+                    current: selectedStyle,
+                    onPick: onStyle,
+                    emptyLabel: 'Default',
+                  ),
+                ),
+                _ImageOptionChip(
+                  icon: CupertinoIcons.rotate_right,
+                  label: selectedRotation,
+                  onTap: () => _pickOption(
+                    context: context,
+                    title: 'Rotation',
+                    values: const ['0 deg', '90 deg', '180 deg', '270 deg'],
+                    current: selectedRotation,
+                    onPick: onRotation,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Attach',
+                onPressed: loading ? null : onAttach,
+                icon: const Icon(CupertinoIcons.plus),
+              ),
+              IconButton(
+                tooltip: 'Mic',
+                onPressed: () {},
+                icon: const Icon(CupertinoIcons.mic),
+              ),
+              const Spacer(),
+              IconButton.filled(
+                tooltip: loading ? 'Stop' : 'Generate',
+                onPressed: loading ? onStop : onGenerate,
+                icon: Icon(
+                  loading
+                      ? CupertinoIcons.stop_fill
+                      : CupertinoIcons.paperplane_fill,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Future<void> _pickOption({
+    required BuildContext context,
+    required String title,
+    required List<String> values,
+    required String current,
+    required ValueChanged<String> onPick,
+    String emptyLabel = '',
+  }) async {
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(title)),
+            ...values.map(
+              (item) => ListTile(
+                leading: Icon(
+                  item == current
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.circle,
+                ),
+                title: Text(item.isEmpty ? emptyLabel : item),
+                onTap: () => Navigator.of(context).pop(item),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (value != null) {
+      onPick(value);
+    }
+  }
+}
+
+class _ImageOptionChip extends StatelessWidget {
+  const _ImageOptionChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final void Function() onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ActionChip(
+        avatar: Icon(icon, size: 16),
+        label: Text(label),
+        onPressed: onTap,
+      ),
+    );
+  }
 }
 
 class _SmartImage extends StatelessWidget {

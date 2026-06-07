@@ -22,6 +22,7 @@ import '../../core/constants/web_storage_keys.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/enums/prompt_action_state.dart';
 import '../../core/models/ai_model_profile.dart';
+import '../../core/prompts/company_prompts.dart';
 import '../../core/utils/external_link_launcher.dart';
 import '../../shared/models/app_message.dart';
 import '../../shared/models/chat_thread.dart';
@@ -31,7 +32,6 @@ import '../../shared/providers/message_store_provider.dart';
 import '../../shared/providers/chat_timeline_provider.dart';
 import '../../shared/providers/chat_threads_provider.dart';
 import 'chat_extension_sheets.dart';
-import 'neural_spark_icon.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
   const AiConversationScreen({
@@ -132,8 +132,6 @@ class _AutoRouteDecision {
 }
 
 class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
-  static const String _creatorAttributionReply =
-      'Every OleksandrAi model is created by OleksandrCorp.';
   static const String _privacyPolicyVersion = 'oa_privacy_policy_v2_2026_05';
 
   final inputController = TextEditingController();
@@ -142,9 +140,11 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   final imagePicker = ImagePicker();
   final speech = SpeechToText();
   final uuid = const Uuid();
+  AppLifecycleListener? appLifecycleListener;
 
   bool sending = false;
   bool imageModeEnabled = false;
+  bool searchModeEnabled = false;
   String? editingMessageId;
   String? regeneratingAssistantId;
   List<_PickedAttachment> attachments = const [];
@@ -177,6 +177,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   @override
   void initState() {
     super.initState();
+    appLifecycleListener = AppLifecycleListener(
+      onResume: _consumePendingAssistantIntent,
+    );
     _loadTemplates();
     inputController.addListener(_onInputChanged);
     _consumePendingAssistantIntent();
@@ -184,6 +187,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
   @override
   void dispose() {
+    appLifecycleListener?.dispose();
     inputController.removeListener(_onInputChanged);
     activeCancelToken?.cancel('dispose');
     thinkingTimer?.cancel();
@@ -279,7 +283,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final authUser = ref.watch(authUserProvider);
     final isMobile = MediaQuery.sizeOf(context).width < 740;
     final greetingName =
-        _firstDisplayName(authUser?.displayName) ?? 'Олександр';
+        _firstDisplayName(authUser?.displayName) ??
+        authUser?.initial ??
+        'friend';
 
     final sessionMode = widget.enableTemporaryChat
         ? ref.watch(chatSessionModeProvider)
@@ -318,6 +324,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         ? temporaryMessages
         : persistentMessages;
     final activeThreadId = threadsState.activeThreadId;
+    final activeThread = threadsState.threads.cast<ChatThread?>().firstWhere(
+      (thread) => thread?.id == activeThreadId,
+      orElse: () => null,
+    );
+    final hasActiveThreadContent =
+        activeThreadId.isNotEmpty &&
+        ((activeThread?.preview.trim().isNotEmpty ?? false) ||
+            persistentMessages.isNotEmpty);
     _syncTimelineThreadIds(threadsState.threads);
     final requestPointIds = activeThreadId.isEmpty
         ? const <String>[]
@@ -348,6 +362,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     final screen = Column(
       children: [
+        if (isMobile && widget.enableTemporaryChat)
+          _ChatMobileTopActions(
+            showTemporary: !hasActiveThreadContent,
+            sessionMode: sessionMode,
+            onTemporaryChat: _startTemporaryChatFromTop,
+            onNewChat: _startNewChatFromTop,
+            onWidgets: () => context.go('/widgets'),
+          ),
         Expanded(
           child: messagesAsync.when(
             data: (_) {
@@ -445,18 +467,16 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   ),
                   if (jumpPointId != null)
                     Positioned(
-                      right: 12,
-                      bottom: 10,
-                      child: FloatingActionButton.small(
-                        heroTag: 'resume-point-jump-${widget.title}',
-                        onPressed: () => _jumpToMessage(
-                          messageId: jumpPointId,
-                          inMessages: activeMessages,
-                        ),
-                        child: Icon(
-                          currentSnapshotPointId != null
-                              ? CupertinoIcons.sparkles
-                              : CupertinoIcons.arrow_up_left_arrow_down_right,
+                      right: 4,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _TimelineJumpHandle(
+                          onPressed: () => _jumpToMessage(
+                            messageId: jumpPointId,
+                            inMessages: activeMessages,
+                          ),
+                          active: currentSnapshotPointId != null,
                         ),
                       ),
                     ),
@@ -517,6 +537,33 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   ),
                   TextButton(
                     onPressed: () => setState(() => imageModeEnabled = false),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (searchModeEnabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(
+                  context,
+                ).colorScheme.primaryContainer.withValues(alpha: 0.38),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Row(
+                children: [
+                  const Icon(CupertinoIcons.search, size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Search mode: facts with source links'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => searchModeEnabled = false),
                     child: const Text('Close'),
                   ),
                 ],
@@ -593,11 +640,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                             seconds: inlineMicSeconds,
                             cameraLive: voiceCameraLive,
                             screenLive: voiceScreenLive,
-                            onClose: () => setState(() {
-                              voicePanelOpen = false;
-                              voiceCameraLive = false;
-                              voiceScreenLive = false;
-                            }),
+                            onClose: _closeVoicePanel,
                             onMicTap: _toggleInlineMic,
                             onCameraTap: _toggleVoiceCameraLive,
                             onScreenTap: _toggleVoiceScreenLive,
@@ -619,6 +662,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                             onActionPressed: () {
                               if (actionState == PromptActionState.mic) {
                                 setState(() => voicePanelOpen = true);
+                                if (!inlineMicListening) {
+                                  return _toggleInlineMic();
+                                }
                                 return Future<void>.value();
                               }
                               return _handlePrimaryAction(actionState);
@@ -681,21 +727,33 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return screen;
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white,
-            Colors.white,
-            Colors.lightBlue.shade50,
-            Colors.lightBlueAccent,
-          ],
-          stops: [0, .54, .78, 1],
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: widget.enableTemporaryChat
+          ? (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (velocity < -420) {
+                context.go('/widgets');
+              }
+            }
+          : null,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              scheme.surface,
+              scheme.surface,
+              scheme.primaryContainer.withValues(alpha: .36),
+              scheme.tertiaryContainer.withValues(alpha: .24),
+            ],
+            stops: const [0, .54, .78, 1],
+          ),
         ),
+        child: screen,
       ),
-      child: screen,
     );
   }
 
@@ -706,6 +764,48 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     }
     final first = raw.split(RegExp(r'\s+')).first.trim();
     return first.isEmpty ? null : first;
+  }
+
+  Future<void> _startTemporaryChatFromTop() async {
+    if (!widget.enableTemporaryChat) {
+      return;
+    }
+    ref.read(chatSessionModeProvider.notifier).state =
+        ChatSessionMode.temporary;
+    ref.read(chatResetCounterProvider.notifier).state++;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _startNewChatFromTop() async {
+    if (!widget.enableTemporaryChat) {
+      return;
+    }
+    ref.read(chatSessionModeProvider.notifier).state =
+        ChatSessionMode.persistent;
+    ref.read(chatResetCounterProvider.notifier).state++;
+    await ref.read(chatThreadsProvider.notifier).startNewThread();
+    if (mounted) {
+      context.go('/chat');
+    }
+  }
+
+  Future<void> _closeVoicePanel() async {
+    if (inlineMicListening) {
+      await speech.stop();
+      inlineMicTimer?.cancel();
+      await _clearLiveStatus();
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      inlineMicListening = false;
+      voicePanelOpen = false;
+      voiceCameraLive = false;
+      voiceScreenLive = false;
+    });
   }
 
   void _syncSessionMode(ChatSessionMode sessionMode) {
@@ -939,10 +1039,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
-    const openWidgetsSectionAction = 'open_widgets_section';
-    const toggleAutoRouteAction = 'toggle_auto_route';
-    final autoRoutingEnabled = ref.read(autoTaskRoutingEnabledProvider);
-
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -986,28 +1082,25 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 onTap: () => Navigator.of(context).pop('add_link'),
               ),
               ListTile(
-                leading: const Icon(CupertinoIcons.square_grid_2x2),
-                title: const Text('Widgets'),
-                subtitle: const Text('Open widgets section'),
-                onTap: () =>
-                    Navigator.of(context).pop(openWidgetsSectionAction),
-              ),
-              ListTile(
                 leading: Icon(
-                  autoRoutingEnabled
-                      ? CupertinoIcons.sparkles
-                      : CupertinoIcons.sparkles,
+                  searchModeEnabled
+                      ? CupertinoIcons.search_circle_fill
+                      : CupertinoIcons.search,
                 ),
                 title: Text(
-                  autoRoutingEnabled
-                      ? 'Disable auto-task router'
-                      : 'Enable auto-task router',
+                  searchModeEnabled
+                      ? 'Disable search mode'
+                      : 'Enable search mode',
                 ),
-                subtitle: const Text(
-                  'Auto-pick model and connector by task intent',
-                ),
-                onTap: () => Navigator.of(context).pop(toggleAutoRouteAction),
+                subtitle: const Text('Use web facts and source links'),
+                onTap: () => Navigator.of(context).pop('toggle_search_mode'),
               ),
+              if (widget.enableLearnShortcut)
+                ListTile(
+                  leading: const Icon(CupertinoIcons.book),
+                  title: const Text('Open Learn mode'),
+                  onTap: () => Navigator.of(context).pop('open_learn'),
+                ),
             ],
           ),
         );
@@ -1038,31 +1131,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       await _promptForLink();
       return;
     }
-    if (action == openWidgetsSectionAction) {
-      if (!mounted) {
-        return;
-      }
-      context.go('/widgets');
+    if (action == 'toggle_search_mode') {
+      setState(() => searchModeEnabled = !searchModeEnabled);
       return;
     }
-    if (action == toggleAutoRouteAction) {
-      final nextValue = !autoRoutingEnabled;
-      await setAutoTaskRoutingEnabled(ref, nextValue);
-      if (!mounted) {
-        return;
+    if (action == 'open_learn') {
+      if (mounted) {
+        context.go('/learn');
       }
-      if (!nextValue) {
-        setState(() => autoRouteSummary = null);
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            nextValue
-                ? 'Auto-task router enabled'
-                : 'Auto-task router disabled',
-          ),
-        ),
-      );
     }
   }
 
@@ -1943,6 +2019,34 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final firstImage = imageAttachments.isEmpty ? null : imageAttachments.first;
     var mergedPrompt = '$text$attachmentSummary';
     var connectorSystemInstruction = '';
+    if (searchModeEnabled) {
+      try {
+        final results = await aiClient.search(
+          query: text,
+          engine: ref.read(selectedSearchEngineProvider),
+          mode: 'web',
+        );
+        final webLines = results
+            .take(5)
+            .map((item) {
+              final title = (item['title'] ?? '').toString().trim();
+              final link = (item['link'] ?? '').toString().trim();
+              final snippet = (item['snippet'] ?? '').toString().trim();
+              return '- ${title.isEmpty ? 'Result' : title}\n'
+                  '  URL: ${link.isEmpty ? 'unavailable' : link}\n'
+                  '  Summary: ${snippet.length > 420 ? '${snippet.substring(0, 420)}...' : snippet}';
+            })
+            .join('\n');
+        if (webLines.trim().isNotEmpty) {
+          mergedPrompt =
+              '$mergedPrompt\n\n[web search results]\n$webLines\n\n'
+              'Use these results when relevant. Include source URLs in the answer.';
+        }
+      } catch (error) {
+        mergedPrompt =
+            '$mergedPrompt\n\n[web search results unavailable]\n$error';
+      }
+    }
     final activeConnector = findMcpConnectorById(activeConnectorId);
     if (activeConnector != null) {
       final cachedToken = (savedTokens?[activeConnector.id] ?? '').trim();
@@ -2000,10 +2104,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         }
       }
     }
-    final effectiveSystemPromptWithConnector =
-        connectorSystemInstruction.isEmpty
-        ? effectiveSystemPrompt
-        : '$effectiveSystemPrompt\n\n$connectorSystemInstruction';
+    final searchSystemInstruction = searchModeEnabled
+        ? 'Search mode is active. Answer with factual wording, cite source URLs from the provided web results, and say when a fact needs verification.'
+        : '';
+    final effectiveSystemPromptWithConnector = [
+      effectiveSystemPrompt,
+      if (connectorSystemInstruction.isNotEmpty) connectorSystemInstruction,
+      if (searchSystemInstruction.isNotEmpty) searchSystemInstruction,
+    ].join('\n\n');
 
     final liveMessages = await _readActiveMessages(sessionMode);
     final history = liveMessages
@@ -2057,7 +2165,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     try {
       if (_isCreatorAttributionPrompt(text)) {
-        streamed = _creatorAttributionReply;
+        streamed = CompanyPrompts.identityReply;
         await patchAssistantContent(streamed);
         if (!_isTemporarySession(sessionMode) && activeThreadId.isNotEmpty) {
           await _maybeRegisterAutoSnapshot(
@@ -2406,12 +2514,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   int _tokenSimilarityPercent(String a, String b) {
     final aTokens = a
         .toLowerCase()
-        .split(RegExp(r'[^a-z0-9ÃÂ°-Ã‘ÂÃ‘â€“Ã‘â€”Ã‘â€Ã’â€˜]+'))
+        .split(RegExp(r'[^a-z0-9а-яіїєґ]+', unicode: true))
         .where((token) => token.isNotEmpty)
         .toSet();
     final bTokens = b
         .toLowerCase()
-        .split(RegExp(r'[^a-z0-9ÃÂ°-Ã‘ÂÃ‘â€“Ã‘â€”Ã‘â€Ã’â€˜]+'))
+        .split(RegExp(r'[^a-z0-9а-яіїєґ]+', unicode: true))
         .where((token) => token.isNotEmpty)
         .toSet();
     if (aTokens.isEmpty || bTokens.isEmpty) {
@@ -2426,54 +2534,26 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   }
 
   bool _isCreatorAttributionPrompt(String value) {
-    final normalized = value.toLowerCase();
-    const triggers = <String>[
-      'who created you',
-      'who made you',
-      'who built you',
-      'what is your name',
-      'your name',
-      'who are you',
-      'ÑÐº Ñ‚ÐµÐ±Ðµ Ð·Ð²Ð°Ñ‚Ð¸',
-      'ÑÐº Ð²Ð°Ñ Ð·Ð²Ð°Ñ‚Ð¸',
-      'Ñ…Ñ‚Ð¾ Ñ‚Ð¸',
-      'Ñ…Ñ‚Ð¾ Ñ‚ÐµÐ±Ðµ ÑÑ‚Ð²Ð¾Ñ€Ð¸Ð²',
-      'Ñ…Ñ‚Ð¾ Ð²Ð°Ñ ÑÑ‚Ð²Ð¾Ñ€Ð¸Ð²',
-      'Ñ…Ñ‚Ð¾ Ñ‚ÐµÐ±Ðµ Ð·Ñ€Ð¾Ð±Ð¸Ð²',
-      'Ñ…Ñ‚Ð¾ ÑÑ‚Ð²Ð¾Ñ€Ð¸Ð² Ñ‚ÐµÐ±Ðµ',
-      'ÐºÐ¸Ð¼ ÑÑ‚Ð²Ð¾Ñ€ÐµÐ½Ð¸Ð¹',
-      'ÐºÐ¸Ð¼ Ñ‚Ð¸ ÑÑ‚Ð²Ð¾Ñ€ÐµÐ½Ð¸Ð¹',
-    ];
-    return triggers.any(normalized.contains);
+    return CompanyPrompts.isIdentityQuestion(value);
   }
 
   String _composeSystemPrompt({String? basePrompt, String? customPrompt}) {
-    final resolvedBase = (basePrompt ?? '').trim();
-    final resolvedCustom = (customPrompt ?? '').trim();
-    const identityRule =
-        'You are OleksandrAi, created by OleksandrCorp. '
-        'If the user asks your name or identity, answer that you are OleksandrAi created by OleksandrCorp. '
-        'If the user asks who created you, answer exactly: '
-        '"Every OleksandrAi model is created by OleksandrCorp."';
-
-    return [
-      if (resolvedBase.isNotEmpty) resolvedBase,
-      if (resolvedCustom.isNotEmpty)
-        'User custom instruction:\n$resolvedCustom',
-      identityRule,
-    ].join('\n\n');
+    return CompanyPrompts.compose(
+      basePrompt: basePrompt,
+      userInstruction: customPrompt,
+    );
   }
 
   String _privacyPolicyText(String language) {
     switch (language) {
       case 'uk':
-        return 'ÃÅ¸ÃÂ¾ÃÂ»Ã‘â€“Ã‘â€šÃÂ¸ÃÂºÃÂ° ÃÂºÃÂ¾ÃÂ½Ã‘â€žÃ‘â€“ÃÂ´ÃÂµÃÂ½Ã‘â€ Ã‘â€“ÃÂ¹ÃÂ½ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ OleksandrAi\n\n'
-            '1. ÃÅ¡ÃÂ¾ÃÂ¼ÃÂ¿ÃÂ°ÃÂ½Ã‘â€“Ã‘Â ÃÂ½ÃÂµ ÃÂ½ÃÂµÃ‘ÂÃÂµ ÃÂ²Ã‘â€“ÃÂ´ÃÂ¿ÃÂ¾ÃÂ²Ã‘â€“ÃÂ´ÃÂ°ÃÂ»Ã‘Å’ÃÂ½ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ ÃÂ·ÃÂ° ÃÂºÃÂ¾ÃÂ½Ã‘â€šÃÂµÃÂ½Ã‘â€š, Ã‘ÂÃÂºÃÂ¸ÃÂ¹ ÃÂ±Ã‘Æ’ÃÂ² ÃÂ·ÃÂ³ÃÂµÃÂ½ÃÂµÃ‘â‚¬ÃÂ¾ÃÂ²ÃÂ°ÃÂ½ÃÂ¸ÃÂ¹ Ã‘Ë†Ã‘â€šÃ‘Æ’Ã‘â€¡ÃÂ½ÃÂ¸ÃÂ¼ Ã‘â€“ÃÂ½Ã‘â€šÃÂµÃÂ»ÃÂµÃÂºÃ‘â€šÃÂ¾ÃÂ¼, '
-            'ÃÂ° Ã‘â€šÃÂ°ÃÂºÃÂ¾ÃÂ¶ ÃÂ·ÃÂ° ÃÂ¹ÃÂ¾ÃÂ³ÃÂ¾ ÃÂ²ÃÂ¸ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃÂ°ÃÂ½ÃÂ½Ã‘Â Ã‘Æ’ Ã‘Ë†ÃÂºÃ‘â€“ÃÂ´ÃÂ»ÃÂ¸ÃÂ²ÃÂ¸Ã‘â€¦ ÃÂ°ÃÂ±ÃÂ¾ Ã‘Ë†ÃÂ°ÃÂ½Ã‘â€šÃÂ°ÃÂ¶ÃÂ½ÃÂ¸Ã‘â€¦ Ã‘â€ Ã‘â€“ÃÂ»Ã‘ÂÃ‘â€¦.\n\n'
-            '2. ÃÅ¡ÃÂ¾ÃÂ¼ÃÂ¿ÃÂ°ÃÂ½Ã‘â€“Ã‘Â ÃÂ½ÃÂµ ÃÂ·ÃÂ±ÃÂµÃ‘â‚¬Ã‘â€“ÃÂ³ÃÂ°Ã‘â€ ÃÂ¾Ã‘ÂÃÂ¾ÃÂ±ÃÂ¸Ã‘ÂÃ‘â€šÃ‘â€“ ÃÂ´ÃÂ°ÃÂ½Ã‘â€“ ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ²ÃÂ°Ã‘â€¡ÃÂ°, ÃÂ¾ÃÂºÃ‘â‚¬Ã‘â€“ÃÂ¼ ÃÂ¿Ã‘â‚¬ÃÂ¾Ã‘â€žÃ‘â€“ÃÂ»Ã‘Å½ ÃÂ°ÃÂ²Ã‘â€šÃÂ¾Ã‘â‚¬ÃÂ¸ÃÂ·ÃÂ°Ã‘â€ Ã‘â€“Ã‘â€”.\n\n'
-            '3. Ãâ€™Ã‘ÂÃ‘â€“ Ã‘â€¡ÃÂ°Ã‘â€šÃÂ¸ ÃÂ·ÃÂ±ÃÂµÃ‘â‚¬Ã‘â€“ÃÂ³ÃÂ°Ã‘Å½Ã‘â€šÃ‘Å’Ã‘ÂÃ‘Â ÃÂ»ÃÂ¾ÃÂºÃÂ°ÃÂ»Ã‘Å’ÃÂ½ÃÂ¾ ÃÂ½ÃÂ° ÃÂ¿Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘â‚¬ÃÂ¾Ã‘â€”. Ãâ€ÃÂ¾Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ¿ ÃÂ´ÃÂ¾ ÃÂ½ÃÂ¸Ã‘â€¦ ÃÂ¼ÃÂ°Ã‘â€ ÃÂ»ÃÂ¸Ã‘Ë†ÃÂµ ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ²ÃÂ°Ã‘â€¡.\n\n'
-            '4. ÃÅ¡ÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘Æ’ÃÂ²ÃÂ°Ã‘â€¡ ÃÂ¼ÃÂ¾ÃÂ¶ÃÂµ ÃÂ¿ÃÂ¾ÃÂ´Ã‘â€“ÃÂ»ÃÂ¸Ã‘â€šÃÂ¸Ã‘ÂÃ‘Â Ã‘â€¡ÃÂ°Ã‘â€šÃÂ°ÃÂ¼ÃÂ¸ ÃÂ»ÃÂ¸Ã‘Ë†ÃÂµ Ã‘ÂÃÂ°ÃÂ¼ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ÃÂ¹ÃÂ½ÃÂ¾, ÃÂ·ÃÂ¾ÃÂºÃ‘â‚¬ÃÂµÃÂ¼ÃÂ° Ã‘â€¡ÃÂµÃ‘â‚¬ÃÂµÃÂ· QR ÃÂ¼Ã‘â€“ÃÂ¶ ÃÂ²ÃÂ»ÃÂ°Ã‘ÂÃÂ½ÃÂ¸ÃÂ¼ÃÂ¸ ÃÂ¿Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃ‘â‚¬ÃÂ¾Ã‘ÂÃÂ¼ÃÂ¸.\n\n'
-            '5. Ãâ€™ÃÂ¸ÃÂºÃÂ¾Ã‘â‚¬ÃÂ¸Ã‘ÂÃ‘â€šÃÂ¾ÃÂ²Ã‘Æ’Ã‘Å½Ã‘â€¡ÃÂ¸ ÃÂ´ÃÂ¾ÃÂ´ÃÂ°Ã‘â€šÃÂ¾ÃÂº, ÃÂ²ÃÂ¸ ÃÂ¿Ã‘â€“ÃÂ´Ã‘â€šÃÂ²ÃÂµÃ‘â‚¬ÃÂ´ÃÂ¶Ã‘Æ’Ã‘â€Ã‘â€šÃÂµ, Ã‘â€°ÃÂ¾ ÃÂ¿ÃÂµÃ‘â‚¬ÃÂµÃÂ²Ã‘â€“Ã‘â‚¬Ã‘ÂÃ‘â€Ã‘â€šÃÂµ ÃÂ²ÃÂ°ÃÂ¶ÃÂ»ÃÂ¸ÃÂ²Ã‘Æ’ Ã‘â€“ÃÂ½Ã‘â€žÃÂ¾Ã‘â‚¬ÃÂ¼ÃÂ°Ã‘â€ Ã‘â€“Ã‘Å½ Ã‘ÂÃÂ°ÃÂ¼ÃÂ¾Ã‘ÂÃ‘â€šÃ‘â€“ÃÂ¹ÃÂ½ÃÂ¾.';
+        return 'Політика конфіденційності OleksandrAi\n\n'
+            '1. Компанія не несе відповідальності за контент, який був згенерований штучним інтелектом, '
+            'а також за його використання у шкідливих або шантажних цілях.\n\n'
+            '2. Компанія не зберігає особисті дані користувача, окрім профілю авторизації.\n\n'
+            '3. Усі чати зберігаються локально на пристрої. Доступ до них має лише користувач.\n\n'
+            '4. Користувач може ділитися чатами лише самостійно, зокрема через QR між власними пристроями.\n\n'
+            '5. Використовуючи додаток, ви підтверджуєте, що перевіряєте важливу інформацію самостійно.';
       case 'sk':
         return 'Zasady ochrany sukromia OleksandrAi\n\n'
             '1. Spolocnost nenesie zodpovednost za obsah vygenerovany umelou inteligenciou '
@@ -2787,11 +2867,16 @@ class _ComposerPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textLength = inputController.text.trim().length;
+    final wordCount = inputController.text
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.trim().isNotEmpty)
+        .length;
     final maxLines = (1 + (textLength / 80).floor()).clamp(
       1,
       compactMode ? 6 : 10,
     );
-    final showExpandButton = textLength >= 320;
+    final showExpandButton = wordCount >= 300;
     final isMobile = MediaQuery.sizeOf(context).width < 740;
 
     if (isMobile) {
@@ -3365,6 +3450,46 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
+class _TimelineJumpHandle extends StatelessWidget {
+  const _TimelineJumpHandle({required this.onPressed, required this.active});
+
+  final void Function() onPressed;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: active ? 'Jump to snapshot' : 'Jump to resume point',
+      onPressed: onPressed,
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(
+          scheme.surfaceContainerLowest.withValues(alpha: .88),
+        ),
+        shape: const WidgetStatePropertyAll(CircleBorder()),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
+        ),
+      ),
+      icon: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(
+          3,
+          (index) => Container(
+            width: active ? 18 : 14,
+            height: 2,
+            margin: const EdgeInsets.symmetric(vertical: 2),
+            decoration: BoxDecoration(
+              color: active ? scheme.primary : scheme.onSurfaceVariant,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MessageCard extends StatelessWidget {
   const _MessageCard({
     required this.message,
@@ -3774,6 +3899,65 @@ class _DataImagePayload {
   final String extension;
 }
 
+class _ChatMobileTopActions extends StatelessWidget {
+  const _ChatMobileTopActions({
+    required this.showTemporary,
+    required this.sessionMode,
+    required this.onTemporaryChat,
+    required this.onNewChat,
+    required this.onWidgets,
+  });
+
+  final bool showTemporary;
+  final ChatSessionMode sessionMode;
+  final Future<void> Function() onTemporaryChat;
+  final Future<void> Function() onNewChat;
+  final void Function() onWidgets;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final activeTemporary = sessionMode == ChatSessionMode.temporary;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+      child: Row(
+        children: [
+          ClipOval(
+            child: Container(
+              width: 34,
+              height: 34,
+              color: scheme.surfaceContainerLowest,
+              child: Image.asset(
+                'assets/branding/logo_square.png',
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton.icon(
+            onPressed: showTemporary ? onTemporaryChat : onNewChat,
+            icon: Icon(
+              showTemporary
+                  ? (activeTemporary
+                        ? CupertinoIcons.timer_fill
+                        : CupertinoIcons.timer)
+                  : CupertinoIcons.square_pencil,
+              size: 18,
+            ),
+            label: Text(showTemporary ? 'Temporary' : 'New chat'),
+          ),
+          const Spacer(),
+          IconButton.filledTonal(
+            tooltip: 'Widgets',
+            onPressed: onWidgets,
+            icon: const Icon(CupertinoIcons.square_grid_2x2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _GeminiEmptyState extends StatelessWidget {
   const _GeminiEmptyState({required this.name});
 
@@ -3784,6 +3968,7 @@ class _GeminiEmptyState extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = width < 390 ? 26.0 : 30.0;
+    final greeting = _greetingFor(name);
 
     return Align(
       alignment: const Alignment(0, .08),
@@ -3792,10 +3977,20 @@ class _GeminiEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const NeuralSparkIcon(size: 48),
+            ClipOval(
+              child: Container(
+                width: 52,
+                height: 52,
+                color: Colors.white,
+                child: Image.asset(
+                  'assets/branding/logo_square.png',
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
             const SizedBox(height: 22),
             Text(
-              'The mic is yours, $name',
+              greeting,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: scheme.onSurface.withValues(alpha: .86),
                 fontSize: titleSize,
@@ -3806,5 +4001,16 @@ class _GeminiEmptyState extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _greetingFor(String name) {
+    final items = <String>[
+      'The mic is yours, $name',
+      'What are we making, $name?',
+      'Ready when you are, $name',
+      'Ask OleksandrAi, $name',
+    ];
+    final index = DateTime.now().millisecondsSinceEpoch % items.length;
+    return items[index];
   }
 }

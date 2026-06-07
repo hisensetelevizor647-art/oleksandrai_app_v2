@@ -83,7 +83,15 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
         "openOverlayPrompt" -> {
-          openMainApp()
+          result.success(startOverlayAssistant())
+        }
+
+        "startOverlayAssistant" -> {
+          result.success(startOverlayAssistant())
+        }
+
+        "stopOverlayAssistant" -> {
+          stopOverlayAssistant()
           result.success(true)
         }
 
@@ -585,6 +593,27 @@ class MainActivity : FlutterFragmentActivity() {
     return false
   }
 
+  private fun startOverlayAssistant(): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+      requestOverlayPermission()
+      return false
+    }
+    return try {
+      startService(Intent(this, OverlayPromptService::class.java))
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun stopOverlayAssistant() {
+    try {
+      stopService(Intent(this, OverlayPromptService::class.java))
+    } catch (_: Throwable) {
+      // Ignore if the overlay service is not running.
+    }
+  }
+
   private fun updateLiveStatus(args: Map<*, *>?): Boolean {
     if (args == null || !hasNotificationPermission()) {
       return false
@@ -716,6 +745,14 @@ class MainActivity : FlutterFragmentActivity() {
     }
     when (intent.action) {
       Intent.ACTION_VIEW -> {
+        val overlayPrompt = intent.getStringExtra("overlay_prompt")
+        if (!overlayPrompt.isNullOrBlank()) {
+          pendingIntentPayload = mapOf(
+            "type" to "open_chat_prompt",
+            "text" to overlayPrompt,
+          )
+          return
+        }
         val chatThreadId = intent.getStringExtra("open_chat_thread_id")
         if (!chatThreadId.isNullOrBlank()) {
           pendingIntentPayload = mapOf(

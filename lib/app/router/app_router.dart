@@ -13,6 +13,7 @@ import '../../features/learn/presentation/learn_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
+import '../../features/test/presentation/test_screen.dart';
 import '../../features/translator/presentation/translator_screen.dart';
 import '../../features/voice/presentation/voice_screen.dart';
 import '../../features/widgets/presentation/widgets_screen.dart';
@@ -73,6 +74,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppMode.learn.route,
         builder: (context, state) =>
             const AppShell(mode: AppMode.learn, child: LearnScreen()),
+      ),
+      GoRoute(
+        path: AppMode.test.route,
+        builder: (context, state) =>
+            const AppShell(mode: AppMode.test, child: TestScreen()),
       ),
       GoRoute(
         path: AppMode.voice.route,

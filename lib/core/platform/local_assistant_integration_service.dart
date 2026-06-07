@@ -48,6 +48,17 @@ class LocalAssistantIntegrationService implements AssistantIntegrationService {
   }
 
   @override
+  Future<bool> startOverlayAssistant() async {
+    final result = await _channel.invokeMethod<bool>('startOverlayAssistant');
+    return result ?? false;
+  }
+
+  @override
+  Future<void> stopOverlayAssistant() async {
+    await _channel.invokeMethod('stopOverlayAssistant');
+  }
+
+  @override
   Future<Map<String, dynamic>?> captureScreenshotFlow() async {
     final result = await _channel.invokeMethod<dynamic>(
       'captureScreenshotFlow',
