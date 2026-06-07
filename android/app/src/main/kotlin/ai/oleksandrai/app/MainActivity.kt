@@ -1,7 +1,9 @@
 package ai.oleksandrai.app
 
+import android.Manifest
 import android.app.Activity
 import android.app.StatusBarManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -10,6 +12,8 @@ import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -43,8 +47,10 @@ class MainActivity : FlutterFragmentActivity() {
   private lateinit var widgetsChannel: MethodChannel
   private lateinit var healthPermissionLauncher: ActivityResultLauncher<Set<String>>
   private lateinit var screenshotLauncher: ActivityResultLauncher<Intent>
+  private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
   private var pendingHealthPermissionResult: MethodChannel.Result? = null
   private var pendingScreenshotResult: MethodChannel.Result? = null
+  private var pendingLocationResult: MethodChannel.Result? = null
 
   companion object {
     private const val ASSISTANT_CHANNEL = "ai.oleksandrai.app/assistant"
@@ -194,6 +200,10 @@ class MainActivity : FlutterFragmentActivity() {
           result.success(true)
         }
 
+        "getDeviceLocation" -> {
+          getDeviceLocation(result)
+        }
+
         else -> result.notImplemented()
       }
     }
@@ -273,6 +283,25 @@ class MainActivity : FlutterFragmentActivity() {
         )
         pendingScreenshotResult = null
       }
+    }
+
+    locationPermissionLauncher = registerForActivityResult(
+      ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+      val pending = pendingLocationResult ?: return@registerForActivityResult
+      val granted =
+        grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+          grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+      pendingLocationResult = null
+      if (!granted) {
+        pending.error(
+          "location_permission_denied",
+          "Location permission was not granted.",
+          null,
+        )
+        return@registerForActivityResult
+      }
+      returnLastKnownLocation(pending)
     }
   }
 
@@ -456,6 +485,88 @@ class MainActivity : FlutterFragmentActivity() {
           null,
         )
       }
+    }
+  }
+
+  private fun getDeviceLocation(result: MethodChannel.Result) {
+    if (!hasLocationPermission()) {
+      if (pendingLocationResult != null) {
+        result.error(
+          "location_request_in_progress",
+          "Another location request is already running.",
+          null,
+        )
+        return
+      }
+      pendingLocationResult = result
+      locationPermissionLauncher.launch(
+        arrayOf(
+          Manifest.permission.ACCESS_FINE_LOCATION,
+          Manifest.permission.ACCESS_COARSE_LOCATION,
+        ),
+      )
+      return
+    }
+    returnLastKnownLocation(result)
+  }
+
+  private fun hasLocationPermission(): Boolean {
+    return ContextCompat.checkSelfPermission(
+      this,
+      Manifest.permission.ACCESS_FINE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED ||
+      ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+      ) == PackageManager.PERMISSION_GRANTED
+  }
+
+  private fun returnLastKnownLocation(result: MethodChannel.Result) {
+    val manager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+      ?: run {
+        result.error("location_unavailable", "Location manager unavailable.", null)
+        return
+      }
+
+    val providers = listOf(
+      LocationManager.GPS_PROVIDER,
+      LocationManager.NETWORK_PROVIDER,
+      LocationManager.PASSIVE_PROVIDER,
+    )
+
+    val location = providers
+      .mapNotNull { provider -> lastKnownLocation(manager, provider) }
+      .maxByOrNull { it.time }
+
+    if (location == null) {
+      result.error(
+        "location_unavailable",
+        "No last known device location is available yet.",
+        null,
+      )
+      return
+    }
+
+    result.success(
+      mapOf(
+        "latitude" to location.latitude,
+        "longitude" to location.longitude,
+        "accuracy" to location.accuracy.toDouble(),
+        "label" to "Device location",
+      ),
+    )
+  }
+
+  private fun lastKnownLocation(
+    manager: LocationManager,
+    provider: String,
+  ): Location? {
+    return try {
+      manager.getLastKnownLocation(provider)
+    } catch (_: SecurityException) {
+      null
+    } catch (_: IllegalArgumentException) {
+      null
     }
   }
 

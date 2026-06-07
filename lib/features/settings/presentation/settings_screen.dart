@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/localization/app_strings.dart';
+import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 
@@ -113,6 +115,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Text('Oleksandr services'),
+                const SizedBox(height: 8),
+                const Text('Open our other services in the in-app browser.'),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () => openExternalLink(
+                    'https://oleksandraiservice.netlify.app/',
+                  ),
+                  icon: const Icon(CupertinoIcons.compass),
+                  label: const Text('Try our other services'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 const Text('Assistant integrations'),
                 const SizedBox(height: 8),
                 Wrap(
@@ -137,7 +161,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.assistant_rounded),
+                      icon: const Icon(CupertinoIcons.sparkles),
                       label: const Text('Assistant role'),
                     ),
                     OutlinedButton.icon(
@@ -158,7 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.layers_rounded),
+                      icon: const Icon(CupertinoIcons.square_stack_3d_up),
                       label: const Text('Overlay permission'),
                     ),
                     OutlinedButton.icon(
@@ -167,7 +191,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             .read(assistantIntegrationServiceProvider)
                             .openOverlayPrompt();
                       },
-                      icon: const Icon(Icons.open_in_new_rounded),
+                      icon: const Icon(CupertinoIcons.compass),
                       label: const Text('Open prompt'),
                     ),
                     OutlinedButton.icon(
@@ -188,7 +212,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.dashboard_customize_rounded),
+                      icon: const Icon(CupertinoIcons.rectangle_grid_2x2),
                       label: const Text('Quick tile'),
                     ),
                   ],
@@ -319,7 +343,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   alignment: Alignment.centerRight,
                   child: FilledButton.icon(
                     onPressed: customLoaded ? _saveCustomInstruction : null,
-                    icon: const Icon(Icons.save_rounded),
+                    icon: const Icon(CupertinoIcons.square_arrow_down),
                     label: const Text('Save instruction'),
                   ),
                 ),

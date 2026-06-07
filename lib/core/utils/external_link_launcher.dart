@@ -5,11 +5,17 @@ Future<void> openExternalLink(String rawUrl) async {
   if (safeUrl.isEmpty) {
     throw Exception('Invalid URL');
   }
-  final opened = await launchUrlString(
+  var opened = await launchUrlString(
     safeUrl,
-    mode: LaunchMode.externalApplication,
+    mode: LaunchMode.inAppBrowserView,
   );
   if (!opened) {
-    throw Exception('Unable to open external browser');
+    opened = await launchUrlString(
+      safeUrl,
+      mode: LaunchMode.externalApplication,
+    );
+  }
+  if (!opened) {
+    throw Exception('Unable to open in-app browser');
   }
 }

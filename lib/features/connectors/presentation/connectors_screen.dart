@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/connectors/mcp_connector_health.dart';
 import '../../../core/connectors/mcp_connectors.dart';
@@ -396,9 +398,9 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('External browser failed: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('In-app browser failed: $error')));
     }
   }
 
@@ -412,7 +414,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
         builder: (dialogContext) => AlertDialog(
           title: Text('Authorize ${connector.name}?'),
           content: Text(
-            'Authorization will open in your external browser. Redirect URI:\n${connectorRedirectUri(connector.id)}',
+            'Authorization will open inside the app through Chrome Custom Tabs. Redirect URI:\n${connectorRedirectUri(connector.id)}',
           ),
           actions: [
             TextButton(
@@ -513,14 +515,14 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                               height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.refresh_rounded),
+                          : const Icon(CupertinoIcons.arrow_clockwise),
                       label: const Text('Refresh'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'OAuth opens in external browser. Redirect base: $mcpOAuthRedirectBase',
+                  'OAuth opens inside the app through Chrome Custom Tabs. Redirect base: $mcpOAuthRedirectBase',
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -529,7 +531,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Search connectors',
                     hintText: 'name, endpoint, description',
-                    prefixIcon: Icon(Icons.search_rounded),
+                    prefixIcon: Icon(CupertinoIcons.search),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -594,7 +596,11 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                       Expanded(
                         child: Row(
                           children: [
-                            Icon(active.icon, size: 18),
+                            _ConnectorBrandIcon(
+                              connector: active,
+                              size: 18,
+                              containerSize: 24,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text('Active connector: ${active.name}'),
@@ -686,6 +692,38 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
   }
 }
 
+class _ConnectorBrandIcon extends StatelessWidget {
+  const _ConnectorBrandIcon({
+    required this.connector,
+    this.size = 20,
+    this.containerSize,
+  });
+
+  final McpConnectorDefinition connector;
+  final double size;
+  final double? containerSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = connector.brandAsset;
+    final icon = asset == null
+        ? Icon(connector.icon, size: size)
+        : SvgPicture.asset(
+            asset,
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+          );
+
+    final boxSize = containerSize ?? size;
+    return SizedBox(
+      width: boxSize,
+      height: boxSize,
+      child: Center(child: icon),
+    );
+  }
+}
+
 class _ConnectorCard extends StatelessWidget {
   const _ConnectorCard({
     required this.connector,
@@ -716,15 +754,15 @@ class _ConnectorCard extends StatelessWidget {
   IconData _statusIcon() {
     switch (health.state) {
       case McpConnectorHealthState.connected:
-        return Icons.check_circle_rounded;
+        return CupertinoIcons.checkmark_circle_fill;
       case McpConnectorHealthState.tokenMissing:
-        return Icons.key_off_rounded;
+        return CupertinoIcons.exclamationmark_shield;
       case McpConnectorHealthState.expired:
-        return Icons.schedule_rounded;
+        return CupertinoIcons.clock;
       case McpConnectorHealthState.error:
-        return Icons.error_rounded;
+        return CupertinoIcons.exclamationmark_circle_fill;
       case McpConnectorHealthState.unknown:
-        return Icons.help_rounded;
+        return CupertinoIcons.question_circle;
     }
   }
 
@@ -768,7 +806,7 @@ class _ConnectorCard extends StatelessWidget {
                     backgroundColor: Theme.of(
                       context,
                     ).colorScheme.primaryContainer.withValues(alpha: 0.6),
-                    child: Icon(connector.icon, size: 18),
+                    child: _ConnectorBrandIcon(connector: connector, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -779,7 +817,10 @@ class _ConnectorCard extends StatelessWidget {
                   ),
                   if (isActive)
                     const Chip(
-                      avatar: Icon(Icons.check_circle_rounded, size: 16),
+                      avatar: Icon(
+                        CupertinoIcons.checkmark_circle_fill,
+                        size: 16,
+                      ),
                       label: Text('Active'),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -835,17 +876,17 @@ class _ConnectorCard extends StatelessWidget {
                 children: [
                   FilledButton.tonalIcon(
                     onPressed: onReconnect,
-                    icon: const Icon(Icons.sync_rounded),
+                    icon: const Icon(CupertinoIcons.arrow_2_circlepath),
                     label: const Text('Reconnect'),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: onAuthorizeWebsite,
-                    icon: const Icon(Icons.open_in_new_rounded),
+                    icon: const Icon(CupertinoIcons.compass),
                     label: const Text('OAuth'),
                   ),
                   OutlinedButton.icon(
                     onPressed: onOpenEndpoint,
-                    icon: const Icon(Icons.public_rounded),
+                    icon: const Icon(CupertinoIcons.globe),
                     label: const Text('Open MCP'),
                   ),
                   OutlinedButton.icon(
@@ -862,12 +903,12 @@ class _ConnectorCard extends StatelessWidget {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.copy_rounded),
+                    icon: const Icon(CupertinoIcons.doc_on_doc),
                     label: const Text('Copy URL'),
                   ),
                   OutlinedButton.icon(
                     onPressed: onSaveToken,
-                    icon: const Icon(Icons.save_rounded),
+                    icon: const Icon(CupertinoIcons.square_arrow_down),
                     label: const Text('Save token'),
                   ),
                   FilledButton.icon(
@@ -878,12 +919,12 @@ class _ConnectorCard extends StatelessWidget {
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.link_rounded),
+                        : const Icon(CupertinoIcons.link),
                     label: const Text('Test'),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: onActivate,
-                    icon: const Icon(Icons.workspace_premium_rounded),
+                    icon: const Icon(CupertinoIcons.sparkles),
                     label: const Text('Use in chat'),
                   ),
                 ],

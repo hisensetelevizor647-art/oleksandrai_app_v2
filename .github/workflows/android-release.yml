@@ -1,53 +1,93 @@
-name: Android APK CI
+name: Android APK Build
 
 on:
   push:
     branches:
       - main
       - master
+  pull_request:
+    branches:
+      - main
+      - master
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: Create a GitHub Release with the APK
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-android:
+  build-apk:
+    name: Build release APK
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      app_version: ${{ steps.metadata.outputs.app_version }}
+      artifact_name: ${{ steps.metadata.outputs.artifact_name }}
+
+    env:
+      FLUTTER_VERSION: "3.38.9"
+      JAVA_VERSION: "21"
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError"
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ env.JAVA_VERSION }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
+          cache: true
 
-      - name: Flutter pub get
+      - name: Show tool versions
+        run: |
+          java -version
+          flutter --version
+          flutter doctor -v
+
+      - name: Restore Gradle wrapper cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle*') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Get Flutter dependencies
         run: flutter pub get
 
       - name: Sync web parity manifest
         run: dart run tool/generate_web_parity_manifest.dart
 
-      - name: Clean build outputs
-        run: flutter clean
-
-      - name: Flutter pub get (post-clean)
-        run: flutter pub get
-
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-pub
 
-      - name: Export SHA-1
+      - name: Export APK metadata
+        id: metadata
         shell: bash
         run: |
-          mkdir -p build/app/outputs/flutter-apk
-          sha_file="build/app/outputs/flutter-apk/sha1.txt"
+          set -euo pipefail
+          out_dir="build/app/outputs/flutter-apk"
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          artifact_name="oleksandrai_app_v2-${version}-${GITHUB_RUN_NUMBER}"
+          sha_file="$out_dir/sha1.txt"
+          metadata_file="$out_dir/build-metadata.txt"
 
           if [ -f ~/.android/debug.keystore ]; then
             keytool -list -v \
@@ -63,21 +103,51 @@ jobs:
             echo "SHA1 unavailable in CI" > "$sha_file"
           fi
 
+          {
+            echo "app=oleksandrai_app_v2"
+            echo "version=$version"
+            echo "run=${GITHUB_RUN_NUMBER}"
+            echo "commit=${GITHUB_SHA}"
+            echo "apk=$out_dir/app-release.apk"
+          } > "$metadata_file"
+
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "app_version=$version" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
+          cat "$metadata_file"
           cat "$sha_file"
 
-      - name: Upload artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: oleksandrai_app_v2-apk-and-sha1
+          name: ${{ steps.metadata.outputs.artifact_name }}
+          if-no-files-found: error
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/sha1.txt
+            build/app/outputs/flutter-apk/build-metadata.txt
 
-      - name: Create GitHub release
+  release:
+    name: Publish GitHub Release
+    needs: build-apk
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build-apk.outputs.artifact_name }}
+          path: release-artifacts
+
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-${{ github.run_number }}
-          name: APK build ${{ github.run_number }}
+          tag_name: apk-${{ needs.build-apk.outputs.app_version }}-${{ github.run_number }}
+          name: OleksandrAi APK ${{ needs.build-apk.outputs.app_version }} build ${{ github.run_number }}
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/flutter-apk/sha1.txt
+            release-artifacts/app-release.apk
+            release-artifacts/sha1.txt
+            release-artifacts/build-metadata.txt

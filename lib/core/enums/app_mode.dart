@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 enum AppMode {
   chat,
@@ -72,54 +72,54 @@ extension AppModeX on AppMode {
   IconData get icon {
     switch (this) {
       case AppMode.chat:
-        return Icons.chat_bubble_outline_rounded;
+        return CupertinoIcons.sparkles;
       case AppMode.images:
-        return Icons.auto_awesome_rounded;
+        return CupertinoIcons.photo_on_rectangle;
       case AppMode.search:
-        return Icons.search_rounded;
+        return CupertinoIcons.search;
       case AppMode.translator:
-        return Icons.translate;
+        return CupertinoIcons.globe;
       case AppMode.widgets:
-        return Icons.widgets_rounded;
+        return CupertinoIcons.square_grid_2x2;
       case AppMode.history:
-        return Icons.history_rounded;
+        return CupertinoIcons.clock;
       case AppMode.code:
-        return Icons.code_rounded;
+        return CupertinoIcons.chevron_left_slash_chevron_right;
       case AppMode.learn:
-        return Icons.menu_book_rounded;
+        return CupertinoIcons.checkmark_seal;
       case AppMode.voice:
-        return Icons.keyboard_voice_rounded;
+        return CupertinoIcons.waveform;
       case AppMode.alexander:
-        return Icons.account_tree_rounded;
+        return CupertinoIcons.link;
       case AppMode.settings:
-        return Icons.settings_rounded;
+        return CupertinoIcons.slider_horizontal_3;
     }
   }
 
   IconData get selectedIcon {
     switch (this) {
       case AppMode.chat:
-        return Icons.chat_rounded;
+        return CupertinoIcons.sparkles;
       case AppMode.images:
-        return Icons.auto_awesome_rounded;
+        return CupertinoIcons.photo_fill_on_rectangle_fill;
       case AppMode.search:
-        return Icons.manage_search_rounded;
+        return CupertinoIcons.search;
       case AppMode.translator:
-        return Icons.translate;
+        return CupertinoIcons.globe;
       case AppMode.widgets:
-        return Icons.widgets_rounded;
+        return CupertinoIcons.square_grid_2x2_fill;
       case AppMode.history:
-        return Icons.history_rounded;
+        return CupertinoIcons.clock_fill;
       case AppMode.code:
-        return Icons.code_rounded;
+        return CupertinoIcons.chevron_left_slash_chevron_right;
       case AppMode.learn:
-        return Icons.menu_book_rounded;
+        return CupertinoIcons.checkmark_seal_fill;
       case AppMode.voice:
-        return Icons.graphic_eq_rounded;
+        return CupertinoIcons.waveform;
       case AppMode.alexander:
-        return Icons.account_tree_rounded;
+        return CupertinoIcons.link_circle_fill;
       case AppMode.settings:
-        return Icons.settings_rounded;
+        return CupertinoIcons.slider_horizontal_3;
     }
   }
 

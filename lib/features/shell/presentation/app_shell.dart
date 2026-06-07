@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,18 +15,19 @@ import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
+import '../../../shared/widgets/neural_spark_icon.dart';
 
 const _folderIconOptions = <String, IconData>{
-  'folder': Icons.folder_rounded,
-  'work': Icons.work_rounded,
-  'school': Icons.school_rounded,
-  'rocket': Icons.rocket_launch_rounded,
-  'favorite': Icons.favorite_rounded,
-  'code': Icons.code_rounded,
+  'folder': CupertinoIcons.folder,
+  'work': CupertinoIcons.briefcase,
+  'school': CupertinoIcons.book,
+  'rocket': CupertinoIcons.paperplane,
+  'favorite': CupertinoIcons.heart,
+  'code': CupertinoIcons.chevron_left_slash_chevron_right,
 };
 
 IconData _folderIconData(String iconKey) {
-  return _folderIconOptions[iconKey] ?? Icons.folder_rounded;
+  return _folderIconOptions[iconKey] ?? CupertinoIcons.folder;
 }
 
 class AppShell extends ConsumerStatefulWidget {
@@ -94,7 +96,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       AppMode.images,
       AppMode.search,
       AppMode.translator,
-      AppMode.voice,
       AppMode.alexander,
       AppMode.history,
       AppMode.settings,
@@ -227,8 +228,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                         setState(() => railExtended = !railExtended),
                     icon: Icon(
                       railExtended
-                          ? Icons.keyboard_double_arrow_left_rounded
-                          : Icons.keyboard_double_arrow_right_rounded,
+                          ? CupertinoIcons.sidebar_left
+                          : CupertinoIcons.sidebar_right,
                     ),
                   ),
                 ],
@@ -279,73 +280,66 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   PreferredSizeWidget _buildMobileTopBar(BuildContext context) {
-    final profile = ref.watch(authUserProvider);
     ref.watch(selectedModelProvider);
     ref.watch(modelProfilesProvider);
     final modelLabel = _selectedModelLabel();
+    final scheme = Theme.of(context).colorScheme;
     return AppBar(
-      titleSpacing: 8,
-      title: widget.mode == AppMode.chat
-          ? InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => _openModelPickerSheet(context),
-              child: Ink(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.55),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.tune_rounded, size: 17),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(modelLabel, overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
+      toolbarHeight: 60,
+      titleSpacing: 0,
+      backgroundColor: scheme.surfaceContainerLowest,
+      leadingWidth: 62,
+      leading: Builder(
+        builder: (barContext) => IconButton(
+          tooltip: 'Menu',
+          onPressed: () => Scaffold.of(barContext).openDrawer(),
+          icon: const Icon(CupertinoIcons.line_horizontal_3, size: 29),
+        ),
+      ),
+      title: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: widget.mode == AppMode.chat
+            ? () => _openModelPickerSheet(context)
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'OleksandrAi ', style: TextStyle()),
+                      TextSpan(
+                        text: widget.mode == AppMode.chat
+                            ? modelLabel
+                            : widget.mode.title,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            )
-          : const Text('OleksandrAi', overflow: TextOverflow.ellipsis),
-      actions: [
-        IconButton(
-          tooltip: 'Account',
-          onPressed: () => _openAccountSheet(context),
-          icon: CircleAvatar(
-            radius: 16,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.secondaryContainer.withValues(alpha: 0.65),
-            child: Text(
-              profile?.initial ?? 'OA',
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              const SizedBox(width: 3),
+              Icon(
+                CupertinoIcons.chevron_down,
+                size: 18,
+                color: scheme.onSurfaceVariant,
               ),
-            ),
+            ],
           ),
         ),
+      ),
+      actions: [
         IconButton(
           tooltip: 'New chat',
           onPressed: () => _handleNewChat(context),
-          icon: const Icon(Icons.add_comment_rounded),
+          icon: const DottedComposeIcon(size: 31),
         ),
-        IconButton(
-          tooltip: 'Widgets',
-          onPressed: () => context.go(AppMode.widgets.route),
-          icon: Icon(
-            widget.mode == AppMode.widgets
-                ? AppMode.widgets.selectedIcon
-                : AppMode.widgets.icon,
-          ),
-        ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 10),
       ],
     );
   }
@@ -361,7 +355,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       AppMode.images,
       AppMode.search,
       AppMode.translator,
-      AppMode.voice,
       AppMode.alexander,
       AppMode.history,
       AppMode.settings,
@@ -377,7 +370,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             const SizedBox(width: 12),
             OutlinedButton.icon(
               onPressed: () => _openModelPickerSheet(context),
-              icon: const Icon(Icons.tune_rounded, size: 16),
+              icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 16),
               label: Text(modelLabel),
             ),
           ],
@@ -418,7 +411,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         IconButton(
           tooltip: 'New chat',
           onPressed: () => _handleNewChat(context),
-          icon: const Icon(Icons.add_comment_rounded),
+          icon: const Icon(CupertinoIcons.plus_bubble),
         ),
         IconButton(
           tooltip: 'Widgets',
@@ -434,7 +427,9 @@ class _AppShellState extends ConsumerState<AppShell> {
           onPressed: () =>
               ref.read(compactModeProvider.notifier).state = !compactMode,
           icon: Icon(
-            compactMode ? Icons.view_stream_rounded : Icons.view_agenda_rounded,
+            compactMode
+                ? CupertinoIcons.list_bullet
+                : CupertinoIcons.square_grid_2x2,
           ),
         ),
         IconButton(
@@ -443,29 +438,35 @@ class _AppShellState extends ConsumerState<AppShell> {
               : 'Enable assistant mode',
           onPressed: () =>
               ref.read(assistantModeProvider.notifier).state = !assistantMode,
-          icon: Icon(assistantMode ? Icons.smart_toy_rounded : Icons.smart_toy),
+          icon: Icon(
+            assistantMode ? CupertinoIcons.sparkles : CupertinoIcons.circle,
+          ),
         ),
         IconButton(
           tooltip: 'Toggle theme',
           onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           icon: Icon(
             Theme.of(context).brightness == Brightness.dark
-                ? Icons.light_mode_rounded
-                : Icons.dark_mode_rounded,
+                ? CupertinoIcons.sun_max
+                : CupertinoIcons.moon,
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(right: 10),
-          child: CircleAvatar(
-            radius: 16,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.secondaryContainer.withValues(alpha: 0.65),
-            child: Text(
-              user?.initial ?? 'OA',
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSecondaryContainer,
+          padding: const EdgeInsets.only(right: 6),
+          child: IconButton(
+            tooltip: 'Account',
+            onPressed: () => _openAccountSheet(context),
+            icon: CircleAvatar(
+              radius: 16,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.secondaryContainer.withValues(alpha: 0.65),
+              child: Text(
+                user?.initial ?? 'OA',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
               ),
             ),
           ),
@@ -515,7 +516,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                           Navigator.of(sheetContext).pop();
                           context.push('/auth');
                         },
-                        icon: const Icon(Icons.login_rounded),
+                        icon: const Icon(
+                          CupertinoIcons.person_crop_circle_badge_plus,
+                        ),
                         label: const Text('Sign in'),
                       )
                     else
@@ -525,7 +528,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                           await ref.read(authRepositoryProvider).signOut();
                           await refreshAuthUser(ref);
                         },
-                        icon: const Icon(Icons.logout_rounded),
+                        icon: const Icon(CupertinoIcons.escape),
                         label: const Text('Sign out'),
                       ),
                   ],
@@ -596,8 +599,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                 (profile) => ListTile(
                   leading: Icon(
                     profile.id == selectedId
-                        ? Icons.check_circle_rounded
-                        : Icons.circle,
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.circle,
                   ),
                   title: Text(profile.displayName),
                   subtitle: Text(profile.id),
@@ -636,7 +639,7 @@ class _HistoryRail extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.history_rounded,
+                    CupertinoIcons.clock,
                     size: 18,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -751,229 +754,239 @@ class _MobileModeDrawer extends StatelessWidget {
           (thread) => !foldersState.messageFolderById.containsKey(thread.id),
         )
         .toList(growable: false);
+    const menuModes = <AppMode>[
+      AppMode.chat,
+      AppMode.images,
+      AppMode.search,
+      AppMode.translator,
+      AppMode.widgets,
+      AppMode.history,
+    ];
+    final activeThread = chatThreads.cast<ChatThread?>().firstWhere(
+      (thread) => thread?.id == activeThreadId,
+      orElse: () => null,
+    );
+    final showTemporaryChatPrimary =
+        activeThread == null || activeThread.preview.trim().isEmpty;
 
     return Drawer(
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: _LogoBadge(compact: false)),
-                  IconButton(
-                    tooltip: 'Close panel',
-                    onPressed: onClose,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                ),
-                child: Row(
+      width: MediaQuery.sizeOf(context).width,
+      shape: const RoundedRectangleBorder(),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Colors.lightBlueAccent],
+            stops: [0, .58, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Expanded(
-                      child: TextButton.icon(
-                        onPressed: onNewChat,
-                        icon: const Icon(Icons.add_comment_rounded),
-                        label: Text(t('sidebar_new_chat')),
+                    const NeuralSparkIcon(size: 32),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'OleksandrAi',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 22),
                       ),
                     ),
-                    PopupMenuButton<String>(
-                      tooltip: t('sidebar_chat_mode'),
-                      icon: Icon(
-                        sessionMode == ChatSessionMode.temporary
-                            ? Icons.timer
-                            : Icons.timer_rounded,
-                      ),
-                      onSelected: (value) {
-                        if (value == 'new') {
-                          onNewChat();
-                          return;
-                        }
-                        onTemporaryChat();
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'new',
-                          child: Text(t('sidebar_new_chat')),
-                        ),
-                        PopupMenuItem(
-                          value: 'temporary',
-                          child: Text(t('sidebar_temporary_chat')),
-                        ),
-                      ],
+                    IconButton(
+                      tooltip: 'Close panel',
+                      onPressed: onClose,
+                      icon: const Icon(CupertinoIcons.xmark, size: 26),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              _DrawerItem(
-                icon: AppMode.alexander.icon,
-                activeIcon: AppMode.alexander.selectedIcon,
-                label: AppMode.alexander.title,
-                active: currentMode == AppMode.alexander,
-                onTap: () => onNavigate(AppMode.alexander),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _DrawerIconModeAction(
-                      icon: AppMode.images.icon,
-                      activeIcon: AppMode.images.selectedIcon,
-                      tooltip: AppMode.images.title,
-                      active: currentMode == AppMode.images,
-                      onTap: () => onNavigate(AppMode.images),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.72),
+                    border: Border.all(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.35),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _DrawerIconModeAction(
-                      icon: AppMode.search.icon,
-                      activeIcon: AppMode.search.selectedIcon,
-                      tooltip: AppMode.search.title,
-                      active: currentMode == AppMode.search,
-                      onTap: () => onNavigate(AppMode.search),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _DrawerIconModeAction(
-                      icon: AppMode.translator.icon,
-                      activeIcon: AppMode.translator.selectedIcon,
-                      tooltip: AppMode.translator.title,
-                      active: currentMode == AppMode.translator,
-                      onTap: () => onNavigate(AppMode.translator),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.voice.icon,
-                activeIcon: AppMode.voice.selectedIcon,
-                label: AppMode.voice.title,
-                active: currentMode == AppMode.voice,
-                onTap: () => onNavigate(AppMode.voice),
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.history.icon,
-                activeIcon: AppMode.history.selectedIcon,
-                label: t('sidebar_history'),
-                active: currentMode == AppMode.history,
-                onTap: () => onNavigate(AppMode.history),
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: Icons.public_rounded,
-                label: 'Oleksandrai Services',
-                active: false,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  context.push(
-                    '/browser?url=https%3A%2F%2Foleksandraiservice.netlify.app%2F',
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: ListView(
-                  children: [
-                    Text(
-                      'Folders',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Saved folders',
-                            style: Theme.of(context).textTheme.titleSmall,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextButton.icon(
+                          onPressed: showTemporaryChatPrimary
+                              ? onTemporaryChat
+                              : onNewChat,
+                          icon: Icon(
+                            showTemporaryChatPrimary
+                                ? CupertinoIcons.timer
+                                : CupertinoIcons.plus,
+                            size: 23,
+                          ),
+                          label: Text(
+                            showTemporaryChatPrimary
+                                ? t('sidebar_temporary_chat')
+                                : t('sidebar_new_chat'),
                           ),
                         ),
-                        IconButton(
-                          tooltip: t('sidebar_create_project'),
-                          onPressed: () => _showCreateFolderDialog(context),
-                          icon: const Icon(Icons.create_new_folder),
-                        ),
-                      ],
-                    ),
-                    if (foldersState.folders.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: const Text('No folders yet'),
-                      )
-                    else
-                      ...foldersState.folders.map(
-                        (folder) => _ProjectFolderTile(
-                          folder: folder,
-                          threads: sortedThreads
-                              .where(
-                                (thread) =>
-                                    foldersState.messageFolderById[thread.id] ==
-                                    folder.id,
-                              )
-                              .toList(growable: false),
-                          activeThreadId: activeThreadId,
-                          pinnedThreadIds: pinnedThreadIds,
-                          onOpenThread: onOpenThread,
-                          onTogglePinnedThread: onTogglePinnedThread,
-                          onRemoveThreadFromFolder: onRemoveThreadFromFolder,
-                          onDeleteFolder: () =>
-                              onDeleteProjectFolder(folder.id),
-                          onPinThreadToHome: onPinThreadToHome,
-                        ),
                       ),
-                    const SizedBox(height: 10),
-                    const Divider(height: 1),
-                    const SizedBox(height: 10),
-                    Text(
-                      t('sidebar_chat_history'),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    if (unassignedThreads.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Text(t('sidebar_no_chats')),
-                      )
-                    else
-                      ...unassignedThreads.map(
-                        (thread) => _ThreadTile(
-                          thread: thread,
-                          active: thread.id == activeThreadId,
-                          pinned: pinnedThreadIds.contains(thread.id),
-                          onOpen: () => onOpenThread(thread.id),
-                          onTogglePinned: () => onTogglePinnedThread(thread.id),
-                          onDelete: () => onDeleteThread(thread.id),
-                          onAddToFolder: () => _showAssignFolderSheet(
-                            context: context,
-                            threadId: thread.id,
+                      PopupMenuButton<String>(
+                        tooltip: t('sidebar_chat_mode'),
+                        icon: Icon(
+                          sessionMode == ChatSessionMode.temporary
+                              ? CupertinoIcons.timer
+                              : CupertinoIcons.timer,
+                        ),
+                        onSelected: (value) {
+                          if (value == 'new') {
+                            onNewChat();
+                            return;
+                          }
+                          onTemporaryChat();
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'new',
+                            child: Text(t('sidebar_new_chat')),
                           ),
-                          onPinHome: () =>
-                              onPinThreadToHome(thread.id, thread.title),
-                        ),
+                          PopupMenuItem(
+                            value: 'temporary',
+                            child: Text(t('sidebar_temporary_chat')),
+                          ),
+                        ],
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              _DrawerItem(
-                icon: AppMode.settings.icon,
-                activeIcon: AppMode.settings.selectedIcon,
-                label: t('sidebar_settings'),
-                active: currentMode == AppMode.settings,
-                onTap: () => onNavigate(AppMode.settings),
-              ),
-            ],
+                const SizedBox(height: 14),
+                _WorkspaceDrawerMenu(
+                  onNavigate: onNavigate,
+                  currentMode: currentMode,
+                ),
+                const SizedBox(height: 4),
+                ...menuModes.map(
+                  (mode) => _DrawerItem(
+                    icon: mode.icon,
+                    activeIcon: mode.selectedIcon,
+                    label: mode == AppMode.history
+                        ? t('sidebar_history')
+                        : mode.title,
+                    active: currentMode == mode,
+                    onTap: () => onNavigate(mode),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                _DrawerHistoryFoldersSwitch(
+                  onHistory: () => onNavigate(AppMode.history),
+                  onFolders: () => _showCreateFolderDialog(context),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      Text(
+                        'Folders',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Saved folders',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: t('sidebar_create_project'),
+                            onPressed: () => _showCreateFolderDialog(context),
+                            icon: const Icon(CupertinoIcons.folder_badge_plus),
+                          ),
+                        ],
+                      ),
+                      if (foldersState.folders.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: const Text('No folders yet'),
+                        )
+                      else
+                        ...foldersState.folders.map(
+                          (folder) => _ProjectFolderTile(
+                            folder: folder,
+                            threads: sortedThreads
+                                .where(
+                                  (thread) =>
+                                      foldersState.messageFolderById[thread
+                                          .id] ==
+                                      folder.id,
+                                )
+                                .toList(growable: false),
+                            activeThreadId: activeThreadId,
+                            pinnedThreadIds: pinnedThreadIds,
+                            onOpenThread: onOpenThread,
+                            onTogglePinnedThread: onTogglePinnedThread,
+                            onRemoveThreadFromFolder: onRemoveThreadFromFolder,
+                            onDeleteFolder: () =>
+                                onDeleteProjectFolder(folder.id),
+                            onPinThreadToHome: onPinThreadToHome,
+                          ),
+                        ),
+                      const SizedBox(height: 10),
+                      const Divider(height: 1),
+                      const SizedBox(height: 10),
+                      Text(
+                        t('sidebar_chat_history'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      if (unassignedThreads.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(t('sidebar_no_chats')),
+                        )
+                      else
+                        ...unassignedThreads.map(
+                          (thread) => _ThreadTile(
+                            thread: thread,
+                            active: thread.id == activeThreadId,
+                            pinned: pinnedThreadIds.contains(thread.id),
+                            onOpen: () => onOpenThread(thread.id),
+                            onTogglePinned: () =>
+                                onTogglePinnedThread(thread.id),
+                            onDelete: () => onDeleteThread(thread.id),
+                            onAddToFolder: () => _showAssignFolderSheet(
+                              context: context,
+                              threadId: thread.id,
+                            ),
+                            onPinHome: () =>
+                                onPinThreadToHome(thread.id, thread.title),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _DrawerItem(
+                  icon: AppMode.settings.icon,
+                  activeIcon: AppMode.settings.selectedIcon,
+                  label: t('sidebar_settings'),
+                  active: currentMode == AppMode.settings,
+                  onTap: () => onNavigate(AppMode.settings),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1069,7 +1082,7 @@ class _MobileModeDrawer extends StatelessWidget {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.create_new_folder),
+                leading: const Icon(CupertinoIcons.folder_badge_plus),
                 title: const Text('Create new project'),
                 onTap: () => Navigator.of(sheetContext).pop('__create__'),
               ),
@@ -1117,8 +1130,8 @@ class _ThreadTile extends StatelessWidget {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       leading: pinned
-          ? const Icon(Icons.push_pin_rounded, size: 18)
-          : const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+          ? const Icon(CupertinoIcons.pin_fill, size: 18)
+          : const Icon(CupertinoIcons.chat_bubble, size: 18),
       title: Text(thread.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         thread.preview.isEmpty ? 'No messages yet' : thread.preview,
@@ -1202,7 +1215,7 @@ class _ProjectFolderTile extends StatelessWidget {
         onPressed: () {
           onDeleteFolder();
         },
-        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+        icon: const Icon(CupertinoIcons.delete, size: 18),
       ),
       children: [
         if (threads.isEmpty)
@@ -1213,8 +1226,8 @@ class _ProjectFolderTile extends StatelessWidget {
               dense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 2),
               leading: pinnedThreadIds.contains(thread.id)
-                  ? const Icon(Icons.push_pin_rounded, size: 16)
-                  : const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+                  ? const Icon(CupertinoIcons.pin_fill, size: 16)
+                  : const Icon(CupertinoIcons.chat_bubble, size: 16),
               title: Text(
                 thread.title,
                 maxLines: 1,
@@ -1267,62 +1280,6 @@ class _ProjectFolderTile extends StatelessWidget {
   }
 }
 
-class _DrawerIconModeAction extends StatelessWidget {
-  const _DrawerIconModeAction({
-    required this.icon,
-    required this.activeIcon,
-    required this.tooltip,
-    required this.onTap,
-    required this.active,
-  });
-
-  final IconData icon;
-  final IconData activeIcon;
-  final String tooltip;
-  final void Function() onTap;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Ink(
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: active
-                ? Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.75)
-                : Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-            border: Border.all(
-              color: active
-                  ? Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.45)
-                  : Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.4),
-            ),
-          ),
-          child: Center(
-            child: _PremiumModeGlyph(
-              icon: active ? activeIcon : icon,
-              active: active,
-              size: 18,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DrawerItem extends StatelessWidget {
   const _DrawerItem({
     required this.icon,
@@ -1340,29 +1297,173 @@ class _DrawerItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 4),
       child: ListTile(
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        minTileHeight: 50,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         tileColor: active
-            ? Theme.of(
-                context,
-              ).colorScheme.primaryContainer.withValues(alpha: 0.52)
+            ? Colors.lightBlue.shade50.withValues(alpha: 0.9)
             : null,
-        leading: _PremiumModeGlyph(
+        leading: _ExpressiveModeGlyph(
           icon: active ? (activeIcon ?? icon) : icon,
           active: active,
-          size: 18,
+          size: 19,
         ),
-        title: Text(label),
+        title: Text(
+          label,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            fontSize: 16,
+            color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }
 }
 
-class _PremiumModeGlyph extends StatelessWidget {
-  const _PremiumModeGlyph({
+class _WorkspaceDrawerMenu extends StatelessWidget {
+  const _WorkspaceDrawerMenu({
+    required this.onNavigate,
+    required this.currentMode,
+  });
+
+  final ValueChanged<AppMode> onNavigate;
+  final AppMode currentMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final active =
+        currentMode == AppMode.alexander ||
+        currentMode == AppMode.code ||
+        currentMode == AppMode.learn;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: PopupMenuButton<AppMode>(
+        tooltip: 'Oleksandr`s Workspace',
+        onSelected: onNavigate,
+        itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: AppMode.alexander,
+            child: _WorkspaceMenuRow(
+              icon: CupertinoIcons.link_circle,
+              label: 'Connectors',
+            ),
+          ),
+          PopupMenuItem(
+            value: AppMode.code,
+            child: _WorkspaceMenuRow(
+              icon: CupertinoIcons.chevron_left_slash_chevron_right,
+              label: 'Code Studio',
+            ),
+          ),
+          PopupMenuItem(
+            value: AppMode.learn,
+            child: _WorkspaceMenuRow(
+              icon: CupertinoIcons.checkmark_seal,
+              label: 'Oleksandr Test',
+            ),
+          ),
+        ],
+        child: ListTile(
+          minTileHeight: 50,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 2,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          tileColor: active
+              ? Colors.lightBlue.shade50.withValues(alpha: 0.9)
+              : null,
+          leading: _ExpressiveModeGlyph(
+            icon: CupertinoIcons.square_stack_3d_up,
+            active: active,
+            size: 19,
+          ),
+          title: Text(
+            'Oleksandr`s Workspace',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              fontSize: 16,
+              color: active
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          trailing: const Icon(CupertinoIcons.chevron_down, size: 16),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkspaceMenuRow extends StatelessWidget {
+  const _WorkspaceMenuRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [Icon(icon, size: 18), const SizedBox(width: 10), Text(label)],
+    );
+  }
+}
+
+class _DrawerHistoryFoldersSwitch extends StatelessWidget {
+  const _DrawerHistoryFoldersSwitch({
+    required this.onHistory,
+    required this.onFolders,
+  });
+
+  final void Function() onHistory;
+  final void Function() onFolders;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.36),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextButton.icon(
+              onPressed: onHistory,
+              icon: const Icon(CupertinoIcons.clock, size: 18),
+              label: const Text('History'),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 38,
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+          Expanded(
+            child: TextButton.icon(
+              onPressed: onFolders,
+              icon: const Icon(CupertinoIcons.folder, size: 18),
+              label: const Text('Folders'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExpressiveModeGlyph extends StatelessWidget {
+  const _ExpressiveModeGlyph({
     required this.icon,
     required this.active,
     this.size = 20,
@@ -1374,6 +1475,54 @@ class _PremiumModeGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final inactiveColor = scheme.onSurfaceVariant.withValues(alpha: 0.92);
+    final iconWidget = Icon(
+      icon,
+      size: size,
+      color: active ? Colors.white : inactiveColor,
+    );
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: active
+            ? null
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+        gradient: active
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Colors.blue, Colors.green, Colors.amber, Colors.red],
+              )
+            : null,
+        boxShadow: active
+            ? [
+                BoxShadow(
+                  color: Colors.blue.shade500.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                ),
+              ]
+            : null,
+      ),
+      child: Center(child: iconWidget),
+    );
+  }
+}
+
+class _PremiumModeGlyph extends StatelessWidget {
+  const _PremiumModeGlyph({required this.icon, required this.active});
+
+  final IconData icon;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 20.0;
     final scheme = Theme.of(context).colorScheme;
     final color = active ? scheme.primary : scheme.onSurfaceVariant;
     final borderColor = active
