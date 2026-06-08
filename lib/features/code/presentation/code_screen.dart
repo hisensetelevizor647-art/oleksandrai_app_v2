@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,10 +8,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
+import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
@@ -28,6 +33,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
 
   final promptController = TextEditingController();
   final scrollController = ScrollController();
+  final speech = SpeechToText();
 
   CodeStudioState state = const CodeStudioState(
     language: 'html',
@@ -36,12 +42,51 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
   );
   bool sending = false;
   bool webEnabled = true;
+  bool promptMicListening = false;
+  String promptMicBaseInput = '';
+  int codeRequestSerial = 0;
 
   @override
   void dispose() {
+    unawaited(speech.stop());
     promptController.dispose();
     scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openPromptEditor() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Prompt editor'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: promptController,
+                  minLines: 14,
+                  maxLines: null,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Write your code prompt...',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   String _extractCode(List<AppMessage> messages) {
@@ -68,6 +113,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
     if (prompt.isEmpty || sending) {
       return;
     }
+    final requestId = ++codeRequestSerial;
     promptController.clear();
     setState(() => sending = true);
 
@@ -114,31 +160,42 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
               userInstruction: custom,
             ),
           );
-      await ref
-          .read(codeMessageStoreProvider.notifier)
-          .add(
-            AppMessage(
-              id: '${DateTime.now().microsecondsSinceEpoch}-assistant',
-              role: 'assistant',
-              content: response,
-              timestamp: DateTime.now(),
-            ),
-          );
+      if (requestId == codeRequestSerial) {
+        await ref
+            .read(codeMessageStoreProvider.notifier)
+            .add(
+              AppMessage(
+                id: '${DateTime.now().microsecondsSinceEpoch}-assistant',
+                role: 'assistant',
+                content: response,
+                timestamp: DateTime.now(),
+              ),
+            );
+      }
     } catch (error) {
-      await ref
-          .read(codeMessageStoreProvider.notifier)
-          .add(
-            AppMessage(
-              id: '${DateTime.now().microsecondsSinceEpoch}-error',
-              role: 'assistant',
-              content: 'Code request failed: $error',
-              timestamp: DateTime.now(),
-            ),
-          );
+      if (requestId == codeRequestSerial) {
+        await ref
+            .read(codeMessageStoreProvider.notifier)
+            .add(
+              AppMessage(
+                id: '${DateTime.now().microsecondsSinceEpoch}-error',
+                role: 'assistant',
+                content: 'Code request failed: $error',
+                timestamp: DateTime.now(),
+              ),
+            );
+      }
     } finally {
-      if (mounted) {
+      if (mounted && requestId == codeRequestSerial) {
         setState(() => sending = false);
       }
+    }
+  }
+
+  void _stopGeneration() {
+    codeRequestSerial++;
+    if (sending) {
+      setState(() => sending = false);
     }
   }
 
@@ -178,6 +235,224 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
     });
   }
 
+  Future<void> _openCodeInChrome(String code) async {
+    if (code.trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No code to open yet.')));
+      return;
+    }
+    if (state.language != 'html') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Browser preview is available for HTML.')),
+      );
+      return;
+    }
+    try {
+      final url = Uri.dataFromString(
+        code,
+        mimeType: 'text/html',
+        encoding: utf8,
+      ).toString();
+      await openExternalLink(url);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Open in Chrome failed: $error')));
+    }
+  }
+
+  Future<void> _openModelPicker() async {
+    final profiles = ref.read(modelProfilesProvider);
+    final current = ref.read(selectedModelProvider);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: profiles
+              .map(
+                (profile) => ListTile(
+                  leading: Icon(
+                    profile.id == current
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.circle,
+                  ),
+                  title: Text(profile.displayName),
+                  subtitle: Text(profile.modelName),
+                  onTap: () => Navigator.of(context).pop(profile.id),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ),
+    );
+    if (picked == null) {
+      return;
+    }
+    ref.read(selectedModelProvider.notifier).state = picked;
+    await ref.read(parityStorageProvider).setAiMode(picked);
+  }
+
+  Future<void> _openPromptActions() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(CupertinoIcons.doc_text),
+              title: const Text('Attach file text'),
+              onTap: () => Navigator.of(context).pop('attach'),
+            ),
+            ListTile(
+              leading: const Icon(
+                CupertinoIcons.chevron_left_slash_chevron_right,
+              ),
+              title: const Text('Choose language'),
+              onTap: () => Navigator.of(context).pop('language'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.rectangle_3_offgrid),
+              title: const Text('Insert app page prompt'),
+              onTap: () => Navigator.of(context).pop('template'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.xmark_circle),
+              title: const Text('Clear prompt'),
+              onTap: () => Navigator.of(context).pop('clear'),
+            ),
+          ],
+        ),
+      ),
+    );
+    switch (action) {
+      case 'attach':
+        await _attachPromptFile();
+        break;
+      case 'language':
+        await _openLanguagePicker();
+        break;
+      case 'template':
+        _appendPromptText(
+          'Create a polished ${state.language} app screen with responsive layout, working controls, and clear state handling.',
+        );
+        break;
+      case 'clear':
+        promptController.clear();
+        break;
+    }
+  }
+
+  Future<void> _attachPromptFile() async {
+    final picked = await FilePicker.platform.pickFiles(withData: true);
+    final file = picked?.files.single;
+    if (file == null) {
+      return;
+    }
+    var text = '';
+    if (file.bytes != null) {
+      text = String.fromCharCodes(file.bytes!);
+    } else if (file.path != null) {
+      text = await File(file.path!).readAsString();
+    }
+    if (text.trim().isEmpty) {
+      return;
+    }
+    _appendPromptText('\n\nFile ${file.name}:\n$text');
+  }
+
+  void _appendPromptText(String text) {
+    final current = promptController.text.trimRight();
+    promptController.text = current.isEmpty ? text.trim() : '$current\n$text';
+    promptController.selection = TextSelection.collapsed(
+      offset: promptController.text.length,
+    );
+  }
+
+  Future<void> _togglePromptMic() async {
+    if (promptMicListening) {
+      await speech.stop();
+      if (mounted) {
+        setState(() => promptMicListening = false);
+      }
+      return;
+    }
+
+    final permission = await Permission.microphone.request();
+    if (!permission.isGranted) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Microphone permission is required.')),
+      );
+      return;
+    }
+
+    final available = await speech.initialize(
+      onStatus: (status) {
+        if (!mounted) {
+          return;
+        }
+        if (status == 'done' || status == 'notListening') {
+          setState(() => promptMicListening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted && promptMicListening) {
+          setState(() => promptMicListening = false);
+        }
+      },
+    );
+    if (!available) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Speech recognition is unavailable.')),
+      );
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      promptMicListening = true;
+      promptMicBaseInput = promptController.text.trim();
+    });
+
+    speech.listen(
+      localeId: 'uk_UA',
+      listenOptions: SpeechListenOptions(listenMode: ListenMode.dictation),
+      onResult: (result) {
+        if (!mounted) {
+          return;
+        }
+        final recognized = result.recognizedWords.trim();
+        if (recognized.isNotEmpty) {
+          promptController.text = promptMicBaseInput.isEmpty
+              ? recognized
+              : '${promptMicBaseInput.trim()} $recognized';
+          promptController.selection = TextSelection.collapsed(
+            offset: promptController.text.length,
+          );
+        }
+        if (result.finalResult) {
+          setState(() => promptMicListening = false);
+        }
+      },
+      onSoundLevelChange: (_) {},
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final codeMessages = ref.watch(codeMessageStoreProvider).value ?? const [];
@@ -200,13 +475,13 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: IconButton(
-                  tooltip: 'Back to chat',
-                  onPressed: () => context.go('/chat'),
+                  tooltip: 'Project history',
+                  onPressed: () => context.go('/history'),
                   icon: const Icon(CupertinoIcons.sidebar_left),
                 ),
               ),
               Text(
-                'Студія коду',
+                'Code Studio',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ],
@@ -227,6 +502,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
                     );
                   },
                   onDownload: () => _downloadCode(context, state.generatedCode),
+                  onOpenInChrome: () => _openCodeInChrome(state.generatedCode),
                   downloadMeta: state.downloadMeta,
                 ),
         ),
@@ -238,8 +514,14 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
             modelLabel: model.displayName,
             webEnabled: webEnabled,
             sending: sending,
+            micListening: promptMicListening,
             onLanguageTap: _openLanguagePicker,
+            onModelTap: _openModelPicker,
             onWebTap: () => setState(() => webEnabled = !webEnabled),
+            onAddTap: _openPromptActions,
+            onExpandPrompt: _openPromptEditor,
+            onMic: _togglePromptMic,
+            onStop: _stopGeneration,
             onSend: _send,
           ),
         ),
@@ -377,8 +659,14 @@ class _CodePromptPanel extends StatelessWidget {
     required this.modelLabel,
     required this.webEnabled,
     required this.sending,
+    required this.micListening,
     required this.onLanguageTap,
+    required this.onModelTap,
     required this.onWebTap,
+    required this.onAddTap,
+    required this.onExpandPrompt,
+    required this.onMic,
+    required this.onStop,
     required this.onSend,
   });
 
@@ -387,81 +675,146 @@ class _CodePromptPanel extends StatelessWidget {
   final String modelLabel;
   final bool webEnabled;
   final bool sending;
+  final bool micListening;
   final Future<void> Function() onLanguageTap;
+  final Future<void> Function() onModelTap;
   final void Function() onWebTap;
+  final Future<void> Function() onAddTap;
+  final Future<void> Function() onExpandPrompt;
+  final Future<void> Function() onMic;
+  final void Function() onStop;
   final Future<void> Function() onSend;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .55)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: controller,
-            minLines: 1,
-            maxLines: 5,
-            decoration: const InputDecoration.collapsed(
-              hintText: 'Опишіть зміни або нові функції...',
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final maxLines = _promptMaxLines(value.text, 8);
+        final showFullscreen = _promptWordCount(value.text) >= 300;
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: .55),
             ),
-            onSubmitted: (_) => onSend(),
           ),
-          const SizedBox(height: 12),
-          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ActionChip(
-                avatar: const Icon(
-                  CupertinoIcons.chevron_left_slash_chevron_right,
-                  size: 16,
+              if (showFullscreen)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Open full-screen editor',
+                    onPressed: onExpandPrompt,
+                    icon: const Icon(
+                      CupertinoIcons.arrow_up_left_arrow_down_right,
+                    ),
+                  ),
                 ),
-                label: Text('OleksandrAi $modelLabel'),
-                onPressed: onLanguageTap,
-              ),
-              const SizedBox(width: 8),
-              ActionChip(
-                avatar: Icon(
-                  webEnabled ? CupertinoIcons.globe : CupertinoIcons.globe,
-                  size: 16,
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                child: TextField(
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: maxLines,
+                  decoration: const InputDecoration.collapsed(
+                    hintText: 'Опишіть зміни або нові функції...',
+                  ),
+                  onSubmitted: (_) => onSend(),
                 ),
-                label: Text(webEnabled ? 'Web' : language),
-                onPressed: onWebTap,
               ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Add',
-                onPressed: () {},
-                icon: const Icon(CupertinoIcons.plus),
-              ),
-              IconButton(
-                tooltip: 'Mic',
-                onPressed: () {},
-                icon: const Icon(CupertinoIcons.mic),
-              ),
-              IconButton.filled(
-                tooltip: 'Send',
-                onPressed: sending ? null : onSend,
-                icon: sending
-                    ? const SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(CupertinoIcons.paperplane_fill),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          ActionChip(
+                            avatar: const Icon(CupertinoIcons.gear, size: 16),
+                            label: Text(modelLabel),
+                            onPressed: onModelTap,
+                          ),
+                          const SizedBox(width: 8),
+                          ActionChip(
+                            avatar: const Icon(
+                              CupertinoIcons.chevron_left_slash_chevron_right,
+                              size: 16,
+                            ),
+                            label: Text(language),
+                            onPressed: onLanguageTap,
+                          ),
+                          const SizedBox(width: 8),
+                          ActionChip(
+                            avatar: const Icon(CupertinoIcons.globe, size: 16),
+                            label: Text(webEnabled ? 'Web' : 'Local'),
+                            onPressed: onWebTap,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Add',
+                    onPressed: sending ? null : onAddTap,
+                    icon: const Icon(CupertinoIcons.plus),
+                  ),
+                  IconButton(
+                    tooltip: micListening ? 'Stop mic' : 'Mic',
+                    onPressed: sending ? null : onMic,
+                    icon: Icon(
+                      micListening
+                          ? CupertinoIcons.stop_circle
+                          : CupertinoIcons.mic,
+                    ),
+                  ),
+                  IconButton.filled(
+                    tooltip: sending ? 'Stop' : 'Send',
+                    onPressed: sending ? onStop : onSend,
+                    icon: Icon(
+                      sending
+                          ? CupertinoIcons.stop_fill
+                          : CupertinoIcons.paperplane_fill,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
+}
+
+int _promptWordCount(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return 0;
+  }
+  return trimmed.split(RegExp(r'\s+')).length;
+}
+
+int _promptMaxLines(String value, int limit) {
+  final calculated = 1 + (value.trim().length ~/ 80);
+  if (calculated < 1) {
+    return 1;
+  }
+  if (calculated > limit) {
+    return limit;
+  }
+  return calculated;
 }
 
 class _CodeSegmentedTabs extends StatelessWidget {
@@ -537,6 +890,7 @@ class _CodeTab extends StatelessWidget {
     required this.code,
     required this.onCopy,
     required this.onDownload,
+    required this.onOpenInChrome,
     this.downloadMeta,
   });
 
@@ -544,55 +898,137 @@ class _CodeTab extends StatelessWidget {
   final String code;
   final void Function() onCopy;
   final void Function() onDownload;
+  final void Function() onOpenInChrome;
   final Map<String, dynamic>? downloadMeta;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text('Language: $language')),
-            IconButton(
-              onPressed: onCopy,
-              tooltip: 'Copy code',
-              icon: const Icon(CupertinoIcons.doc_on_doc),
-            ),
-            IconButton(
-              onPressed: onDownload,
-              tooltip: 'Download code',
-              icon: const Icon(CupertinoIcons.arrow_down_circle),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            color: Theme.of(context).colorScheme.surfaceContainerLowest,
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TabBar(
+                  tabs: const [
+                    Tab(text: 'AI code'),
+                    Tab(text: 'Preview'),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onCopy,
+                tooltip: 'Copy code',
+                icon: const Icon(CupertinoIcons.doc_on_doc),
+              ),
+              IconButton(
+                onPressed: onDownload,
+                tooltip: 'Download code',
+                icon: const Icon(CupertinoIcons.arrow_down_circle),
+              ),
+              IconButton(
+                onPressed: onOpenInChrome,
+                tooltip: 'Open in Chrome',
+                icon: const Icon(CupertinoIcons.compass),
+              ),
+            ],
           ),
-          child: SelectableText(
-            code.isEmpty
-                ? 'No code extracted yet. Ask in Chat tab and generated code will appear here.'
-                : code,
-          ),
-        ),
-        if (downloadMeta != null) ...[
-          const SizedBox(height: 10),
-          ListTile(
-            leading: const Icon(CupertinoIcons.checkmark_circle),
-            title: const Text('Last download'),
-            subtitle: Text(
-              '${downloadMeta!['path'] ?? ''}\n${downloadMeta!['timestamp'] ?? ''}',
+          Expanded(
+            child: TabBarView(
+              children: [
+                ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    Text(
+                      'Language: $language',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: scheme.surfaceContainerLowest,
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: SelectableText(
+                        code.isEmpty
+                            ? 'No code extracted yet. Ask in Chat tab and generated code will appear here.'
+                            : code,
+                      ),
+                    ),
+                    if (downloadMeta != null) ...[
+                      const SizedBox(height: 10),
+                      ListTile(
+                        leading: const Icon(CupertinoIcons.checkmark_circle),
+                        title: const Text('Last download'),
+                        subtitle: Text(
+                          '${downloadMeta!['path'] ?? ''}\n${downloadMeta!['timestamp'] ?? ''}',
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                _CodePreviewPane(language: language, code: code),
+              ],
             ),
           ),
         ],
-      ],
+      ),
     );
+  }
+}
+
+class _CodePreviewPane extends StatefulWidget {
+  const _CodePreviewPane({required this.language, required this.code});
+
+  final String language;
+  final String code;
+
+  @override
+  State<_CodePreviewPane> createState() => _CodePreviewPaneState();
+}
+
+class _CodePreviewPaneState extends State<_CodePreviewPane> {
+  late final WebViewController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = WebViewController();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CodePreviewPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.code != widget.code ||
+        oldWidget.language != widget.language) {
+      _load();
+    }
+  }
+
+  void _load() {
+    if (widget.language == 'html' && widget.code.trim().isNotEmpty) {
+      unawaited(controller.loadHtmlString(widget.code));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.code.trim().isEmpty) {
+      return const Center(child: Text('Preview will appear after generation.'));
+    }
+    if (widget.language != 'html') {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Live preview is available for HTML projects.'),
+        ),
+      );
+    }
+    return WebViewWidget(controller: controller);
   }
 }

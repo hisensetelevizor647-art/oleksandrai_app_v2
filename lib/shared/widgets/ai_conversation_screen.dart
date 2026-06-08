@@ -271,7 +271,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final modelProfiles = ref.watch(modelProfilesProvider);
     final compactMode = ref.watch(compactModeProvider);
     final assistantMode = ref.watch(assistantModeProvider);
-    final autoRoutingEnabled = ref.watch(autoTaskRoutingEnabledProvider);
     final appLanguage = ref.watch(appLanguageProvider);
     final activeConnector = findMcpConnectorById(
       ref.watch(activeMcpConnectorIdProvider),
@@ -386,7 +385,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               }
 
               if (displayMessages.isEmpty) {
-                return _GeminiEmptyState(name: greetingName);
+                return _GeminiEmptyState(
+                  name: greetingName,
+                  temporary: _isTemporarySession(sessionMode),
+                );
               }
 
               return Stack(
@@ -565,39 +567,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   TextButton(
                     onPressed: () => setState(() => searchModeEnabled = false),
                     child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (autoRoutingEnabled &&
-            autoRouteSummary != null &&
-            autoRouteSummary!.trim().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.secondaryContainer.withValues(alpha: 0.42),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
-                children: [
-                  const Icon(CupertinoIcons.sparkles, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      autoRouteSummary!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() => autoRouteSummary = null),
-                    child: const Text('Hide'),
                   ),
                 ],
               ),
@@ -1009,7 +978,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     speech.listen(
       localeId: 'uk_UA',
-      listenMode: ListenMode.dictation,
+      listenOptions: SpeechListenOptions(listenMode: ListenMode.dictation),
       onResult: (result) {
         if (!mounted) {
           return;
@@ -3675,10 +3644,7 @@ class _MessageCard extends StatelessWidget {
                     ),
                   ),
               ],
-              if (textWithoutImage.isNotEmpty)
-                SelectableText(textWithoutImage)
-              else if (imageUrl != null)
-                SelectableText(imageUrl),
+              if (textWithoutImage.isNotEmpty) SelectableText(textWithoutImage),
             ],
           ),
         if (!isThinkingIndicator) const SizedBox(height: 6),
@@ -3916,37 +3882,24 @@ class _ChatMobileTopActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final activeTemporary = sessionMode == ChatSessionMode.temporary;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       child: Row(
         children: [
-          ClipOval(
-            child: Container(
-              width: 34,
-              height: 34,
-              color: scheme.surfaceContainerLowest,
-              child: Image.asset(
-                'assets/branding/logo_square.png',
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          FilledButton.icon(
+          const Spacer(),
+          IconButton.filledTonal(
+            tooltip: showTemporary ? 'Temporary chat' : 'New chat',
             onPressed: showTemporary ? onTemporaryChat : onNewChat,
             icon: Icon(
               showTemporary
                   ? (activeTemporary
-                        ? CupertinoIcons.timer_fill
-                        : CupertinoIcons.timer)
-                  : CupertinoIcons.square_pencil,
-              size: 18,
+                        ? CupertinoIcons.arrow_counterclockwise_circle_fill
+                        : CupertinoIcons.arrow_counterclockwise_circle)
+                  : CupertinoIcons.square_pencil_fill,
             ),
-            label: Text(showTemporary ? 'Temporary' : 'New chat'),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           IconButton.filledTonal(
             tooltip: 'Widgets',
             onPressed: onWidgets,
@@ -3959,16 +3912,17 @@ class _ChatMobileTopActions extends StatelessWidget {
 }
 
 class _GeminiEmptyState extends StatelessWidget {
-  const _GeminiEmptyState({required this.name});
+  const _GeminiEmptyState({required this.name, required this.temporary});
 
   final String name;
+  final bool temporary;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = width < 390 ? 26.0 : 30.0;
-    final greeting = _greetingFor(name);
+    final greeting = _greetingFor(name, temporary: temporary);
 
     return Align(
       alignment: const Alignment(0, .08),
@@ -3977,16 +3931,12 @@ class _GeminiEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipOval(
-              child: Container(
-                width: 52,
-                height: 52,
-                color: Colors.white,
-                child: Image.asset(
-                  'assets/branding/logo_square.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
+            Icon(
+              temporary
+                  ? CupertinoIcons.arrow_counterclockwise_circle
+                  : CupertinoIcons.sparkles,
+              size: 38,
+              color: scheme.primary,
             ),
             const SizedBox(height: 22),
             Text(
@@ -4003,13 +3953,20 @@ class _GeminiEmptyState extends StatelessWidget {
     );
   }
 
-  static String _greetingFor(String name) {
-    final items = <String>[
-      'The mic is yours, $name',
-      'What are we making, $name?',
-      'Ready when you are, $name',
-      'Ask OleksandrAi, $name',
-    ];
+  static String _greetingFor(String name, {required bool temporary}) {
+    final items = temporary
+        ? <String>[
+            'Temporary chat is on, $name',
+            'This temporary chat will not stay in history, $name',
+            'Ask freely in temporary mode, $name',
+            'Temporary mode is ready, $name',
+          ]
+        : <String>[
+            'The mic is yours, $name',
+            'What are we making, $name?',
+            'Ready when you are, $name',
+            'Ask OleksandrAi, $name',
+          ];
     final index = DateTime.now().millisecondsSinceEpoch % items.length;
     return items[index];
   }

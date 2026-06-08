@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
@@ -483,28 +484,37 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
         ? 0.0
         : (stepsToday / dailyStepsGoal).clamp(0, 1).toDouble();
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        await _loadWeather();
-        await _loadNews();
-        if (healthConnected) {
-          await _refreshHealth();
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity > 420) {
+          context.go('/chat');
         }
       },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-        children: [
-          _WidgetsHero(
-            progress: progress,
-            remindersDone: completedReminders.length,
-            remindersTotal: reminders.length,
-          ),
-          const SizedBox(height: 14),
-          for (final id in widgetOrder) ...[
-            _buildWidgetSection(id, progress),
+      child: RefreshIndicator(
+        onRefresh: () async {
+          await _loadWeather();
+          await _loadNews();
+          if (healthConnected) {
+            await _refreshHealth();
+          }
+        },
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+          children: [
+            _WidgetsHero(
+              progress: progress,
+              remindersDone: completedReminders.length,
+              remindersTotal: reminders.length,
+            ),
             const SizedBox(height: 14),
+            for (final id in widgetOrder) ...[
+              _buildWidgetSection(id, progress),
+              const SizedBox(height: 14),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

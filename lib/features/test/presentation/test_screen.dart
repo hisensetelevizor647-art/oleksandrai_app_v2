@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
@@ -17,15 +20,57 @@ class TestScreen extends ConsumerStatefulWidget {
 }
 
 class _TestScreenState extends ConsumerState<TestScreen> {
+  static const _testHistoryKey = 'oa_test_history_v1';
+
   final promptController = TextEditingController();
+  final speech = SpeechToText();
   bool generating = false;
+  bool promptMicListening = false;
+  String promptMicBaseInput = '';
+  int questionCount = 8;
   List<_TestQuestion> questions = const [];
   List<int?> answers = const [];
 
   @override
   void dispose() {
+    unawaited(speech.stop());
     promptController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openPromptEditor() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Prompt editor'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: promptController,
+                  minLines: 14,
+                  maxLines: null,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Write your test prompt...',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _generate() async {
@@ -49,7 +94,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
             prompt:
                 'Create an interactive test from this request. Return strict JSON array only. '
                 'Each item must be {"question":"...","options":["...","...","...","..."],"correctIndex":0}. '
-                'Make 8 questions.\n\nRequest:\n$prompt',
+                'Make $questionCount questions.\n\nRequest:\n$prompt',
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
             systemPrompt: CompanyPrompts.compose(
@@ -96,10 +141,15 @@ class _TestScreenState extends ConsumerState<TestScreen> {
         ? normalized.substring(first, last + 1)
         : normalized;
     final decoded = jsonDecode(candidate);
-    if (decoded is! List) {
+    final items = decoded is List
+        ? decoded
+        : decoded is Map<String, dynamic> && decoded['questions'] is List
+        ? decoded['questions'] as List<dynamic>
+        : const <dynamic>[];
+    if (items.isEmpty) {
       return const [];
     }
-    return decoded
+    return items
         .whereType<Map<String, dynamic>>()
         .map(_TestQuestion.fromJson)
         .where((item) => item.options.length >= 2)
@@ -116,6 +166,200 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       }
     }
     return score;
+  }
+
+  Future<void> _saveCurrentTest() async {
+    if (questions.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Generate a test first.')));
+      return;
+    }
+    final storage = ref.read(appStorageProvider);
+    final raw = await storage.getString(_testHistoryKey);
+    final existing = raw == null || raw.isEmpty
+        ? <dynamic>[]
+        : (jsonDecode(raw) as List<dynamic>);
+    final entry = {
+      'createdAt': DateTime.now().toIso8601String(),
+      'score': _score,
+      'answered': _answeredCount,
+      'total': questions.length,
+      'questions': questions.map((item) => item.toJson()).toList(),
+    };
+    final next = [entry, ...existing].take(30).toList(growable: false);
+    await storage.setString(_testHistoryKey, jsonEncode(next));
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Test saved.')));
+  }
+
+  Future<void> _showAnalytics() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Test analytics',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(CupertinoIcons.chart_bar),
+                title: Text('Score $_score / ${questions.length}'),
+                subtitle: Text('Answered $_answeredCount questions'),
+              ),
+              ListTile(
+                leading: const Icon(CupertinoIcons.checkmark_circle),
+                title: Text(
+                  questions.isEmpty
+                      ? 'No test generated yet'
+                      : '${((_score / questions.length) * 100).round()}% correct',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openTestSettings() async {
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [5, 8, 12, 20]
+              .map(
+                (count) => ListTile(
+                  leading: Icon(
+                    count == questionCount
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.circle,
+                  ),
+                  title: Text('$count questions'),
+                  onTap: () => Navigator.of(context).pop(count),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ),
+    );
+    if (picked != null) {
+      setState(() => questionCount = picked);
+    }
+  }
+
+  Future<void> _openModelPicker() async {
+    final profiles = ref.read(modelProfilesProvider);
+    final current = ref.read(selectedModelProvider);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: profiles
+              .map(
+                (profile) => ListTile(
+                  leading: Icon(
+                    profile.id == current
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.circle,
+                  ),
+                  title: Text(profile.displayName),
+                  subtitle: Text(profile.modelName),
+                  onTap: () => Navigator.of(context).pop(profile.id),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ),
+    );
+    if (picked != null) {
+      ref.read(selectedModelProvider.notifier).state = picked;
+      await ref.read(parityStorageProvider).setAiMode(picked);
+    }
+  }
+
+  Future<void> _togglePromptMic() async {
+    if (promptMicListening) {
+      await speech.stop();
+      if (mounted) {
+        setState(() => promptMicListening = false);
+      }
+      return;
+    }
+    final permission = await Permission.microphone.request();
+    if (!permission.isGranted) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Microphone permission is required.')),
+      );
+      return;
+    }
+    final available = await speech.initialize(
+      onStatus: (status) {
+        if (!mounted) {
+          return;
+        }
+        if (status == 'done' || status == 'notListening') {
+          setState(() => promptMicListening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted && promptMicListening) {
+          setState(() => promptMicListening = false);
+        }
+      },
+    );
+    if (!available) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Speech recognition is unavailable.')),
+      );
+      return;
+    }
+    setState(() {
+      promptMicListening = true;
+      promptMicBaseInput = promptController.text.trim();
+    });
+    speech.listen(
+      localeId: 'uk_UA',
+      listenOptions: SpeechListenOptions(listenMode: ListenMode.dictation),
+      onResult: (result) {
+        if (!mounted) {
+          return;
+        }
+        final recognized = result.recognizedWords.trim();
+        if (recognized.isNotEmpty) {
+          promptController.text = promptMicBaseInput.isEmpty
+              ? recognized
+              : '${promptMicBaseInput.trim()} $recognized';
+          promptController.selection = TextSelection.collapsed(
+            offset: promptController.text.length,
+          );
+        }
+        if (result.finalResult) {
+          setState(() => promptMicListening = false);
+        }
+      },
+    );
   }
 
   @override
@@ -144,19 +388,19 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                   _RoundIconButton(
                     tooltip: 'Saved tests',
                     icon: CupertinoIcons.bookmark,
-                    onPressed: () {},
+                    onPressed: _saveCurrentTest,
                   ),
                   const SizedBox(width: 8),
                   _RoundIconButton(
                     tooltip: 'Stats',
                     icon: CupertinoIcons.chart_bar,
-                    onPressed: () {},
+                    onPressed: _showAnalytics,
                   ),
                   const SizedBox(width: 8),
                   _RoundIconButton(
                     tooltip: 'Settings',
                     icon: CupertinoIcons.gear,
-                    onPressed: () {},
+                    onPressed: _openTestSettings,
                   ),
                 ],
               ),
@@ -201,6 +445,10 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                 controller: promptController,
                 modelLabel: model.displayName,
                 generating: generating,
+                micListening: promptMicListening,
+                onModelTap: _openModelPicker,
+                onExpandPrompt: _openPromptEditor,
+                onMic: _togglePromptMic,
                 onGenerate: _generate,
               ),
             ),
@@ -277,88 +525,160 @@ class _TestPromptPanel extends StatelessWidget {
     required this.controller,
     required this.modelLabel,
     required this.generating,
+    required this.micListening,
+    required this.onModelTap,
+    required this.onExpandPrompt,
+    required this.onMic,
     required this.onGenerate,
   });
 
   final TextEditingController controller;
   final String modelLabel;
   final bool generating;
+  final bool micListening;
+  final Future<void> Function() onModelTap;
+  final Future<void> Function() onExpandPrompt;
+  final Future<void> Function() onMic;
   final Future<void> Function() onGenerate;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .55)),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: .05),
-            blurRadius: 20,
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: controller,
-            minLines: 1,
-            maxLines: 4,
-            decoration: const InputDecoration.collapsed(
-              hintText: 'Про що створити тест?',
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final maxLines = _promptMaxLines(value.text, 8);
+        final showFullscreen = _promptWordCount(value.text) >= 300;
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: .55),
             ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Add source',
-                onPressed: () {},
-                icon: const Icon(CupertinoIcons.plus),
-              ),
-              TextButton.icon(
-                onPressed: () {},
-                icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 18),
-                label: const Text('Інструменти'),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: () {},
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(modelLabel),
-                    const SizedBox(width: 4),
-                    const Icon(CupertinoIcons.chevron_down, size: 15),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Mic',
-                onPressed: () {},
-                icon: const Icon(CupertinoIcons.mic),
-              ),
-              IconButton.filled(
-                tooltip: 'Generate',
-                onPressed: generating ? null : onGenerate,
-                icon: generating
-                    ? const SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(CupertinoIcons.arrow_up),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.shadow.withValues(alpha: .05),
+                blurRadius: 20,
               ),
             ],
           ),
-        ],
-      ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showFullscreen)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Open full-screen editor',
+                    onPressed: onExpandPrompt,
+                    icon: const Icon(
+                      CupertinoIcons.arrow_up_left_arrow_down_right,
+                    ),
+                  ),
+                ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                child: TextField(
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: maxLines,
+                  decoration: const InputDecoration.collapsed(
+                    hintText: 'Про що створити тест?',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Add source',
+                    onPressed: () {},
+                    icon: const Icon(CupertinoIcons.plus),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          TextButton.icon(
+                            onPressed: () {},
+                            icon: const Icon(
+                              CupertinoIcons.slider_horizontal_3,
+                              size: 18,
+                            ),
+                            label: const Text('Інструменти'),
+                          ),
+                          const SizedBox(width: 6),
+                          TextButton(
+                            onPressed: onModelTap,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(modelLabel),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  CupertinoIcons.chevron_down,
+                                  size: 15,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: micListening ? 'Stop mic' : 'Mic',
+                    onPressed: generating ? null : onMic,
+                    icon: Icon(
+                      micListening
+                          ? CupertinoIcons.stop_circle
+                          : CupertinoIcons.mic,
+                    ),
+                  ),
+                  IconButton.filled(
+                    tooltip: 'Generate',
+                    onPressed: generating ? null : onGenerate,
+                    icon: generating
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(CupertinoIcons.arrow_up),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
+}
+
+int _promptWordCount(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return 0;
+  }
+  return trimmed.split(RegExp(r'\s+')).length;
+}
+
+int _promptMaxLines(String value, int limit) {
+  final calculated = 1 + (value.trim().length ~/ 80);
+  if (calculated < 1) {
+    return 1;
+  }
+  if (calculated > limit) {
+    return limit;
+  }
+  return calculated;
 }
 
 class _ScoreRing extends StatelessWidget {
@@ -479,5 +799,13 @@ class _TestQuestion {
           ? 0
           : correctIndex.clamp(0, options.length - 1).toInt(),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'question': question,
+      'options': options,
+      'correctIndex': correctIndex,
+    };
   }
 }

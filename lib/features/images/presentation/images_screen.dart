@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,6 +8,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
@@ -24,6 +27,7 @@ class ImagesScreen extends ConsumerStatefulWidget {
 class _ImagesScreenState extends ConsumerState<ImagesScreen> {
   final promptController = TextEditingController();
   final imagePicker = ImagePicker();
+  final speech = SpeechToText();
   final uuid = const Uuid();
 
   final styles = const [
@@ -41,6 +45,8 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
   CameraDevice preferredCamera = CameraDevice.rear;
   bool loading = false;
   bool stopRequested = false;
+  bool promptMicListening = false;
+  String promptMicBaseInput = '';
 
   List<_AttachedAsset> attachments = const [];
   List<ImageHistoryRecord> history = const [];
@@ -276,6 +282,83 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
     }
   }
 
+  Future<void> _togglePromptMic() async {
+    if (promptMicListening) {
+      await speech.stop();
+      if (mounted) {
+        setState(() => promptMicListening = false);
+      }
+      return;
+    }
+
+    final permission = await Permission.microphone.request();
+    if (!permission.isGranted) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Microphone permission is required.')),
+      );
+      return;
+    }
+
+    final available = await speech.initialize(
+      onStatus: (status) {
+        if (!mounted) {
+          return;
+        }
+        if (status == 'done' || status == 'notListening') {
+          setState(() => promptMicListening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted && promptMicListening) {
+          setState(() => promptMicListening = false);
+        }
+      },
+    );
+    if (!available) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Speech recognition is unavailable.')),
+      );
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      promptMicListening = true;
+      promptMicBaseInput = promptController.text.trim();
+    });
+
+    speech.listen(
+      localeId: 'uk_UA',
+      listenOptions: SpeechListenOptions(listenMode: ListenMode.dictation),
+      onResult: (result) {
+        if (!mounted) {
+          return;
+        }
+        final recognized = result.recognizedWords.trim();
+        if (recognized.isNotEmpty) {
+          promptController.text = promptMicBaseInput.isEmpty
+              ? recognized
+              : '${promptMicBaseInput.trim()} $recognized';
+          promptController.selection = TextSelection.collapsed(
+            offset: promptController.text.length,
+          );
+        }
+        if (result.finalResult) {
+          setState(() => promptMicListening = false);
+        }
+      },
+      onSoundLevelChange: (_) {},
+    );
+  }
+
   void _stopGeneration() {
     setState(() {
       stopRequested = true;
@@ -468,8 +551,44 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   @override
   void dispose() {
+    unawaited(speech.stop());
     promptController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openPromptEditor() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Prompt editor'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: promptController,
+                  minLines: 14,
+                  maxLines: null,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Write your image prompt...',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -546,6 +665,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
             styles: styles,
             models: imageModeOptions,
             loading: loading,
+            micListening: promptMicListening,
             onAttach: _openAttachmentPicker,
             onRemoveAttachment: (index) {
               final next = [...attachments]..removeAt(index);
@@ -558,6 +678,8 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
               ref.read(selectedImageModelProvider.notifier).state = value;
               ref.read(parityStorageProvider).setImageMode(value);
             },
+            onExpandPrompt: _openPromptEditor,
+            onMic: _togglePromptMic,
             onGenerate: _generate,
             onStop: _stopGeneration,
           ),
@@ -716,12 +838,15 @@ class _ImagePromptPanel extends StatelessWidget {
     required this.styles,
     required this.models,
     required this.loading,
+    required this.micListening,
     required this.onAttach,
     required this.onRemoveAttachment,
     required this.onAspect,
     required this.onStyle,
     required this.onRotation,
     required this.onModel,
+    required this.onExpandPrompt,
+    required this.onMic,
     required this.onGenerate,
     required this.onStop,
   });
@@ -735,141 +860,174 @@ class _ImagePromptPanel extends StatelessWidget {
   final List<String> styles;
   final List<String> models;
   final bool loading;
+  final bool micListening;
   final Future<void> Function() onAttach;
   final ValueChanged<int> onRemoveAttachment;
   final ValueChanged<String> onAspect;
   final ValueChanged<String> onStyle;
   final ValueChanged<String> onRotation;
   final ValueChanged<String> onModel;
+  final Future<void> Function() onExpandPrompt;
+  final Future<void> Function() onMic;
   final Future<void> Function() onGenerate;
   final void Function() onStop;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .55)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: controller,
-            minLines: 1,
-            maxLines: 5,
-            decoration: const InputDecoration.collapsed(
-              hintText: 'Describe image you want to generate...',
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final maxLines = _promptMaxLines(value.text, 8);
+        final showFullscreen = _promptWordCount(value.text) >= 300;
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: .55),
             ),
           ),
-          if (attachments.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 42,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: attachments.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final item = attachments[index];
-                  return InputChip(
-                    label: Text(item.name),
-                    avatar: Icon(
-                      item.isImage
-                          ? CupertinoIcons.photo
-                          : CupertinoIcons.paperclip,
-                      size: 16,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (showFullscreen)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Open full-screen editor',
+                    onPressed: onExpandPrompt,
+                    icon: const Icon(
+                      CupertinoIcons.arrow_up_left_arrow_down_right,
                     ),
-                    onDeleted: () => onRemoveAttachment(index),
-                  );
-                },
+                  ),
+                ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                child: TextField(
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: maxLines,
+                  decoration: const InputDecoration.collapsed(
+                    hintText: 'Describe image you want to generate...',
+                  ),
+                ),
               ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _ImageOptionChip(
-                  icon: CupertinoIcons.slider_horizontal_3,
-                  label: selectedModel,
-                  onTap: () => _pickOption(
-                    context: context,
-                    title: 'Image model',
-                    values: models,
-                    current: selectedModel,
-                    onPick: onModel,
-                  ),
-                ),
-                _ImageOptionChip(
-                  icon: CupertinoIcons.rectangle_3_offgrid,
-                  label: selectedAspect,
-                  onTap: () => _pickOption(
-                    context: context,
-                    title: 'Aspect ratio',
-                    values: const ['1:1', '16:9', '9:16', '4:3'],
-                    current: selectedAspect,
-                    onPick: onAspect,
-                  ),
-                ),
-                _ImageOptionChip(
-                  icon: CupertinoIcons.paintbrush,
-                  label: selectedStyle.isEmpty ? 'Default' : selectedStyle,
-                  onTap: () => _pickOption(
-                    context: context,
-                    title: 'Style',
-                    values: ['', ...styles],
-                    current: selectedStyle,
-                    onPick: onStyle,
-                    emptyLabel: 'Default',
-                  ),
-                ),
-                _ImageOptionChip(
-                  icon: CupertinoIcons.rotate_right,
-                  label: selectedRotation,
-                  onTap: () => _pickOption(
-                    context: context,
-                    title: 'Rotation',
-                    values: const ['0 deg', '90 deg', '180 deg', '270 deg'],
-                    current: selectedRotation,
-                    onPick: onRotation,
+              if (attachments.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 42,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: attachments.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final item = attachments[index];
+                      return InputChip(
+                        label: Text(item.name),
+                        avatar: Icon(
+                          item.isImage
+                              ? CupertinoIcons.photo
+                              : CupertinoIcons.paperclip,
+                          size: 16,
+                        ),
+                        onDeleted: () => onRemoveAttachment(index),
+                      );
+                    },
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Attach',
-                onPressed: loading ? null : onAttach,
-                icon: const Icon(CupertinoIcons.plus),
-              ),
-              IconButton(
-                tooltip: 'Mic',
-                onPressed: () {},
-                icon: const Icon(CupertinoIcons.mic),
-              ),
-              const Spacer(),
-              IconButton.filled(
-                tooltip: loading ? 'Stop' : 'Generate',
-                onPressed: loading ? onStop : onGenerate,
-                icon: Icon(
-                  loading
-                      ? CupertinoIcons.stop_fill
-                      : CupertinoIcons.paperplane_fill,
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _ImageOptionChip(
+                      icon: CupertinoIcons.slider_horizontal_3,
+                      label: selectedModel,
+                      onTap: () => _pickOption(
+                        context: context,
+                        title: 'Image model',
+                        values: models,
+                        current: selectedModel,
+                        onPick: onModel,
+                      ),
+                    ),
+                    _ImageOptionChip(
+                      icon: CupertinoIcons.rectangle_3_offgrid,
+                      label: selectedAspect,
+                      onTap: () => _pickOption(
+                        context: context,
+                        title: 'Aspect ratio',
+                        values: const ['1:1', '16:9', '9:16', '4:3'],
+                        current: selectedAspect,
+                        onPick: onAspect,
+                      ),
+                    ),
+                    _ImageOptionChip(
+                      icon: CupertinoIcons.paintbrush,
+                      label: selectedStyle.isEmpty ? 'Default' : selectedStyle,
+                      onTap: () => _pickOption(
+                        context: context,
+                        title: 'Style',
+                        values: ['', ...styles],
+                        current: selectedStyle,
+                        onPick: onStyle,
+                        emptyLabel: 'Default',
+                      ),
+                    ),
+                    _ImageOptionChip(
+                      icon: CupertinoIcons.rotate_right,
+                      label: selectedRotation,
+                      onTap: () => _pickOption(
+                        context: context,
+                        title: 'Rotation',
+                        values: const ['0 deg', '90 deg', '180 deg', '270 deg'],
+                        current: selectedRotation,
+                        onPick: onRotation,
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Attach',
+                    onPressed: loading ? null : onAttach,
+                    icon: const Icon(CupertinoIcons.plus),
+                  ),
+                  IconButton(
+                    tooltip: micListening ? 'Stop mic' : 'Mic',
+                    onPressed: loading ? null : onMic,
+                    icon: Icon(
+                      micListening
+                          ? CupertinoIcons.stop_circle
+                          : CupertinoIcons.mic,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton.filled(
+                    tooltip: loading ? 'Stop' : 'Generate',
+                    onPressed: loading ? onStop : onGenerate,
+                    icon: Icon(
+                      loading
+                          ? CupertinoIcons.stop_fill
+                          : CupertinoIcons.paperplane_fill,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -908,6 +1066,25 @@ class _ImagePromptPanel extends StatelessWidget {
       onPick(value);
     }
   }
+}
+
+int _promptWordCount(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return 0;
+  }
+  return trimmed.split(RegExp(r'\s+')).length;
+}
+
+int _promptMaxLines(String value, int limit) {
+  final calculated = 1 + (value.trim().length ~/ 80);
+  if (calculated < 1) {
+    return 1;
+  }
+  if (calculated > limit) {
+    return limit;
+  }
+  return calculated;
 }
 
 class _ImageOptionChip extends StatelessWidget {

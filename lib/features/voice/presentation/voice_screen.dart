@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -318,6 +319,99 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     }
   }
 
+  Future<void> _openPromptEditor() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Prompt editor'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: promptController,
+                  minLines: 14,
+                  maxLines: null,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Type prompt in voice mode...',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTextPromptPanel() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: promptController,
+        builder: (context, value, _) {
+          final maxLines = _promptMaxLines(value.text, 8);
+          final showFullscreen = _promptWordCount(value.text) >= 300;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showFullscreen)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Open full-screen editor',
+                    onPressed: _openPromptEditor,
+                    icon: const Icon(
+                      CupertinoIcons.arrow_up_left_arrow_down_right,
+                    ),
+                  ),
+                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.bottomCenter,
+                      child: TextField(
+                        controller: promptController,
+                        minLines: 1,
+                        maxLines: maxLines,
+                        decoration: const InputDecoration(
+                          hintText: 'Type prompt in voice mode...',
+                        ),
+                        onSubmitted: (_) =>
+                            _requestReply(promptController.text.trim()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: () =>
+                        _requestReply(promptController.text.trim()),
+                    icon: const Icon(Icons.send_rounded),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -363,28 +457,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
               ],
             ),
           ),
-          if (showTextPanel)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: promptController,
-                      decoration: const InputDecoration(
-                        hintText: 'Type prompt in voice mode...',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: () =>
-                        _requestReply(promptController.text.trim()),
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                ],
-              ),
-            ),
+          if (showTextPanel) _buildTextPromptPanel(),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -488,4 +561,23 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       ),
     );
   }
+}
+
+int _promptWordCount(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return 0;
+  }
+  return trimmed.split(RegExp(r'\s+')).length;
+}
+
+int _promptMaxLines(String value, int limit) {
+  final calculated = 1 + (value.trim().length ~/ 80);
+  if (calculated < 1) {
+    return 1;
+  }
+  if (calculated > limit) {
+    return limit;
+  }
+  return calculated;
 }
