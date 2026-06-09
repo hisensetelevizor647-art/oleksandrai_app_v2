@@ -43,8 +43,22 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
     }
   }
 
+  void _resetTranslator() {
+    sourceController.clear();
+    translatedController.clear();
+    if (!mounted) {
+      return;
+    }
+    setState(() => loading = false);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(translatorResetCounterProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        _resetTranslator();
+      }
+    });
     final from = ref.watch(selectedTranslateFromProvider);
     final to = ref.watch(selectedTranslateToProvider);
 

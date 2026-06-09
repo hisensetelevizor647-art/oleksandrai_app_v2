@@ -210,6 +210,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     await webController.loadRequest(Uri.parse(url));
   }
 
+  Future<void> _resetSearch() async {
+    queryController.clear();
+    unawaited(_setBrowserAudioLiveStatus(active: false));
+    final engine = ref.read(selectedSearchEngineProvider);
+    final nextEngine = engines.containsKey(engine) ? engine : currentEngine;
+    final home = engineHome[nextEngine] ?? 'https://www.google.com';
+    if (mounted) {
+      setState(() {
+        currentEngine = nextEngine;
+        currentUrl = home;
+        pageTitle = '';
+        summarizing = false;
+        loadingPage = true;
+      });
+    }
+    await webController.loadRequest(Uri.parse(home));
+  }
+
   Future<void> _summarizeCurrentPage() async {
     if (summarizing) {
       return;
@@ -286,6 +304,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(searchResetCounterProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        unawaited(_resetSearch());
+      }
+    });
     final safeEngine = engines.containsKey(currentEngine)
         ? currentEngine
         : 'google';

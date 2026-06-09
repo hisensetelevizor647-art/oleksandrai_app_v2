@@ -4,7 +4,6 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/web_storage_keys.dart';
-import '../../../core/localization/app_strings.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
@@ -64,7 +63,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(appLanguageProvider);
     final accent = ref.watch(accentColorProvider);
-    final t = (String key) => AppStrings.of(key, language);
+    final assistantMode = ref.watch(assistantModeProvider);
+    final languageLabel = switch (language) {
+      'uk' => 'Українська',
+      'sk' => 'Slovencina',
+      _ => 'English',
+    };
 
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -139,6 +143,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 const Text('Assistant integrations'),
                 const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Assistant mode'),
+                  subtitle: const Text(
+                    'Use OleksandrAi assistant controls across the app.',
+                  ),
+                  value: assistantMode,
+                  onChanged: (value) async {
+                    ref.read(assistantModeProvider.notifier).state = value;
+                    await ref
+                        .read(appStorageProvider)
+                        .setBool(WebStorageKeys.assistantMode, value);
+                  },
+                ),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -163,6 +181,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                       icon: const Icon(CupertinoIcons.sparkles),
                       label: const Text('Assistant role'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await ref
+                            .read(assistantIntegrationServiceProvider)
+                            .openDefaultAssistantSettings();
+                        if (!context.mounted) {
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Default assistant settings opened.'
+                                  : 'Default assistant settings unavailable.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(CupertinoIcons.gear),
+                      label: const Text('Default assistant settings'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -302,18 +341,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 const Text('Language'),
                 const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(value: 'en', label: Text(t('lang_en'))),
-                    ButtonSegment(value: 'uk', label: Text(t('lang_uk'))),
-                    ButtonSegment(value: 'sk', label: Text(t('lang_sk'))),
-                  ],
-                  selected: {language},
-                  onSelectionChanged: (selection) async {
-                    if (selection.isNotEmpty) {
-                      await setAppLanguage(ref, selection.first);
-                    }
-                  },
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(CupertinoIcons.device_phone_portrait),
+                  title: Text(languageLabel),
+                  subtitle: const Text('Selected from the device language.'),
                 ),
               ],
             ),

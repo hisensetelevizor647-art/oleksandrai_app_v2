@@ -360,8 +360,8 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: promptController,
         builder: (context, value, _) {
-          final maxLines = _promptMaxLines(value.text, 8);
-          final showFullscreen = _promptWordCount(value.text) >= 300;
+          final maxLines = _promptMaxLines(context, value.text);
+          final showFullscreen = value.text.trim().length > 300;
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -563,21 +563,17 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   }
 }
 
-int _promptWordCount(String value) {
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) {
-    return 0;
-  }
-  return trimmed.split(RegExp(r'\s+')).length;
-}
-
-int _promptMaxLines(String value, int limit) {
-  final calculated = 1 + (value.trim().length ~/ 80);
+int _promptMaxLines(BuildContext context, String value) {
+  final maxAllowed = ((MediaQuery.sizeOf(context).height * .5) / 24)
+      .floor()
+      .clamp(1, 22)
+      .toInt();
+  final calculated = 1 + (value.trim().length ~/ 64);
   if (calculated < 1) {
     return 1;
   }
-  if (calculated > limit) {
-    return limit;
+  if (calculated > maxAllowed) {
+    return maxAllowed;
   }
   return calculated;
 }

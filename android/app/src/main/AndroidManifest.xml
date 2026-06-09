@@ -78,6 +78,23 @@
             android:name=".OverlayPromptService"
             android:exported="false" />
         <service
+            android:name=".OleksandrAiVoiceInteractionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="OleksandrAi">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/oleksandrai_voice_interaction" />
+        </service>
+        <service
+            android:name=".OleksandrAiVoiceInteractionSessionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true" />
+        <service
             android:name=".OleksandrAiQuickTileService"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true"

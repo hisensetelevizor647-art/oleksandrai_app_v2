@@ -361,14 +361,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     final screen = Column(
       children: [
-        if (isMobile && widget.enableTemporaryChat)
-          _ChatMobileTopActions(
-            showTemporary: !hasActiveThreadContent,
-            sessionMode: sessionMode,
-            onTemporaryChat: _startTemporaryChatFromTop,
-            onNewChat: _startNewChatFromTop,
-            onWidgets: () => context.go('/widgets'),
-          ),
         Expanded(
           child: messagesAsync.when(
             data: (_) {
@@ -733,31 +725,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     }
     final first = raw.split(RegExp(r'\s+')).first.trim();
     return first.isEmpty ? null : first;
-  }
-
-  Future<void> _startTemporaryChatFromTop() async {
-    if (!widget.enableTemporaryChat) {
-      return;
-    }
-    ref.read(chatSessionModeProvider.notifier).state =
-        ChatSessionMode.temporary;
-    ref.read(chatResetCounterProvider.notifier).state++;
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  Future<void> _startNewChatFromTop() async {
-    if (!widget.enableTemporaryChat) {
-      return;
-    }
-    ref.read(chatSessionModeProvider.notifier).state =
-        ChatSessionMode.persistent;
-    ref.read(chatResetCounterProvider.notifier).state++;
-    await ref.read(chatThreadsProvider.notifier).startNewThread();
-    if (mounted) {
-      context.go('/chat');
-    }
   }
 
   Future<void> _closeVoicePanel() async {
@@ -2836,16 +2803,13 @@ class _ComposerPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textLength = inputController.text.trim().length;
-    final wordCount = inputController.text
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.trim().isNotEmpty)
-        .length;
-    final maxLines = (1 + (textLength / 80).floor()).clamp(
-      1,
-      compactMode ? 6 : 10,
-    );
-    final showExpandButton = wordCount >= 300;
+    final maxAllowedLines = ((MediaQuery.sizeOf(context).height * .5) / 24)
+        .floor()
+        .clamp(1, compactMode ? 18 : 22)
+        .toInt();
+    final desiredLines = 1 + (textLength ~/ 64);
+    final maxLines = desiredLines.clamp(1, maxAllowedLines).toInt();
+    final showExpandButton = textLength > 300;
     final isMobile = MediaQuery.sizeOf(context).width < 740;
 
     if (isMobile) {
@@ -3863,52 +3827,6 @@ class _DataImagePayload {
 
   final List<int> bytes;
   final String extension;
-}
-
-class _ChatMobileTopActions extends StatelessWidget {
-  const _ChatMobileTopActions({
-    required this.showTemporary,
-    required this.sessionMode,
-    required this.onTemporaryChat,
-    required this.onNewChat,
-    required this.onWidgets,
-  });
-
-  final bool showTemporary;
-  final ChatSessionMode sessionMode;
-  final Future<void> Function() onTemporaryChat;
-  final Future<void> Function() onNewChat;
-  final void Function() onWidgets;
-
-  @override
-  Widget build(BuildContext context) {
-    final activeTemporary = sessionMode == ChatSessionMode.temporary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: Row(
-        children: [
-          const Spacer(),
-          IconButton.filledTonal(
-            tooltip: showTemporary ? 'Temporary chat' : 'New chat',
-            onPressed: showTemporary ? onTemporaryChat : onNewChat,
-            icon: Icon(
-              showTemporary
-                  ? (activeTemporary
-                        ? CupertinoIcons.arrow_counterclockwise_circle_fill
-                        : CupertinoIcons.arrow_counterclockwise_circle)
-                  : CupertinoIcons.square_pencil_fill,
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filledTonal(
-            tooltip: 'Widgets',
-            onPressed: onWidgets,
-            icon: const Icon(CupertinoIcons.square_grid_2x2),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _GeminiEmptyState extends StatelessWidget {

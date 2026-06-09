@@ -78,6 +78,10 @@ class MainActivity : FlutterFragmentActivity() {
           result.success(requestAssistantRole())
         }
 
+        "openDefaultAssistantSettings" -> {
+          result.success(openDefaultAssistantSettings())
+        }
+
         "requestOverlayPermission" -> {
           result.success(requestOverlayPermission())
         }
@@ -235,6 +239,23 @@ class MainActivity : FlutterFragmentActivity() {
         startActivity(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
       }
       return true
+    }
+    return false
+  }
+
+  private fun openDefaultAssistantSettings(): Boolean {
+    val intents = listOf(
+      Intent("android.settings.VOICE_INPUT_SETTINGS"),
+      Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+      Intent(Settings.ACTION_SETTINGS),
+    )
+    for (intent in intents) {
+      try {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        return true
+      } catch (_: Exception) {
+      }
     }
     return false
   }

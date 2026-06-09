@@ -46,6 +46,8 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
   bool loading = false;
   bool stopRequested = false;
   bool promptMicListening = false;
+  int promptMicSeconds = 0;
+  Timer? promptMicTimer;
   String promptMicBaseInput = '';
 
   List<_AttachedAsset> attachments = const [];
@@ -285,6 +287,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
   Future<void> _togglePromptMic() async {
     if (promptMicListening) {
       await speech.stop();
+      promptMicTimer?.cancel();
       if (mounted) {
         setState(() => promptMicListening = false);
       }
@@ -308,11 +311,13 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
           return;
         }
         if (status == 'done' || status == 'notListening') {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
       onError: (_) {
         if (mounted && promptMicListening) {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
@@ -332,7 +337,14 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
     }
     setState(() {
       promptMicListening = true;
+      promptMicSeconds = 0;
       promptMicBaseInput = promptController.text.trim();
+    });
+    promptMicTimer?.cancel();
+    promptMicTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && promptMicListening) {
+        setState(() => promptMicSeconds += 1);
+      }
     });
 
     speech.listen(
@@ -352,6 +364,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
           );
         }
         if (result.finalResult) {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
@@ -551,9 +564,30 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   @override
   void dispose() {
+    promptMicTimer?.cancel();
     unawaited(speech.stop());
     promptController.dispose();
     super.dispose();
+  }
+
+  void _resetStudio() {
+    stopRequested = true;
+    promptMicTimer?.cancel();
+    unawaited(speech.stop());
+    promptController.clear();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      selectedStyle = '';
+      selectedAspect = '1:1';
+      selectedRotation = '0 deg';
+      attachments = const [];
+      loading = false;
+      promptMicListening = false;
+      promptMicSeconds = 0;
+      promptMicBaseInput = '';
+    });
   }
 
   Future<void> _openPromptEditor() async {
@@ -593,6 +627,11 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(imageStudioResetCounterProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        _resetStudio();
+      }
+    });
     final imageMode = ref.watch(selectedImageModelProvider);
     final imageModeOptions = ref.watch(imageModeOptionsProvider);
     final safeImageMode = imageModeOptions.contains(imageMode)
@@ -666,6 +705,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
             models: imageModeOptions,
             loading: loading,
             micListening: promptMicListening,
+            micSeconds: promptMicSeconds,
             onAttach: _openAttachmentPicker,
             onRemoveAttachment: (index) {
               final next = [...attachments]..removeAt(index);
@@ -839,6 +879,7 @@ class _ImagePromptPanel extends StatelessWidget {
     required this.models,
     required this.loading,
     required this.micListening,
+    required this.micSeconds,
     required this.onAttach,
     required this.onRemoveAttachment,
     required this.onAspect,
@@ -861,6 +902,7 @@ class _ImagePromptPanel extends StatelessWidget {
   final List<String> models;
   final bool loading;
   final bool micListening;
+  final int micSeconds;
   final Future<void> Function() onAttach;
   final ValueChanged<int> onRemoveAttachment;
   final ValueChanged<String> onAspect;
@@ -878,8 +920,8 @@ class _ImagePromptPanel extends StatelessWidget {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
-        final maxLines = _promptMaxLines(value.text, 8);
-        final showFullscreen = _promptWordCount(value.text) >= 300;
+        final maxLines = _promptMaxLines(context, value.text);
+        final showFullscreen = value.text.trim().length > 300;
 
         return Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
@@ -1012,6 +1054,11 @@ class _ImagePromptPanel extends StatelessWidget {
                           : CupertinoIcons.mic,
                     ),
                   ),
+                  if (micListening)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Text('${micSeconds}s'),
+                    ),
                   const Spacer(),
                   IconButton.filled(
                     tooltip: loading ? 'Stop' : 'Generate',
@@ -1068,21 +1115,17 @@ class _ImagePromptPanel extends StatelessWidget {
   }
 }
 
-int _promptWordCount(String value) {
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) {
-    return 0;
-  }
-  return trimmed.split(RegExp(r'\s+')).length;
-}
-
-int _promptMaxLines(String value, int limit) {
-  final calculated = 1 + (value.trim().length ~/ 80);
+int _promptMaxLines(BuildContext context, String value) {
+  final maxAllowed = ((MediaQuery.sizeOf(context).height * .5) / 24)
+      .floor()
+      .clamp(1, 22)
+      .toInt();
+  final calculated = 1 + (value.trim().length ~/ 64);
   if (calculated < 1) {
     return 1;
   }
-  if (calculated > limit) {
-    return limit;
+  if (calculated > maxAllowed) {
+    return maxAllowed;
   }
   return calculated;
 }

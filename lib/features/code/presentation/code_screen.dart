@@ -43,11 +43,14 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
   bool sending = false;
   bool webEnabled = true;
   bool promptMicListening = false;
+  int promptMicSeconds = 0;
+  Timer? promptMicTimer;
   String promptMicBaseInput = '';
   int codeRequestSerial = 0;
 
   @override
   void dispose() {
+    promptMicTimer?.cancel();
     unawaited(speech.stop());
     promptController.dispose();
     scrollController.dispose();
@@ -283,7 +286,6 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
                         : CupertinoIcons.circle,
                   ),
                   title: Text(profile.displayName),
-                  subtitle: Text(profile.modelName),
                   onTap: () => Navigator.of(context).pop(profile.id),
                 ),
               )
@@ -379,6 +381,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
   Future<void> _togglePromptMic() async {
     if (promptMicListening) {
       await speech.stop();
+      promptMicTimer?.cancel();
       if (mounted) {
         setState(() => promptMicListening = false);
       }
@@ -402,11 +405,13 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
           return;
         }
         if (status == 'done' || status == 'notListening') {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
       onError: (_) {
         if (mounted && promptMicListening) {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
@@ -426,7 +431,14 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
     }
     setState(() {
       promptMicListening = true;
+      promptMicSeconds = 0;
       promptMicBaseInput = promptController.text.trim();
+    });
+    promptMicTimer?.cancel();
+    promptMicTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && promptMicListening) {
+        setState(() => promptMicSeconds += 1);
+      }
     });
 
     speech.listen(
@@ -446,6 +458,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
           );
         }
         if (result.finalResult) {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
@@ -515,6 +528,7 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
             webEnabled: webEnabled,
             sending: sending,
             micListening: promptMicListening,
+            micSeconds: promptMicSeconds,
             onLanguageTap: _openLanguagePicker,
             onModelTap: _openModelPicker,
             onWebTap: () => setState(() => webEnabled = !webEnabled),
@@ -660,6 +674,7 @@ class _CodePromptPanel extends StatelessWidget {
     required this.webEnabled,
     required this.sending,
     required this.micListening,
+    required this.micSeconds,
     required this.onLanguageTap,
     required this.onModelTap,
     required this.onWebTap,
@@ -676,6 +691,7 @@ class _CodePromptPanel extends StatelessWidget {
   final bool webEnabled;
   final bool sending;
   final bool micListening;
+  final int micSeconds;
   final Future<void> Function() onLanguageTap;
   final Future<void> Function() onModelTap;
   final void Function() onWebTap;
@@ -691,8 +707,8 @@ class _CodePromptPanel extends StatelessWidget {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
-        final maxLines = _promptMaxLines(value.text, 8);
-        final showFullscreen = _promptWordCount(value.text) >= 300;
+        final maxLines = _promptMaxLines(context, value.text);
+        final showFullscreen = value.text.trim().length > 300;
 
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
@@ -779,6 +795,11 @@ class _CodePromptPanel extends StatelessWidget {
                           : CupertinoIcons.mic,
                     ),
                   ),
+                  if (micListening)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Text('${micSeconds}s'),
+                    ),
                   IconButton.filled(
                     tooltip: sending ? 'Stop' : 'Send',
                     onPressed: sending ? onStop : onSend,
@@ -798,21 +819,17 @@ class _CodePromptPanel extends StatelessWidget {
   }
 }
 
-int _promptWordCount(String value) {
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) {
-    return 0;
-  }
-  return trimmed.split(RegExp(r'\s+')).length;
-}
-
-int _promptMaxLines(String value, int limit) {
-  final calculated = 1 + (value.trim().length ~/ 80);
+int _promptMaxLines(BuildContext context, String value) {
+  final maxAllowed = ((MediaQuery.sizeOf(context).height * .5) / 24)
+      .floor()
+      .clamp(1, 22)
+      .toInt();
+  final calculated = 1 + (value.trim().length ~/ 64);
   if (calculated < 1) {
     return 1;
   }
-  if (calculated > limit) {
-    return limit;
+  if (calculated > maxAllowed) {
+    return maxAllowed;
   }
   return calculated;
 }

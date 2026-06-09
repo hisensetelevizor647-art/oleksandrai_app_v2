@@ -279,8 +279,17 @@ class _AppShellState extends ConsumerState<AppShell> {
   PreferredSizeWidget _buildMobileTopBar(BuildContext context) {
     ref.watch(selectedModelProvider);
     ref.watch(modelProfilesProvider);
-    final modelLabel = _selectedModelLabel();
+    if (widget.mode == AppMode.images) {
+      ref.watch(selectedImageModelProvider);
+    }
+    final modelLabel = _selectedModeModelLabel();
     final scheme = Theme.of(context).colorScheme;
+    final sessionMode = ref.watch(chatSessionModeProvider);
+    final showModelTitle =
+        widget.mode == AppMode.chat ||
+        widget.mode == AppMode.code ||
+        widget.mode == AppMode.images ||
+        widget.mode == AppMode.test;
     return AppBar(
       toolbarHeight: 60,
       titleSpacing: 0,
@@ -318,9 +327,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     children: [
                       const TextSpan(text: 'OleksandrAi ', style: TextStyle()),
                       TextSpan(
-                        text: widget.mode == AppMode.chat
-                            ? modelLabel
-                            : widget.mode.title,
+                        text: showModelTitle ? modelLabel : widget.mode.title,
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ],
@@ -340,6 +347,23 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       ),
       actions: [
+        if (widget.mode == AppMode.chat) ...[
+          IconButton(
+            tooltip: 'Temporary chat',
+            onPressed: _startTemporaryChatFromTopBar,
+            icon: Icon(
+              sessionMode == ChatSessionMode.temporary
+                  ? CupertinoIcons.clock_solid
+                  : CupertinoIcons.clock,
+              size: 26,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Widgets',
+            onPressed: () => context.go(AppMode.widgets.route),
+            icon: const Icon(CupertinoIcons.square_grid_2x2, size: 25),
+          ),
+        ],
         IconButton(
           tooltip: 'New chat',
           onPressed: () => _handleNewChat(context),
@@ -558,6 +582,32 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Future<void> _handleNewChat(BuildContext context) async {
     final sessionMode = ref.read(chatSessionModeProvider);
+    switch (widget.mode) {
+      case AppMode.code:
+        await ref.read(codeMessageStoreProvider.notifier).clear();
+        return;
+      case AppMode.images:
+        ref.read(imageStudioResetCounterProvider.notifier).state++;
+        return;
+      case AppMode.search:
+        ref.read(searchResetCounterProvider.notifier).state++;
+        return;
+      case AppMode.translator:
+        ref.read(translatorResetCounterProvider.notifier).state++;
+        return;
+      case AppMode.learn:
+        await ref.read(learnMessageStoreProvider.notifier).clear();
+        return;
+      case AppMode.test:
+        ref.read(testStudioResetCounterProvider.notifier).state++;
+        return;
+      case AppMode.alexander:
+        await ref.read(alexanderMessageStoreProvider.notifier).clear();
+        return;
+      default:
+        break;
+    }
+
     if (sessionMode == ChatSessionMode.temporary) {
       ref.read(chatSessionModeProvider.notifier).state =
           ChatSessionMode.persistent;
@@ -567,10 +617,16 @@ class _AppShellState extends ConsumerState<AppShell> {
       await ref.read(chatThreadsProvider.notifier).startNewThread();
     }
 
-    if (!mounted) {
-      return;
+    if (mounted && widget.mode != AppMode.chat) {
+      context.go(widget.mode.route);
     }
-    if (widget.mode != AppMode.chat) {
+  }
+
+  Future<void> _startTemporaryChatFromTopBar() async {
+    ref.read(chatSessionModeProvider.notifier).state =
+        ChatSessionMode.temporary;
+    ref.read(chatResetCounterProvider.notifier).state++;
+    if (mounted && widget.mode != AppMode.chat) {
       context.go(AppMode.chat.route);
     }
   }
@@ -597,6 +653,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     return selected.displayName;
   }
 
+  String _selectedModeModelLabel() {
+    if (widget.mode == AppMode.images) {
+      final value = ref.read(selectedImageModelProvider).trim();
+      if (value.isEmpty) {
+        return 'Image';
+      }
+      return '${value.substring(0, 1).toUpperCase()}${value.substring(1)}';
+    }
+    return _selectedModelLabel();
+  }
+
   Future<void> _openModelPickerSheet(BuildContext context) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
@@ -618,7 +685,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                         : CupertinoIcons.circle,
                   ),
                   title: Text(profile.displayName),
-                  subtitle: Text(profile.id),
                   onTap: () => Navigator.of(sheetContext).pop(profile.id),
                 ),
               ),

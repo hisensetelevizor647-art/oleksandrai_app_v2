@@ -1,5 +1,6 @@
 abstract interface class AssistantIntegrationService {
   Future<bool> requestAssistantRole();
+  Future<bool> openDefaultAssistantSettings();
   Future<bool> requestOverlayPermission();
   Future<void> openOverlayPrompt();
   Future<bool> startOverlayAssistant();

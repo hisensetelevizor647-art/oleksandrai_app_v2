@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,13 +28,17 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   final speech = SpeechToText();
   bool generating = false;
   bool promptMicListening = false;
+  int promptMicSeconds = 0;
+  Timer? promptMicTimer;
   String promptMicBaseInput = '';
   int questionCount = 8;
+  String testType = 'multiple choice';
   List<_TestQuestion> questions = const [];
   List<int?> answers = const [];
 
   @override
   void dispose() {
+    promptMicTimer?.cancel();
     unawaited(speech.stop());
     promptController.dispose();
     super.dispose();
@@ -94,7 +100,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
             prompt:
                 'Create an interactive test from this request. Return strict JSON array only. '
                 'Each item must be {"question":"...","options":["...","...","...","..."],"correctIndex":0}. '
-                'Make $questionCount questions.\n\nRequest:\n$prompt',
+                'Make $questionCount questions. Test type: $testType.\n\nRequest:\n$prompt',
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
             systemPrompt: CompanyPrompts.compose(
@@ -197,6 +203,121 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     ).showSnackBar(const SnackBar(content: Text('Test saved.')));
   }
 
+  Future<void> _handleSaveTap() async {
+    if (questions.isEmpty) {
+      await _openSavedTests();
+      return;
+    }
+    await _saveCurrentTest();
+  }
+
+  Future<void> _openSavedTests() async {
+    final raw = await ref.read(appStorageProvider).getString(_testHistoryKey);
+    final entries = raw == null || raw.isEmpty
+        ? <dynamic>[]
+        : (jsonDecode(raw) as List<dynamic>);
+    if (!mounted) {
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Saved tests')),
+            if (entries.isEmpty)
+              const ListTile(title: Text('No saved tests yet')),
+            ...entries.whereType<Map<String, dynamic>>().map(
+              (entry) => ListTile(
+                leading: const Icon(CupertinoIcons.bookmark),
+                title: Text(
+                  '${entry['score'] ?? 0}/${entry['total'] ?? 0} saved test',
+                ),
+                subtitle: Text((entry['createdAt'] ?? '').toString()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickTestSources() async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      withData: true,
+    );
+    if (result == null) {
+      return;
+    }
+    final parts = <String>[];
+    for (final file in result.files) {
+      var text = '';
+      if (file.bytes != null) {
+        text = String.fromCharCodes(file.bytes!);
+      } else if (file.path != null) {
+        try {
+          text = await File(file.path!).readAsString();
+        } catch (_) {
+          text = '';
+        }
+      }
+      parts.add(
+        text.trim().isEmpty
+            ? 'Attached source: ${file.name}'
+            : 'Source ${file.name}:\n$text',
+      );
+    }
+    if (parts.isEmpty) {
+      return;
+    }
+    final current = promptController.text.trimRight();
+    promptController.text = current.isEmpty
+        ? parts.join('\n\n')
+        : '$current\n\n${parts.join('\n\n')}';
+    promptController.selection = TextSelection.collapsed(
+      offset: promptController.text.length,
+    );
+  }
+
+  Future<void> _openTestTypePicker() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Test type')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.checkmark_square),
+              title: const Text('Multiple choice test'),
+              subtitle: const Text('Classic options with one correct answer'),
+              onTap: () => Navigator.of(context).pop('multiple choice'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.square_stack_3d_up),
+              title: const Text('Flashcards'),
+              subtitle: const Text('Question and answer cards'),
+              onTap: () => Navigator.of(context).pop('flashcards'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.pencil),
+              title: const Text('Written answers'),
+              subtitle: const Text('User types the answer'),
+              onTap: () => Navigator.of(context).pop('written answers'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) {
+      setState(() => testType = picked);
+    }
+  }
+
   Future<void> _showAnalytics() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -279,7 +400,6 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                         : CupertinoIcons.circle,
                   ),
                   title: Text(profile.displayName),
-                  subtitle: Text(profile.modelName),
                   onTap: () => Navigator.of(context).pop(profile.id),
                 ),
               )
@@ -296,6 +416,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   Future<void> _togglePromptMic() async {
     if (promptMicListening) {
       await speech.stop();
+      promptMicTimer?.cancel();
       if (mounted) {
         setState(() => promptMicListening = false);
       }
@@ -317,11 +438,13 @@ class _TestScreenState extends ConsumerState<TestScreen> {
           return;
         }
         if (status == 'done' || status == 'notListening') {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
       onError: (_) {
         if (mounted && promptMicListening) {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
@@ -337,7 +460,14 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     }
     setState(() {
       promptMicListening = true;
+      promptMicSeconds = 0;
       promptMicBaseInput = promptController.text.trim();
+    });
+    promptMicTimer?.cancel();
+    promptMicTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && promptMicListening) {
+        setState(() => promptMicSeconds += 1);
+      }
     });
     speech.listen(
       localeId: 'uk_UA',
@@ -356,14 +486,39 @@ class _TestScreenState extends ConsumerState<TestScreen> {
           );
         }
         if (result.finalResult) {
+          promptMicTimer?.cancel();
           setState(() => promptMicListening = false);
         }
       },
     );
   }
 
+  void _resetStudio() {
+    promptMicTimer?.cancel();
+    unawaited(speech.stop());
+    promptController.clear();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      generating = false;
+      promptMicListening = false;
+      promptMicSeconds = 0;
+      promptMicBaseInput = '';
+      questionCount = 8;
+      testType = 'multiple choice';
+      questions = const [];
+      answers = const [];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(testStudioResetCounterProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        _resetStudio();
+      }
+    });
     final model = AiModelProfile.byId(
       ref.watch(selectedModelProvider),
       profiles: ref.watch(modelProfilesProvider),
@@ -385,10 +540,13 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                 children: [
                   _BrandPill(),
                   const Spacer(),
-                  _RoundIconButton(
-                    tooltip: 'Saved tests',
-                    icon: CupertinoIcons.bookmark,
-                    onPressed: _saveCurrentTest,
+                  GestureDetector(
+                    onDoubleTap: _openSavedTests,
+                    child: _RoundIconButton(
+                      tooltip: questions.isEmpty ? 'Saved tests' : 'Save test',
+                      icon: CupertinoIcons.bookmark,
+                      onPressed: _handleSaveTap,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   _RoundIconButton(
@@ -446,7 +604,10 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                 modelLabel: model.displayName,
                 generating: generating,
                 micListening: promptMicListening,
+                micSeconds: promptMicSeconds,
                 onModelTap: _openModelPicker,
+                onAddSource: _pickTestSources,
+                onToolsTap: _openTestTypePicker,
                 onExpandPrompt: _openPromptEditor,
                 onMic: _togglePromptMic,
                 onGenerate: _generate,
@@ -526,7 +687,10 @@ class _TestPromptPanel extends StatelessWidget {
     required this.modelLabel,
     required this.generating,
     required this.micListening,
+    required this.micSeconds,
     required this.onModelTap,
+    required this.onAddSource,
+    required this.onToolsTap,
     required this.onExpandPrompt,
     required this.onMic,
     required this.onGenerate,
@@ -536,7 +700,10 @@ class _TestPromptPanel extends StatelessWidget {
   final String modelLabel;
   final bool generating;
   final bool micListening;
+  final int micSeconds;
   final Future<void> Function() onModelTap;
+  final Future<void> Function() onAddSource;
+  final Future<void> Function() onToolsTap;
   final Future<void> Function() onExpandPrompt;
   final Future<void> Function() onMic;
   final Future<void> Function() onGenerate;
@@ -547,8 +714,8 @@ class _TestPromptPanel extends StatelessWidget {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
-        final maxLines = _promptMaxLines(value.text, 8);
-        final showFullscreen = _promptWordCount(value.text) >= 300;
+        final maxLines = _promptMaxLines(context, value.text);
+        final showFullscreen = value.text.trim().length > 300;
 
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
@@ -597,7 +764,7 @@ class _TestPromptPanel extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'Add source',
-                    onPressed: () {},
+                    onPressed: generating ? null : onAddSource,
                     icon: const Icon(CupertinoIcons.plus),
                   ),
                   Expanded(
@@ -606,7 +773,7 @@ class _TestPromptPanel extends StatelessWidget {
                       child: Row(
                         children: [
                           TextButton.icon(
-                            onPressed: () {},
+                            onPressed: onToolsTap,
                             icon: const Icon(
                               CupertinoIcons.slider_horizontal_3,
                               size: 18,
@@ -641,6 +808,11 @@ class _TestPromptPanel extends StatelessWidget {
                           : CupertinoIcons.mic,
                     ),
                   ),
+                  if (micListening)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Text('${micSeconds}s'),
+                    ),
                   IconButton.filled(
                     tooltip: 'Generate',
                     onPressed: generating ? null : onGenerate,
@@ -662,21 +834,17 @@ class _TestPromptPanel extends StatelessWidget {
   }
 }
 
-int _promptWordCount(String value) {
-  final trimmed = value.trim();
-  if (trimmed.isEmpty) {
-    return 0;
-  }
-  return trimmed.split(RegExp(r'\s+')).length;
-}
-
-int _promptMaxLines(String value, int limit) {
-  final calculated = 1 + (value.trim().length ~/ 80);
+int _promptMaxLines(BuildContext context, String value) {
+  final maxAllowed = ((MediaQuery.sizeOf(context).height * .5) / 24)
+      .floor()
+      .clamp(1, 22)
+      .toInt();
+  final calculated = 1 + (value.trim().length ~/ 64);
   if (calculated < 1) {
     return 1;
   }
-  if (calculated > limit) {
-    return limit;
+  if (calculated > maxAllowed) {
+    return maxAllowed;
   }
   return calculated;
 }

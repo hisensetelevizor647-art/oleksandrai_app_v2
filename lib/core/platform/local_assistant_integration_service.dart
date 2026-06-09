@@ -35,6 +35,14 @@ class LocalAssistantIntegrationService implements AssistantIntegrationService {
   }
 
   @override
+  Future<bool> openDefaultAssistantSettings() async {
+    final result = await _channel.invokeMethod<bool>(
+      'openDefaultAssistantSettings',
+    );
+    return result ?? false;
+  }
+
+  @override
   Future<bool> requestOverlayPermission() async {
     final result = await _channel.invokeMethod<bool>(
       'requestOverlayPermission',

@@ -128,8 +128,11 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   };
   ref.read(themeModeProvider.notifier).setMode(resolvedTheme);
 
-  final language = await storage.getString(WebStorageKeys.language) ?? 'en';
+  final language = _systemAppLanguage();
+  await storage.setString(WebStorageKeys.language, language);
   ref.read(appLanguageProvider.notifier).state = language;
+  ref.read(assistantModeProvider.notifier).state =
+      await storage.getBool(WebStorageKeys.assistantMode) ?? false;
   final activeConnectorId = await storage.getString(
     WebStorageKeys.oaMcpActiveConnectorId,
   );
@@ -206,6 +209,21 @@ class ThemeModeController extends Notifier<ThemeMode> {
   Future<void> toggle() async {
     final next = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     await setMode(next);
+  }
+}
+
+String _systemAppLanguage() {
+  final code = WidgetsBinding.instance.platformDispatcher.locale.languageCode
+      .toLowerCase();
+  switch (code) {
+    case 'uk':
+      return 'uk';
+    case 'ru':
+      return 'uk';
+    case 'sk':
+      return 'sk';
+    default:
+      return 'en';
   }
 }
 
@@ -341,6 +359,11 @@ final chatSessionModeProvider = StateProvider<ChatSessionMode>(
 );
 
 final chatResetCounterProvider = StateProvider<int>((ref) => 0);
+
+final imageStudioResetCounterProvider = StateProvider<int>((ref) => 0);
+final testStudioResetCounterProvider = StateProvider<int>((ref) => 0);
+final searchResetCounterProvider = StateProvider<int>((ref) => 0);
+final translatorResetCounterProvider = StateProvider<int>((ref) => 0);
 
 final chatImageGenerationModeProvider = StateProvider<bool>((ref) => false);
 final autoTaskRoutingEnabledProvider = StateProvider<bool>((ref) => true);
