@@ -107,20 +107,60 @@ class OleksandrAiVoiceInteractionSession(
       },
     )
 
+    // Expandable Menu
+    val expandableMenu = LinearLayout(appContext).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      visibility = View.GONE
+      setPadding(0, 6, 0, 14)
+    }
+
+    val menuItems = listOf(
+      Pair("📷 Camera") { openMainAssistant(null, "/voice") },
+      Pair("🖥️ Screen Analysis") { openMainAssistant(null, "/voice", startScreenshot = true) },
+      Pair("💬 Chat") { openMainAssistant(null, "/chat") }
+    )
+
+    for ((label, onClick) in menuItems) {
+      val itemBtn = TextView(appContext).apply {
+        text = label
+        textSize = 15f
+        setTextColor(Color.rgb(33, 35, 38))
+        setPadding(26, 16, 26, 16)
+        background = roundedBackground(Color.rgb(238, 240, 245), 24f)
+        setOnClickListener {
+          onClick()
+          expandableMenu.visibility = View.GONE
+        }
+      }
+      expandableMenu.addView(
+        itemBtn,
+        LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.WRAP_CONTENT,
+          LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+          rightMargin = 16
+        }
+      )
+    }
+    panel.addView(expandableMenu)
+
     val actions = LinearLayout(appContext).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
     }
+
+    var menuOpen = false
     actions.addView(
       assistantActionButton("+") {
-        openMainAssistant(null)
+        menuOpen = !menuOpen
+        expandableMenu.visibility = if (menuOpen) View.VISIBLE else View.GONE
       },
     )
     actions.addView(View(appContext), LinearLayout.LayoutParams(0, 1, 1f))
     actions.addView(
-      assistantActionButton("mic") {
-        appContext.startService(Intent(appContext, OverlayPromptService::class.java))
-        finish()
+      assistantActionButton("🎙") {
+        openMainAssistant(null, "/voice")
       },
     )
     actions.addView(
@@ -165,13 +205,18 @@ class OleksandrAiVoiceInteractionSession(
     }
   }
 
-  private fun openMainAssistant(prompt: String?) {
+  private fun openMainAssistant(prompt: String?, route: String? = null, startScreenshot: Boolean = false) {
     val intent = Intent(appContext, MainActivity::class.java).apply {
       action = Intent.ACTION_VIEW
-      if (prompt.isNullOrBlank()) {
+      if (!route.isNullOrBlank()) {
+        putExtra("initial_route", route)
+      } else if (prompt.isNullOrBlank()) {
         putExtra("initial_route", "/chat")
       } else {
         putExtra("overlay_prompt", prompt)
+      }
+      if (startScreenshot) {
+        putExtra("start_screenshot", true)
       }
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }

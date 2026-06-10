@@ -56,6 +56,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
           mode: 'ai_speaking',
           title: 'OleksandrAi',
           subtitle: 'AI voice response',
+          showChronometer: false,
         ),
       );
     });
@@ -68,6 +69,22 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     tts.setErrorHandler((_) {
       unawaited(_clearLiveStatus());
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _consumeVoiceIntent();
+    });
+  }
+
+  Future<void> _consumeVoiceIntent() async {
+    final service = ref.read(assistantIntegrationServiceProvider);
+    final payload = await service.readPendingIntentPayload();
+    if (payload == null) {
+      return;
+    }
+    final startScreenshot = payload['startScreenshot'] == true;
+    if (startScreenshot) {
+      await service.clearPendingIntentPayload();
+      await _captureScreenForAnalysis();
+    }
   }
 
   @override

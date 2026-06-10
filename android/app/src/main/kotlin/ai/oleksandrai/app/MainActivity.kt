@@ -801,10 +801,12 @@ class MainActivity : FlutterFragmentActivity() {
           return
         }
         val route = intent.getStringExtra("initial_route")
+        val startScreenshot = intent.getBooleanExtra("start_screenshot", false)
         if (!route.isNullOrBlank()) {
           pendingIntentPayload = mapOf(
             "type" to "open_route",
             "route" to route,
+            "startScreenshot" to startScreenshot,
           )
         }
       }

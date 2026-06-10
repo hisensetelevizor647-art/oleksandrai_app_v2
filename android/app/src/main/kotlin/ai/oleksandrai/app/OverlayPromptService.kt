@@ -112,11 +112,11 @@ class OverlayPromptService : Service() {
       background = rounded(Color.rgb(249, 249, 253), dp(28).toFloat())
       elevation = dp(5).toFloat()
       setPadding(dp(18), dp(10), dp(18), dp(10))
-      setOnClickListener { openRoute("/voice") }
+      setOnClickListener { openRoute("/voice", startScreenshot = true) }
     }
     liveChip.addView(
       TextView(this).apply {
-        text = "⇧"
+        text = "⎘"
         textSize = 20f
         setTextColor(Color.rgb(23, 27, 31))
         gravity = Gravity.CENTER
@@ -134,7 +134,9 @@ class OverlayPromptService : Service() {
         0,
         LinearLayout.LayoutParams.WRAP_CONTENT,
         1f,
-      ),
+      ).apply {
+        leftMargin = dp(8)
+      },
     )
     root.addView(
       liveChip,
@@ -150,7 +152,7 @@ class OverlayPromptService : Service() {
 
     val card = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      background = rounded(Color.rgb(250, 250, 255), dp(30).toFloat())
+      background = rounded(Color.rgb(250, 250, 255), dp(32).toFloat())
       elevation = dp(7).toFloat()
       setPadding(dp(22), dp(8), dp(22), dp(16))
     }
@@ -170,7 +172,7 @@ class OverlayPromptService : Service() {
       hint = "Запитати OleksandrAi"
       setHintTextColor(Color.rgb(106, 108, 116))
       setTextColor(Color.rgb(24, 26, 30))
-      textSize = 24f
+      textSize = 22f
       background = null
       minLines = 1
       maxLines = 4
@@ -198,12 +200,56 @@ class OverlayPromptService : Service() {
       ),
     )
 
+    // Expandable menu
+    val expandableMenu = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      visibility = View.GONE
+      setPadding(0, dp(6), 0, dp(10))
+    }
+
+    val menuItems = listOf(
+      Pair("📷 Камера") { openRoute("/voice") },
+      Pair("🖥️ Аналіз екрану") { openRoute("/voice", startScreenshot = true) },
+      Pair("💬 Чат") { openRoute("/chat") }
+    )
+
+    for ((label, onClick) in menuItems) {
+      val itemBtn = TextView(this).apply {
+        text = label
+        textSize = 15f
+        setTextColor(Color.rgb(33, 35, 38))
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        background = rounded(Color.rgb(238, 240, 245), dp(18).toFloat())
+        setOnClickListener {
+          onClick()
+          expandableMenu.visibility = View.GONE
+        }
+      }
+      expandableMenu.addView(
+        itemBtn,
+        LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.WRAP_CONTENT,
+          LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+          rightMargin = dp(8)
+        }
+      )
+    }
+    card.addView(expandableMenu)
+
     val actions = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
     }
+
+    var menuOpen = false
+    val plusButton = actionTextButton("+", 32f) {
+      menuOpen = !menuOpen
+      expandableMenu.visibility = if (menuOpen) View.VISIBLE else View.GONE
+    }
     actions.addView(
-      actionTextButton("+", 34f) { openRoute("/chat") },
+      plusButton,
       LinearLayout.LayoutParams(dp(52), dp(52)),
     )
     actions.addView(
@@ -211,7 +257,7 @@ class OverlayPromptService : Service() {
       LinearLayout.LayoutParams(0, 1, 1f),
     )
     actions.addView(
-      actionTextButton("♩", 30f) { openRoute("/voice") },
+      actionTextButton("🎙", 30f) { openRoute("/voice") },
       LinearLayout.LayoutParams(dp(52), dp(52)).apply {
         rightMargin = dp(10)
       },
@@ -372,10 +418,13 @@ class OverlayPromptService : Service() {
     startActivity(intent)
   }
 
-  private fun openRoute(route: String) {
+  private fun openRoute(route: String, startScreenshot: Boolean = false) {
     val intent = Intent(this, MainActivity::class.java).apply {
       action = Intent.ACTION_VIEW
       putExtra("initial_route", route)
+      if (startScreenshot) {
+        putExtra("start_screenshot", true)
+      }
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     startActivity(intent)
