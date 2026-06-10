@@ -809,6 +809,13 @@ class MainActivity : FlutterFragmentActivity() {
         }
       }
 
+      Intent.ACTION_ASSIST -> {
+        pendingIntentPayload = mapOf(
+          "type" to "open_chat_prompt",
+          "text" to "",
+        )
+      }
+
       Intent.ACTION_PROCESS_TEXT -> {
         val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
         pendingIntentPayload = mapOf(

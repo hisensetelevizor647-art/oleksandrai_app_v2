@@ -3850,9 +3850,7 @@ class _GeminiEmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              temporary
-                  ? CupertinoIcons.arrow_counterclockwise_circle
-                  : CupertinoIcons.sparkles,
+              temporary ? CupertinoIcons.timer : CupertinoIcons.sparkles,
               size: 38,
               color: scheme.primary,
             ),

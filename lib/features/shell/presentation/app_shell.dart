@@ -353,8 +353,8 @@ class _AppShellState extends ConsumerState<AppShell> {
             onPressed: _startTemporaryChatFromTopBar,
             icon: Icon(
               sessionMode == ChatSessionMode.temporary
-                  ? CupertinoIcons.clock_solid
-                  : CupertinoIcons.clock,
+                  ? CupertinoIcons.timer_fill
+                  : CupertinoIcons.timer,
               size: 26,
             ),
           ),
