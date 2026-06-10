@@ -40,7 +40,6 @@ class OleksandrAiVoiceInteractionSession(
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
-    showWindow()
     promptInput?.requestFocus()
     promptInput?.post {
       val input = promptInput ?: return@post
