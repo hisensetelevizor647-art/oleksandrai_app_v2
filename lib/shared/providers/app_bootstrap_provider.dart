@@ -133,6 +133,9 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   ref.read(appLanguageProvider.notifier).state = language;
   ref.read(assistantModeProvider.notifier).state =
       await storage.getBool(WebStorageKeys.assistantMode) ?? false;
+  final sidebarMode = await storage.getString(WebStorageKeys.sidebarPanelMode);
+  ref.read(sidebarPanelModeProvider.notifier).state =
+      sidebarMode == 'overlay' ? 'overlay' : 'page';
   final activeConnectorId = await storage.getString(
     WebStorageKeys.oaMcpActiveConnectorId,
   );
@@ -342,6 +345,7 @@ final selectedTranslateToProvider = StateProvider<String>((ref) => 'en');
 
 final compactModeProvider = StateProvider<bool>((ref) => false);
 final assistantModeProvider = StateProvider<bool>((ref) => false);
+final sidebarPanelModeProvider = StateProvider<String>((ref) => 'page');
 final activeMcpConnectorIdProvider = StateProvider<String?>((ref) => null);
 
 final accentColorProvider = StateProvider<int>((ref) => 0xFF000000);
@@ -367,6 +371,8 @@ final translatorResetCounterProvider = StateProvider<int>((ref) => 0);
 
 final chatImageGenerationModeProvider = StateProvider<bool>((ref) => false);
 final autoTaskRoutingEnabledProvider = StateProvider<bool>((ref) => true);
+final chatCompareRequestCounterProvider = StateProvider<int>((ref) => 0);
+final chatTimelineJumpRequestCounterProvider = StateProvider<int>((ref) => 0);
 
 Future<void> persistAccent(WidgetRef ref) async {
   final storage = ref.read(appStorageProvider);
@@ -394,6 +400,14 @@ Future<void> setAutoTaskRoutingEnabled(WidgetRef ref, bool enabled) async {
   await ref
       .read(appStorageProvider)
       .setBool(WebStorageKeys.oaAutoTaskRoutingEnabled, enabled);
+}
+
+Future<void> setSidebarPanelMode(WidgetRef ref, String mode) async {
+  final normalized = mode == 'overlay' ? 'overlay' : 'page';
+  ref.read(sidebarPanelModeProvider.notifier).state = normalized;
+  await ref
+      .read(appStorageProvider)
+      .setString(WebStorageKeys.sidebarPanelMode, normalized);
 }
 
 Future<Map<String, String>> readMcpConnectorTokens(WidgetRef ref) async {

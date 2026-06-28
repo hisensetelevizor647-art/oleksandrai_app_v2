@@ -534,48 +534,75 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                     prefixIcon: Icon(CupertinoIcons.search),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                const SizedBox(height: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ChoiceChip(
-                      label: const Text('All categories'),
-                      selected: selectedCategory == null,
-                      onSelected: (_) =>
-                          setState(() => selectedCategory = null),
+                    Text(
+                      'Сортувати за:',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
-                    ...McpConnectorCategory.values.map((category) {
-                      final count = mcpConnectorDefinitions
-                          .where((c) => c.category == category)
-                          .length;
-                      return ChoiceChip(
-                        avatar: Icon(category.icon, size: 16),
-                        label: Text('${category.label} ($count)'),
-                        selected: selectedCategory == category,
-                        onSelected: (_) => setState(() {
-                          selectedCategory = selectedCategory == category
-                              ? null
-                              : category;
+                    const SizedBox(height: 8),
+                    PopupMenuButton<String>(
+                      tooltip: 'Connector category',
+                      onSelected: (value) => setState(() {
+                        selectedCategory = value == '__all__'
+                            ? null
+                            : McpConnectorCategory.values.firstWhere(
+                                (category) => category.name == value,
+                                orElse: () =>
+                                    McpConnectorCategory.engineeringCloud,
+                              );
+                      }),
+                      itemBuilder: (context) => [
+                        const PopupMenuItem<String>(
+                          value: '__all__',
+                          child: Text('All categories'),
+                        ),
+                        ...McpConnectorCategory.values.map((category) {
+                          final count = mcpConnectorDefinitions
+                              .where((c) => c.category == category)
+                              .length;
+                          return PopupMenuItem<String>(
+                            value: category.name,
+                            child: Row(
+                              children: [
+                                Icon(category.icon, size: 16),
+                                const SizedBox(width: 8),
+                                Text('${category.label} ($count)'),
+                              ],
+                            ),
+                          );
                         }),
-                      );
-                    }),
+                      ],
+                      child: _SortMenuChip(
+                        icon: selectedCategory?.icon ?? CupertinoIcons.square_grid_2x2,
+                        label: selectedCategory?.label ?? 'All categories',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    PopupMenuButton<_ConnectorStatusFilter>(
+                      tooltip: 'Connector status',
+                      initialValue: selectedStatusFilter,
+                      onSelected: (filter) =>
+                          setState(() => selectedStatusFilter = filter),
+                      itemBuilder: (context) => _ConnectorStatusFilter.values
+                          .map(
+                            (filter) =>
+                                PopupMenuItem<_ConnectorStatusFilter>(
+                                  value: filter,
+                                  child: Text(filter.label),
+                                ),
+                          )
+                          .toList(growable: false),
+                      child: _SortMenuChip(
+                        icon: CupertinoIcons.slider_horizontal_3,
+                        label: selectedStatusFilter.label,
+                      ),
+                    ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _ConnectorStatusFilter.values
-                      .map((filter) {
-                        return ChoiceChip(
-                          label: Text(filter.label),
-                          selected: selectedStatusFilter == filter,
-                          onSelected: (_) =>
-                              setState(() => selectedStatusFilter = filter),
-                        );
-                      })
-                      .toList(growable: false),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -688,6 +715,38 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
           );
         }),
       ],
+    );
+  }
+}
+
+class _SortMenuChip extends StatelessWidget {
+  const _SortMenuChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 17),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: 4),
+          const Icon(CupertinoIcons.chevron_down, size: 14),
+        ],
+      ),
     );
   }
 }

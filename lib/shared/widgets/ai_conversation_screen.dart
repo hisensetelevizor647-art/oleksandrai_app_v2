@@ -148,7 +148,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   String? editingMessageId;
   String? regeneratingAssistantId;
   List<_PickedAttachment> attachments = const [];
-  List<AppMessage> temporaryMessages = const [];
   List<String> templates = const <String>[
     'Summarize this clearly',
     'Explain step by step',
@@ -173,6 +172,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   bool notificationPermissionGranted = false;
   String _lastTimelineThreadIdsKey = '';
   String? autoRouteSummary;
+  int observedCompareRequestCounter = 0;
+  int observedTimelineJumpRequestCounter = 0;
 
   @override
   void initState() {
@@ -318,6 +319,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         )
         .displayName;
 
+    final temporaryMessages = ref.watch(temporaryMessagesProvider);
     final persistentMessages = messagesAsync.value ?? const <AppMessage>[];
     final activeMessages = _isTemporarySession(sessionMode)
         ? temporaryMessages
@@ -345,6 +347,41 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         ? null
         : timelineState.currentSnapshotForThread(activeThreadId);
     final jumpPointId = currentSnapshotPointId ?? currentResumePointId;
+    final compareRequestCounter = ref.watch(chatCompareRequestCounterProvider);
+    final timelineJumpRequestCounter = ref.watch(
+      chatTimelineJumpRequestCounterProvider,
+    );
+    if (widget.enableTemporaryChat &&
+        compareRequestCounter != observedCompareRequestCounter) {
+      observedCompareRequestCounter = compareRequestCounter;
+      if (compareRequestCounter > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(_openCompareModelPicker());
+          }
+        });
+      }
+    }
+    if (widget.enableTemporaryChat &&
+        timelineJumpRequestCounter != observedTimelineJumpRequestCounter) {
+      observedTimelineJumpRequestCounter = timelineJumpRequestCounter;
+      if (timelineJumpRequestCounter > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) {
+            return;
+          }
+          if (jumpPointId == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('No saved chat point yet.')),
+            );
+            return;
+          }
+          unawaited(
+            _jumpToMessage(messageId: jumpPointId, inMessages: activeMessages),
+          );
+        });
+      }
+    }
 
     final actionState = _resolveActionState();
     final navBottomInset = MediaQuery.of(context).viewPadding.bottom;
@@ -380,6 +417,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 return _GeminiEmptyState(
                   name: greetingName,
                   temporary: _isTemporarySession(sessionMode),
+                  onToggleTemporary: widget.enableTemporaryChat
+                      ? () => _toggleSessionMode(sessionMode),
+                  : null,
                 );
               }
 
@@ -605,6 +645,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                             onMicTap: _toggleInlineMic,
                             onCameraTap: _toggleVoiceCameraLive,
                             onScreenTap: _toggleVoiceScreenLive,
+                            onSendTap: () => _handlePrimaryAction(_resolveActionState()),
                           )
                         : _ComposerPanel(
                             compactMode: compactMode,
@@ -751,9 +792,17 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
     if (previousSessionMode == ChatSessionMode.temporary &&
         sessionMode == ChatSessionMode.persistent) {
-      temporaryMessages = const [];
+      ref.read(temporaryMessagesProvider.notifier).state = const [];
     }
     previousSessionMode = sessionMode;
+  }
+
+  void _toggleSessionMode(ChatSessionMode currentMode) {
+    final newMode = currentMode == ChatSessionMode.temporary
+        ? ChatSessionMode.persistent
+        : ChatSessionMode.temporary;
+    final provider = ref.read(chatSessionModeProvider.notifier);
+    provider.state = newMode;
   }
 
   void _syncResetCounter(int counter, ChatSessionMode sessionMode) {
@@ -763,10 +812,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     observedResetCounter = counter;
 
     if (_isTemporarySession(sessionMode)) {
-      temporaryMessages = const [];
-      if (mounted) {
-        setState(() {});
-      }
+      ref.read(temporaryMessagesProvider.notifier).state = const [];
       return;
     }
   }
@@ -799,7 +845,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
   Future<List<AppMessage>> _readActiveMessages(ChatSessionMode mode) async {
     if (_isTemporarySession(mode)) {
-      return List<AppMessage>.from(temporaryMessages);
+      return List<AppMessage>.from(ref.read(temporaryMessagesProvider));
     }
     final current =
         ref.read(widget.storeProvider).value ?? const <AppMessage>[];
@@ -811,10 +857,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     List<AppMessage> messages,
   ) async {
     if (_isTemporarySession(mode)) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => temporaryMessages = messages);
+      ref.read(temporaryMessagesProvider.notifier).state = messages;
       return;
     }
     await ref.read(widget.storeProvider.notifier).setAll(messages);
@@ -822,10 +865,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 
   Future<void> _appendMessage(ChatSessionMode mode, AppMessage message) async {
     if (_isTemporarySession(mode)) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => temporaryMessages = [...temporaryMessages, message]);
+      ref.read(temporaryMessagesProvider.notifier).state = [
+        ...ref.read(temporaryMessagesProvider),
+        message,
+      ];
       return;
     }
     await ref.read(widget.storeProvider.notifier).add(message);
@@ -1418,7 +1461,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   }
 
   Future<void> _pickImageFromCamera() async {
-    final file = await imagePicker.pickImage(source: ImageSource.camera);
+    final mode = await _chooseCameraMode();
+    if (mode == null) {
+      return;
+    }
+    final file = mode == 'app'
+        ? await _captureWithAppCameraSheet()
+        : await imagePicker.pickImage(source: ImageSource.camera);
     if (file == null) {
       return;
     }
@@ -1432,6 +1481,108 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       ),
     ];
     setState(() => attachments = next);
+  }
+
+  Future<String?> _chooseCameraMode() async {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Camera source')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera),
+              title: const Text('System camera'),
+              onTap: () => Navigator.of(context).pop('system'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.center_focus_strong_rounded),
+              title: const Text('App camera'),
+              subtitle: const Text('Open camera panel inside OleksandrAi'),
+              onTap: () => Navigator.of(context).pop('app'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<XFile?> _captureWithAppCameraSheet() async {
+    var useFrontCamera = false;
+    final shouldCapture = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final scheme = Theme.of(context).colorScheme;
+            return FractionallySizedBox(
+              heightFactor: .5,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              useFrontCamera
+                                  ? Icons.photo_camera_front_rounded
+                                  : Icons.center_focus_strong_rounded,
+                              size: 48,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          IconButton.filledTonal(
+                            tooltip: 'Flip camera',
+                            onPressed: () => setSheetState(
+                              () => useFrontCamera = !useFrontCamera,
+                            ),
+                            icon: const Icon(Icons.flip_camera_android_rounded),
+                          ),
+                          const Spacer(),
+                          IconButton.filled(
+                            tooltip: 'Take photo',
+                            iconSize: 30,
+                            onPressed: () => Navigator.of(context).pop(true),
+                            icon: const Icon(CupertinoIcons.circle),
+                          ),
+                          const Spacer(),
+                          const SizedBox(width: 48),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (shouldCapture != true) {
+      return null;
+    }
+    return imagePicker.pickImage(
+      source: ImageSource.camera,
+      preferredCameraDevice: useFrontCamera
+          ? CameraDevice.front
+          : CameraDevice.rear,
+    );
   }
 
   Future<void> _toggleVoiceCameraLive() async {
@@ -2808,8 +2959,8 @@ class _ComposerPanel extends StatelessWidget {
         .clamp(1, compactMode ? 18 : 22)
         .toInt();
     final desiredLines = 1 + (textLength ~/ 64);
-    final maxLines = desiredLines.clamp(1, maxAllowedLines).toInt();
-    final showExpandButton = textLength > 300;
+    final maxLines = null;
+    final showExpandButton = textLength >= 300;
     final isMobile = MediaQuery.sizeOf(context).width < 740;
 
     if (isMobile) {
@@ -2827,17 +2978,21 @@ class _ComposerPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showExpandButton)
-            Row(
-              children: [
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Open full-screen editor',
-                  onPressed: onExpandEditor,
-                  icon: const Icon(
-                    CupertinoIcons.arrow_up_left_arrow_down_right,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  const Spacer(),
+                  FilledButton.tonalIcon(
+                    onPressed: onExpandEditor,
+                    icon: const Icon(CupertinoIcons.fullscreen, size: 16),
+                    label: const Text(
+                      'На весь екран',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           if (editingMessageId != null)
             Container(
@@ -2909,15 +3064,17 @@ class _ComposerPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.bottomCenter,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: textLength > 0
+                  ? MediaQuery.sizeOf(context).height * 0.5
+                  : MediaQuery.sizeOf(context).height * 0.15,
+            ),
             child: TextField(
               controller: inputController,
               focusNode: inputFocusNode,
               minLines: 1,
-              maxLines: maxLines,
+              maxLines: null,
               decoration: const InputDecoration(
                 hintText: 'Write your message...',
               ),
@@ -3008,17 +3165,21 @@ class _ComposerPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showExpandButton)
-            Row(
-              children: [
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Open full-screen editor',
-                  onPressed: onExpandEditor,
-                  icon: const Icon(
-                    CupertinoIcons.arrow_up_left_arrow_down_right,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  const Spacer(),
+                  FilledButton.tonalIcon(
+                    onPressed: onExpandEditor,
+                    icon: const Icon(CupertinoIcons.fullscreen, size: 16),
+                    label: const Text(
+                      'На весь екран',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           if (editingMessageId != null)
             _ComposerStatusPill(
@@ -3079,15 +3240,17 @@ class _ComposerPanel extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: textLength > 0
+                          ? MediaQuery.sizeOf(context).height * 0.5
+                          : MediaQuery.sizeOf(context).height * 0.15,
+                    ),
                     child: TextField(
                       controller: inputController,
                       focusNode: inputFocusNode,
                       minLines: 1,
-                      maxLines: maxLines,
+                      maxLines: null,
                       style: TextStyle(
                         color: scheme.onSurface,
                         fontSize: 18,
@@ -3158,6 +3321,7 @@ class _ChatVoicePanel extends StatelessWidget {
     required this.onMicTap,
     required this.onCameraTap,
     required this.onScreenTap,
+    required this.onSendTap,
   });
 
   final bool listening;
@@ -3168,6 +3332,7 @@ class _ChatVoicePanel extends StatelessWidget {
   final Future<void> Function() onMicTap;
   final Future<void> Function() onCameraTap;
   final Future<void> Function() onScreenTap;
+  final Future<void> Function() onSendTap;
 
   @override
   Widget build(BuildContext context) {
@@ -3229,6 +3394,12 @@ class _ChatVoicePanel extends StatelessWidget {
                 icon: Icon(
                   listening ? CupertinoIcons.stop_fill : CupertinoIcons.mic,
                 ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Send',
+                onPressed: onSendTap,
+                icon: const Icon(CupertinoIcons.arrow_up_circle_fill),
               ),
             ],
           ),
@@ -3496,7 +3667,7 @@ class _MessageCard extends StatelessWidget {
                 radius: 11,
                 backgroundColor: Colors.white,
                 child: Image.asset(
-                  'assets/branding/ai-open-icon.png',
+                  'assets/branding/logo_square.png',
                   fit: BoxFit.contain,
                 ),
               ),
@@ -3830,10 +4001,15 @@ class _DataImagePayload {
 }
 
 class _GeminiEmptyState extends StatelessWidget {
-  const _GeminiEmptyState({required this.name, required this.temporary});
+  const _GeminiEmptyState({
+    required this.name,
+    required this.temporary,
+    this.onToggleTemporary,
+  });
 
   final String name;
   final bool temporary;
+  final VoidCallback? onToggleTemporary;
 
   @override
   Widget build(BuildContext context) {
@@ -3849,10 +4025,14 @@ class _GeminiEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              temporary ? CupertinoIcons.timer : CupertinoIcons.sparkles,
-              size: 38,
-              color: scheme.primary,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+                'assets/branding/logo_square.png',
+                width: 46,
+                height: 46,
+                fit: BoxFit.cover,
+              ),
             ),
             const SizedBox(height: 22),
             Text(
@@ -3863,6 +4043,45 @@ class _GeminiEmptyState extends StatelessWidget {
                 height: 1.18,
               ),
             ),
+            if (onToggleTemporary != null) ...[
+              const SizedBox(height: 24),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onToggleTemporary,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CustomPaint(
+                            painter: _TemporaryChatGlyphPainter(
+                              temporary ? scheme.primary : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          temporary ? 'Temporary chat' : 'Normal chat',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: temporary
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -3885,5 +4104,71 @@ class _GeminiEmptyState extends StatelessWidget {
           ];
     final index = DateTime.now().millisecondsSinceEpoch % items.length;
     return items[index];
+  }
+}
+
+class _TemporaryChatGlyphPainter extends CustomPainter {
+  const _TemporaryChatGlyphPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .07
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final brimY = size.height * .34;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(size.width * .19, brimY, size.width * .62, size.height * .1),
+        Radius.circular(size.width * .05),
+      ),
+      fill,
+    );
+    final hat = Path()
+      ..moveTo(size.width * .34, brimY)
+      ..lineTo(size.width * .41, size.height * .17)
+      ..quadraticBezierTo(
+        size.width * .5,
+        size.height * .1,
+        size.width * .59,
+        size.height * .17,
+      )
+      ..lineTo(size.width * .66, brimY)
+      ..close();
+    canvas.drawPath(hat, fill);
+
+    final lensRadius = size.width * .15;
+    final left = Offset(size.width * .35, size.height * .62);
+    final right = Offset(size.width * .65, size.height * .62);
+    canvas.drawCircle(left, lensRadius, stroke);
+    canvas.drawCircle(right, lensRadius, stroke);
+    canvas.drawLine(
+      Offset(left.dx + lensRadius, left.dy),
+      Offset(right.dx - lensRadius, right.dy),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(size.width * .18, size.height * .59),
+      Offset(left.dx - lensRadius, left.dy),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(right.dx + lensRadius, right.dy),
+      Offset(size.width * .82, size.height * .59),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TemporaryChatGlyphPainter oldDelegate) {
+    return oldDelegate.color != color;
   }
 }

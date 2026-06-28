@@ -1,0 +1,46 @@
+{
+  "version": "1.2.0",
+  "versionCode": 26051402,
+  "releaseDate": "28 червня 2026",
+  "apkUrl": "apks/oleksandrai_app_v2_1.2.0.apk",
+  "apkSize": "~45 MB",
+  "forceUpdate": false,
+  "changelog": {
+    "uk": [
+      "Іконка тимчасового чату (капелюх і окуляри)",
+      "Функції закріплення чату та порівняння моделей",
+      "Покращена бічна панель з темними чатами",
+      "Експорт даних у форматі JSON",
+      "Розширення панелі промпта при написанні",
+      "Покращений голосовий помічник (50% екрана)",
+      "Вибір камери/галереї/файлів у тестах та learn режимі",
+      "Перероблене меню конекторів",
+      "Вибір режиму бічної панелі",
+      "Виправлений вибір моделі (спливаюче меню зверху)"
+    ],
+    "en": [
+      "Temporary chat icon (hat and glasses)",
+      "Chat pinning and model comparison features",
+      "Improved sidebar with darker chats",
+      "Data export in JSON format",
+      "Prompt panel expansion while typing",
+      "Improved voice assistant (50% screen)",
+      "Camera/gallery/files choice in test and learn mode",
+      "Redesigned connector menu",
+      "Sidebar mode selection",
+      "Fixed model selection (popup menu from top)"
+    ],
+    "sk": [
+      "Ikona dočasného chatu (klobúk a okuliare)",
+      "Funkcie pripnutia chatu a porovnania modelov",
+      "Vylepšený bočný panel s tmavšími chatmi",
+      "Export dátov vo formáte JSON",
+      "Rozšírenie panelu promptu pri písaní",
+      "Vylepšený hlasový asistent (50% obrazovky)",
+      "Výber kamery/galérie/súborov v test a learn režime",
+      "Prepracované menu konektorov",
+      "Výber režimu bočného panelu",
+      "Opravený výber modelu (popup menu zhora)"
+    ]
+  }
+}

@@ -1,11 +1,21 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/models/chat_thread.dart';
+import '../../../shared/providers/chat_threads_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -18,11 +28,18 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final customInstructionController = TextEditingController();
   bool customLoaded = false;
+  String currentVersion = 'Unknown';
+  int currentVersionCode = 0;
+  bool checkingForUpdates = false;
+  String? updateAvailableVersion;
+  bool updateDialogShown = false;
 
   @override
   void initState() {
     super.initState();
     _loadCustomInstruction();
+    _loadVersionInfo();
+    _checkForUpdates();
   }
 
   @override
@@ -42,6 +59,133 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => customLoaded = true);
   }
 
+  Future<void> _loadVersionInfo() async {
+    final packageInfo = await PackageInfo.fromPlatform();
+    setState(() {
+      currentVersion = packageInfo.version;
+      currentVersionCode = int.tryParse(packageInfo.buildNumber) ?? 0;
+    });
+  }
+
+  Future<void> _checkForUpdates() async {
+    setState(() => checkingForUpdates = true);
+    
+    try {
+      final dio = Dio();
+      final response = await dio.get('https://appoaiupdate.netlify.app/version.json');
+      
+      if (response.statusCode == 200) {
+        final data = response.data as Map<String, dynamic>;
+        final latestVersionCode = int.tryParse(data['versionCode']?.toString() ?? '0') ?? 0;
+        final latestVersion = data['version']?.toString() ?? '1.0.0';
+        
+        final lastCheck = await ref.read(appStorageProvider).getString(WebStorageKeys.lastUpdateCheck);
+        final dismissedVersion = await ref.read(appStorageProvider).getString(WebStorageKeys.dismissedUpdateVersion);
+        
+        if (latestVersionCode > currentVersionCode && dismissedVersion != latestVersion) {
+          setState(() => updateAvailableVersion = latestVersion);
+          
+          if (!updateDialogShown) {
+            setState(() => updateDialogShown = true);
+            _showUpdateDialog(latestVersion, data);
+          }
+        }
+        
+        await ref.read(appStorageProvider).setString(
+          WebStorageKeys.lastUpdateCheck,
+          DateTime.now().toIso8601String(),
+        );
+      }
+    } catch (e) {
+      print('Error checking for updates: $e');
+      // Silently fail - don't show error to user
+    } finally {
+      if (mounted) {
+        setState(() => checkingForUpdates = false);
+      }
+    }
+  }
+
+  void _showUpdateDialog(String latestVersion, Map<String, dynamic> updateData) {
+    final language = ref.read(appLanguageProvider);
+    final changelogKey = {'uk': 'uk', 'sk': 'sk'}.contains(language) ? language : 'en';
+    
+    // Safely get changelog with fallback
+    List<String> changelog = [];
+    try {
+      final changelogData = updateData['changelog'] as Map<String, dynamic>?;
+      if (changelogData != null) {
+        final langChangelog = changelogData[changelogKey] as List<dynamic>?;
+        if (langChangelog != null) {
+          changelog = langChangelog.map((e) => e.toString()).toList();
+        }
+      }
+    } catch (e) {
+      print('Error parsing changelog: $e');
+    }
+    
+    // Fallback changelog if empty
+    if (changelog.isEmpty) {
+      changelog = ['Покращення продуктивності', 'Виправлення помилок'];
+    }
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text('Нова версія доступна: $latestVersion'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Що нового:'),
+            const SizedBox(height: 8),
+            ...changelog.map((item) => Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Expanded(child: Text(item)),
+                ],
+              ),
+            )),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await ref.read(appStorageProvider).setString(
+                WebStorageKeys.dismissedUpdateVersion,
+                latestVersion,
+              );
+              if (mounted) Navigator.of(context).pop();
+            },
+            child: const Text('Пізніше'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await ref.read(appStorageProvider).setString(
+                WebStorageKeys.dismissedUpdateVersion,
+                latestVersion,
+              );
+              if (mounted) Navigator.of(context).pop();
+              _openUpdateSite();
+            },
+            child: const Text('Завантажити'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openUpdateSite() async {
+    final url = Uri.parse('https://appoaiupdate.netlify.app');
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    }
+  }
+
   Future<void> _saveCustomInstruction() async {
     await ref
         .read(appStorageProvider)
@@ -57,6 +201,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ).showSnackBar(const SnackBar(content: Text('Custom instruction saved')));
   }
 
+  Future<void> _exportChatData() async {
+    final state = ref.read(chatThreadsProvider).value ?? ChatThreadsState.empty;
+    final exported = {
+      'schema': 'openai-chat-conversations-v1',
+      'source': 'OleksandrAi app v2',
+      'exportedAt': DateTime.now().toIso8601String(),
+      'conversations': state.threads.map(_threadToExportJson).toList(),
+    };
+    final encoded = const JsonEncoder.withIndent('  ').convert(exported);
+    final bytes = Uint8List.fromList(utf8.encode(encoded));
+    final fileName = 'oleksandrai_chat_export_${_fileTimestamp()}.json';
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Export OleksandrAi chat data',
+      fileName: fileName,
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+      bytes: bytes,
+    );
+    if (path == null || path.trim().isEmpty) {
+      return;
+    }
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      await File(path).writeAsBytes(bytes, flush: true);
+    }
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Exported ${state.threads.length} chats.')));
+  }
+
+  Map<String, dynamic> _threadToExportJson(ChatThread thread) {
+    return {
+      'id': thread.id,
+      'title': thread.title,
+      'createdAt': thread.createdAtIso,
+      'updatedAt': thread.updatedAtIso,
+      'messages': thread.messages
+          .map(
+            (message) => {
+              'role': message.role,
+              'content': message.content,
+              'createdAt': message.timestamp.toIso8601String(),
+            },
+          )
+          .toList(),
+    };
+  }
+
+  String _fileTimestamp() {
+    final now = DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}${two(now.second)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final authUser = ref.watch(authUserProvider);
@@ -64,6 +264,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final language = ref.watch(appLanguageProvider);
     final accent = ref.watch(accentColorProvider);
     final assistantMode = ref.watch(assistantModeProvider);
+    final sidebarPanelMode = ref.watch(sidebarPanelModeProvider);
     final languageLabel = switch (language) {
       'uk' => 'Українська',
       'sk' => 'Slovencina',
@@ -108,6 +309,77 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                   ],
                 ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Дані'),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _exportChatData,
+                  icon: const Icon(CupertinoIcons.square_arrow_down),
+                  label: const Text('Експорт даних (Сумісний JSON)'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Про програму'),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Версія: $currentVersion ($currentVersionCode)',
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                    if (updateAvailableVersion != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.green,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Нова версія!',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (checkingForUpdates)
+                  const Center(child: CircularProgressIndicator())
+                else
+                  FilledButton.icon(
+                    onPressed: _checkForUpdates,
+                    icon: const Icon(CupertinoIcons.refresh),
+                    label: const Text('Перевірити оновлення'),
+                  ),
+                if (updateAvailableVersion != null) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _openUpdateSite,
+                    icon: const Icon(CupertinoIcons.cloud_download),
+                    label: const Text('Завантажити оновлення'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -267,23 +539,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Appearance'),
+                const Text('Зовнішній вигляд'),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<ThemeMode>(
                   initialValue: themeMode,
-                  decoration: const InputDecoration(labelText: 'Theme'),
+                  decoration: const InputDecoration(labelText: 'Тема'),
                   items: const [
                     DropdownMenuItem(
                       value: ThemeMode.system,
-                      child: Text('System'),
+                      child: Text('Системна'),
                     ),
                     DropdownMenuItem(
                       value: ThemeMode.light,
-                      child: Text('Light'),
+                      child: Text('Світла'),
                     ),
                     DropdownMenuItem(
                       value: ThemeMode.dark,
-                      child: Text('Dark'),
+                      child: Text('Темна'),
                     ),
                   ],
                   onChanged: (value) {
@@ -293,7 +565,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: 10),
-                const Text('Accent color'),
+                const Text('Акцентний колір'),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -327,6 +599,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         );
                       })
                       .toList(growable: false),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: sidebarPanelMode,
+                  decoration: const InputDecoration(
+                    labelText: 'Режим бічної панелі',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'page',
+                      child: Text('Окрема сторінка'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'overlay',
+                      child: Text('Накладання (трохи видно чат)'),
+                    ),
+                  ],
+                  onChanged: (value) async {
+                    if (value == null) {
+                      return;
+                    }
+                    await setSidebarPanelMode(ref, value);
+                  },
                 ),
               ],
             ),

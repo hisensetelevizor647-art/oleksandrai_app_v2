@@ -109,6 +109,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     if (!isDesktop && !isTablet) {
       final appLanguage = ref.watch(appLanguageProvider);
+      final sidebarPanelMode = ref.watch(sidebarPanelModeProvider);
       final foldersState =
           ref.watch(chatFoldersProvider).value ?? ChatFoldersState.empty;
       final chatThreadsState =
@@ -122,6 +123,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           pinnedThreadIds: foldersState.pinnedMessageIds,
           foldersState: foldersState,
           appLanguage: appLanguage,
+          panelMode: sidebarPanelMode,
           onNavigate: (mode) {
             Navigator.of(context).pop();
             context.go(mode.route);
@@ -285,6 +287,22 @@ class _AppShellState extends ConsumerState<AppShell> {
     final modelLabel = _selectedModeModelLabel();
     final scheme = Theme.of(context).colorScheme;
     final sessionMode = ref.watch(chatSessionModeProvider);
+    final chatState = ref.watch(chatThreadsProvider).value;
+    final activeThread = chatState?.activeThread;
+    final chatMessages =
+        ref.watch(chatMessageStoreProvider).value ?? const <AppMessage>[];
+    final tempMessages = ref.watch(temporaryMessagesProvider);
+    final activeChatIsEmpty =
+        widget.mode == AppMode.chat &&
+        chatMessages.isEmpty &&
+        tempMessages.isEmpty &&
+        ((activeThread?.messages.isEmpty ?? true) &&
+            (activeThread?.preview.trim().isEmpty ?? true));
+    final canPickModel = widget.mode == AppMode.chat ||
+        widget.mode == AppMode.code ||
+        widget.mode == AppMode.images ||
+        widget.mode == AppMode.test ||
+        widget.mode == AppMode.learn;
     final showModelTitle =
         widget.mode == AppMode.chat ||
         widget.mode == AppMode.code ||
@@ -304,9 +322,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
       title: InkWell(
         borderRadius: BorderRadius.circular(999),
-        onTap: widget.mode == AppMode.chat
-            ? () => _openModelPickerSheet(context)
-            : null,
+        onTap: canPickModel ? () => _openModelPickerMenu(context) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Row(
@@ -336,39 +352,93 @@ class _AppShellState extends ConsumerState<AppShell> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 3),
-              Icon(
-                CupertinoIcons.chevron_down,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
+              if (canPickModel) ...[
+                const SizedBox(width: 3),
+                Icon(
+                  CupertinoIcons.chevron_down,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+              if (widget.mode == AppMode.chat && activeChatIsEmpty) ...[
+                const SizedBox(width: 8),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _startTemporaryChatFromTopBar,
+                    borderRadius: BorderRadius.circular(999),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: _TemporaryChatGlyph(
+                        active: sessionMode == ChatSessionMode.temporary,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
       actions: [
         if (widget.mode == AppMode.chat) ...[
-          IconButton(
-            tooltip: 'Temporary chat',
-            onPressed: _startTemporaryChatFromTopBar,
-            icon: Icon(
-              sessionMode == ChatSessionMode.temporary
-                  ? CupertinoIcons.timer_fill
-                  : CupertinoIcons.timer,
-              size: 26,
+          if (activeChatIsEmpty)
+            IconButton(
+              tooltip: 'Temporary chat',
+              onPressed: _startTemporaryChatFromTopBar,
+              icon: _TemporaryChatGlyph(
+                active: sessionMode == ChatSessionMode.temporary,
+                size: 28,
+              ),
             ),
-          ),
           IconButton(
             tooltip: 'Widgets',
             onPressed: () => context.go(AppMode.widgets.route),
             icon: const Icon(CupertinoIcons.square_grid_2x2, size: 25),
           ),
         ],
+        if (widget.mode == AppMode.chat)
+          PopupMenuButton<String>(
+            tooltip: 'Chat actions',
+            icon: const Icon(CupertinoIcons.ellipsis_circle, size: 26),
+            onSelected: _handleChatMoreAction,
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'pin_home',
+                child: Text('Pin active chat to home'),
+              ),
+              PopupMenuItem(
+                value: 'compare',
+                child: Text('Compare two models'),
+              ),
+              PopupMenuItem(
+                value: 'jump',
+                child: Text('Jump to saved point'),
+              ),
+            ],
+          ),
         IconButton(
           tooltip: 'New chat',
           onPressed: () => _handleNewChat(context),
           icon: const Icon(CupertinoIcons.square_pencil, size: 27),
         ),
+        if (widget.mode == AppMode.learn)
+          PopupMenuButton<String>(
+            tooltip: 'Learn actions',
+            icon: const Icon(CupertinoIcons.ellipsis_circle, size: 26),
+            onSelected: (value) {
+              if (value == 'chat') {
+                context.go(AppMode.chat.route);
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'chat',
+                child: Text('Повернутись до звичайного чату'),
+              ),
+            ],
+          ),
         const SizedBox(width: 10),
       ],
     );
@@ -408,7 +478,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           if (widget.mode == AppMode.chat) ...[
             const SizedBox(width: 12),
             OutlinedButton.icon(
-              onPressed: () => _openModelPickerSheet(context),
+              onPressed: () => _openModelPickerMenu(context),
               icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 16),
               label: Text(modelLabel),
             ),
@@ -631,6 +701,56 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
   }
 
+  Future<void> _handleChatMoreAction(String value) async {
+    if (value == 'pin_home') {
+      await _pinActiveChatToHome();
+      return;
+    }
+    if (value == 'compare') {
+      ref.read(chatCompareRequestCounterProvider.notifier).state++;
+      if (mounted && widget.mode != AppMode.chat) {
+        context.go(AppMode.chat.route);
+      }
+      return;
+    }
+    if (value == 'jump') {
+      ref.read(chatTimelineJumpRequestCounterProvider.notifier).state++;
+      if (mounted && widget.mode != AppMode.chat) {
+        context.go(AppMode.chat.route);
+      }
+    }
+  }
+
+  Future<void> _pinActiveChatToHome() async {
+    final state = ref.read(chatThreadsProvider).value ?? ChatThreadsState.empty;
+    final thread = state.activeThread;
+    if (thread == null ||
+        (thread.messages.isEmpty && thread.preview.trim().isEmpty)) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Open a chat with messages first.')),
+      );
+      return;
+    }
+    final ok = await ref
+        .read(assistantIntegrationServiceProvider)
+        .createPinnedChatShortcut(threadId: thread.id, title: thread.title);
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Chat shortcut pin request sent.'
+              : 'Unable to pin shortcut on this device.',
+        ),
+      ),
+    );
+  }
+
   List<AppMessage> _historyForCurrentMode(WidgetRef ref) {
     switch (widget.mode) {
       case AppMode.chat:
@@ -664,34 +784,33 @@ class _AppShellState extends ConsumerState<AppShell> {
     return _selectedModelLabel();
   }
 
-  Future<void> _openModelPickerSheet(BuildContext context) async {
+  Future<void> _openModelPickerMenu(BuildContext context) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
+    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showMenu<String>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const ListTile(title: Text('Select model')),
-              ...profiles.map(
-                (profile) => ListTile(
-                  leading: Icon(
+      position: RelativeRect.fromLTRB(14, top, 14, 14),
+      items: profiles
+          .map(
+            (profile) => PopupMenuItem<String>(
+              value: profile.id,
+              child: Row(
+                children: [
+                  Icon(
                     profile.id == selectedId
                         ? CupertinoIcons.checkmark_circle_fill
                         : CupertinoIcons.circle,
+                    size: 18,
                   ),
-                  title: Text(profile.displayName),
-                  onTap: () => Navigator.of(sheetContext).pop(profile.id),
-                ),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text(profile.displayName)),
+                ],
               ),
-            ],
-          ),
-        );
-      },
+            ),
+          )
+          .toList(growable: false),
     );
     if (picked == null || picked.trim().isEmpty) {
       return;
@@ -781,6 +900,7 @@ class _MobileModeDrawer extends StatelessWidget {
     required this.pinnedThreadIds,
     required this.foldersState,
     required this.appLanguage,
+    required this.panelMode,
     required this.onNavigate,
     required this.onClose,
     required this.onNewChat,
@@ -800,6 +920,7 @@ class _MobileModeDrawer extends StatelessWidget {
   final Set<String> pinnedThreadIds;
   final ChatFoldersState foldersState;
   final String appLanguage;
+  final String panelMode;
   final ValueChanged<AppMode> onNavigate;
   final void Function() onClose;
   final void Function() onNewChat;
@@ -831,8 +952,10 @@ class _MobileModeDrawer extends StatelessWidget {
           (thread) => !foldersState.messageFolderById.containsKey(thread.id),
         )
         .toList(growable: false);
+    final width = MediaQuery.sizeOf(context).width;
+    final drawerWidth = panelMode == 'overlay' ? width * .86 : width;
     return Drawer(
-      width: MediaQuery.sizeOf(context).width,
+      width: drawerWidth,
       shape: const RoundedRectangleBorder(),
       child: Builder(
         builder: (context) {
@@ -1169,68 +1292,82 @@ class _ThreadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: pinned
-          ? Icon(
-              CupertinoIcons.pin_fill,
-              size: 18,
-              color: active ? Colors.white : null,
-            )
-          : Icon(
-              CupertinoIcons.chat_bubble,
-              size: 18,
-              color: active ? Colors.white : null,
-            ),
-      title: Text(
-        thread.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: active ? Colors.white : scheme.onSurface),
-      ),
-      subtitle: Text(
-        thread.preview.isEmpty ? 'No messages yet' : thread.preview,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: active ? Colors.white70 : scheme.onSurfaceVariant,
-        ),
-      ),
-      tileColor: active ? Colors.black : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      onTap: () {
-        onOpen();
-      },
-      trailing: PopupMenuButton<String>(
-        iconColor: active ? Colors.white : null,
-        onSelected: (value) {
-          if (value == 'pin') {
-            onTogglePinned();
-            return;
-          }
-          if (value == 'folder') {
-            onAddToFolder();
-            return;
-          }
-          if (value == 'pin_home') {
-            onPinHome();
-            return;
-          }
-          if (value == 'delete') {
-            onDelete();
-          }
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin')),
-          const PopupMenuItem(value: 'folder', child: Text('Add to project')),
-          const PopupMenuItem(
-            value: 'pin_home',
-            child: Text('Pin to home screen'),
+    final tileColor = active ? const Color(0xFF000000) : const Color(0xFF050505);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: pinned
+            ? const Icon(
+                CupertinoIcons.pin_fill,
+                size: 18,
+                color: Colors.white,
+              )
+            : const Icon(
+                CupertinoIcons.chat_bubble,
+                size: 18,
+                color: Colors.white70,
+              ),
+        title: Text(
+          thread.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
           ),
-          const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
-        ],
+        ),
+        subtitle: Text(
+          thread.preview.isEmpty ? 'No messages yet' : thread.preview,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: active ? Colors.white70 : Colors.white54,
+            fontSize: 12,
+          ),
+        ),
+        tileColor: tileColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: active ? Colors.white24 : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        onTap: () {
+          onOpen();
+        },
+        trailing: PopupMenuButton<String>(
+          iconColor: Colors.white,
+          onSelected: (value) {
+            if (value == 'pin') {
+              onTogglePinned();
+              return;
+            }
+            if (value == 'folder') {
+              onAddToFolder();
+              return;
+            }
+            if (value == 'pin_home') {
+              onPinHome();
+              return;
+            }
+            if (value == 'delete') {
+              onDelete();
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin')),
+            const PopupMenuItem(value: 'folder', child: Text('Add to project')),
+            const PopupMenuItem(
+              value: 'pin_home',
+              child: Text('Pin to home screen'),
+            ),
+            const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
+          ],
+        ),
       ),
     );
   }
@@ -1279,58 +1416,90 @@ class _ProjectFolderTile extends StatelessWidget {
           const ListTile(dense: true, title: Text('No chats in project'))
         else
           ...threads.map(
-            (thread) => ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 2),
-              leading: pinnedThreadIds.contains(thread.id)
-                  ? const Icon(CupertinoIcons.pin_fill, size: 16)
-                  : const Icon(CupertinoIcons.chat_bubble, size: 16),
-              title: Text(
-                thread.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                thread.preview.isEmpty ? 'No messages yet' : thread.preview,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              selected: thread.id == activeThreadId,
-              onTap: () {
-                onOpenThread(thread.id);
-              },
-              trailing: PopupMenuButton<String>(
-                onSelected: (value) {
-                  if (value == 'pin') {
-                    onTogglePinnedThread(thread.id);
-                    return;
-                  }
-                  if (value == 'remove') {
-                    onRemoveThreadFromFolder(thread.id);
-                    return;
-                  }
-                  if (value == 'pin_home') {
-                    onPinThreadToHome(thread.id, thread.title);
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'pin',
-                    child: Text(
-                      pinnedThreadIds.contains(thread.id) ? 'Unpin' : 'Pin',
+            (thread) {
+              final active = thread.id == activeThreadId;
+              final tileColor = active ? const Color(0xFF000000) : const Color(0xFF050505);
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+                child: ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  tileColor: tileColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: active ? Colors.white24 : Colors.transparent,
+                      width: 1,
                     ),
                   ),
-                  const PopupMenuItem(
-                    value: 'remove',
-                    child: Text('Remove from project'),
+                  leading: pinnedThreadIds.contains(thread.id)
+                      ? const Icon(
+                          CupertinoIcons.pin_fill,
+                          size: 16,
+                          color: Colors.white,
+                        )
+                      : const Icon(
+                          CupertinoIcons.chat_bubble,
+                          size: 16,
+                          color: Colors.white70,
+                        ),
+                  title: Text(
+                    thread.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
-                  const PopupMenuItem(
-                    value: 'pin_home',
-                    child: Text('Pin to home screen'),
+                  subtitle: Text(
+                    thread.preview.isEmpty ? 'No messages yet' : thread.preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? Colors.white70 : Colors.white54,
+                      fontSize: 11,
+                    ),
                   ),
-                ],
-              ),
-            ),
+                  onTap: () {
+                    onOpenThread(thread.id);
+                  },
+                  trailing: PopupMenuButton<String>(
+                    iconColor: Colors.white,
+                    onSelected: (value) {
+                      if (value == 'pin') {
+                        onTogglePinnedThread(thread.id);
+                        return;
+                      }
+                      if (value == 'remove') {
+                        onRemoveThreadFromFolder(thread.id);
+                        return;
+                      }
+                      if (value == 'pin_home') {
+                        onPinThreadToHome(thread.id, thread.title);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'pin',
+                        child: Text(
+                          pinnedThreadIds.contains(thread.id) ? 'Unpin' : 'Pin',
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'remove',
+                        child: Text('Remove from project'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'pin_home',
+                        child: Text('Pin to home screen'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
       ],
     );
@@ -1708,5 +1877,92 @@ class _LogoBadge extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _TemporaryChatGlyph extends StatelessWidget {
+  const _TemporaryChatGlyph({required this.active, this.size = 26});
+
+  final bool active;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _TemporaryChatGlyphPainter(
+          active ? scheme.primary : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _TemporaryChatGlyphPainter extends CustomPainter {
+  const _TemporaryChatGlyphPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .07
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final brimY = size.height * .34;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(size.width * .19, brimY, size.width * .62, size.height * .1),
+        Radius.circular(size.width * .05),
+      ),
+      fill,
+    );
+    final hat = Path()
+      ..moveTo(size.width * .34, brimY)
+      ..lineTo(size.width * .41, size.height * .17)
+      ..quadraticBezierTo(
+        size.width * .5,
+        size.height * .1,
+        size.width * .59,
+        size.height * .17,
+      )
+      ..lineTo(size.width * .66, brimY)
+      ..close();
+    canvas.drawPath(hat, fill);
+
+    final lensRadius = size.width * .15;
+    final left = Offset(size.width * .35, size.height * .62);
+    final right = Offset(size.width * .65, size.height * .62);
+    canvas.drawCircle(left, lensRadius, stroke);
+    canvas.drawCircle(right, lensRadius, stroke);
+    canvas.drawLine(
+      Offset(left.dx + lensRadius, left.dy),
+      Offset(right.dx - lensRadius, right.dy),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(size.width * .18, size.height * .59),
+      Offset(left.dx - lensRadius, left.dy),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(right.dx + lensRadius, right.dy),
+      Offset(size.width * .82, size.height * .59),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TemporaryChatGlyphPainter oldDelegate) {
+    return oldDelegate.color != color;
   }
 }

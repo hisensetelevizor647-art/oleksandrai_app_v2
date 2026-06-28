@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
@@ -15,6 +19,7 @@ class LearnScreen extends StatefulWidget {
 class _LearnScreenState extends State<LearnScreen> {
   _LearnTab tab = _LearnTab.chat;
   List<PlatformFile> files = const [];
+  final imagePicker = ImagePicker();
 
   Future<void> _pickFiles() async {
     final picked = await FilePicker.platform.pickFiles(allowMultiple: true);
@@ -26,11 +31,176 @@ class _LearnScreenState extends State<LearnScreen> {
     });
   }
 
+  Future<void> _pickSources() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Додати джерело навчання')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.photo_on_rectangle),
+              title: const Text('Галерея'),
+              onTap: () => Navigator.of(context).pop('gallery'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.folder),
+              title: const Text('Файли'),
+              onTap: () => Navigator.of(context).pop('files'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera),
+              title: const Text('Камера'),
+              onTap: () => Navigator.of(context).pop('camera'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null) {
+      return;
+    }
+    if (action == 'files') {
+      await _pickFiles();
+      return;
+    }
+    if (action == 'gallery') {
+      await _pickImage(ImageSource.gallery);
+      return;
+    }
+    if (action == 'camera') {
+      final source = await _pickCameraSource();
+      if (source == 'system') {
+        await _pickImage(ImageSource.camera);
+      } else if (source == 'app') {
+        await _openAppCamera();
+      }
+    }
+  }
+
+  Future<String?> _pickCameraSource() {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Camera source')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera),
+              title: const Text('System camera'),
+              onTap: () => Navigator.of(context).pop('system'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.center_focus_strong_rounded),
+              title: const Text('App camera'),
+              onTap: () => Navigator.of(context).pop('app'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAppCamera() async {
+    var useFrontCamera = false;
+    final capture = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) => FractionallySizedBox(
+            heightFactor: .5,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            useFrontCamera
+                                ? Icons.photo_camera_front_rounded
+                                : Icons.center_focus_strong_rounded,
+                            size: 48,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: 'Flip camera',
+                          onPressed: () => setSheetState(
+                            () => useFrontCamera = !useFrontCamera,
+                          ),
+                          icon: const Icon(Icons.flip_camera_android_rounded),
+                        ),
+                        const Spacer(),
+                        IconButton.filled(
+                          tooltip: 'Take photo',
+                          iconSize: 30,
+                          onPressed: () => Navigator.of(context).pop(true),
+                          icon: const Icon(CupertinoIcons.circle),
+                        ),
+                        const Spacer(),
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (capture == true) {
+      await _pickImage(
+        ImageSource.camera,
+        cameraDevice: useFrontCamera ? CameraDevice.front : CameraDevice.rear,
+      );
+    }
+  }
+
+  Future<void> _pickImage(
+    ImageSource source, {
+    CameraDevice cameraDevice = CameraDevice.rear,
+  }) async {
+    final picked = await imagePicker.pickImage(
+      source: source,
+      preferredCameraDevice: cameraDevice,
+    );
+    if (picked == null) {
+      return;
+    }
+    final bytes = await picked.readAsBytes();
+    final file = PlatformFile(
+      name: picked.name,
+      path: File(picked.path).path,
+      size: bytes.length,
+      bytes: bytes,
+    );
+    setState(() {
+      files = [...files, file];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: switch (tab) {
-        _LearnTab.files => _FilesTab(files: files, onPickFiles: _pickFiles),
+        _LearnTab.files => _FilesTab(files: files, onPickFiles: _pickSources),
         _LearnTab.chat => AiConversationScreen(
           title: 'Learn',
           storeProvider: learnMessageStoreProvider,
@@ -135,7 +305,7 @@ class _StudioTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Learn Studio (NotebookLM style)'),
+                const Text('Learn Studio'),
                 const SizedBox(height: 8),
                 Text('Files connected: ${files.length}'),
                 const SizedBox(height: 10),

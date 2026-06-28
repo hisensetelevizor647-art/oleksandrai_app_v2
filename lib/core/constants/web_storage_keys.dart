@@ -21,6 +21,9 @@ class WebStorageKeys {
   static const savedTests = 'savedTests';
   static const searchEngine = 'searchEngine';
   static const showInputPanel = 'showInputPanel';
+  static const sidebarPanelMode = 'oa_sidebar_panel_mode';
+  static const lastUpdateCheck = 'oa_last_update_check';
+  static const dismissedUpdateVersion = 'oa_dismissed_update_version';
   static const showSubtitles = 'showSubtitles';
   static const tempChatImageModel = 'temp_chat_image_model';
   static const testResults = 'testResults';

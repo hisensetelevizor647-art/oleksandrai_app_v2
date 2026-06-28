@@ -44,6 +44,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   String? screenshotPath;
   String? screenshotImageBase64;
   bool notificationPermissionGranted = false;
+  bool _isFullScreen = false;
 
   @override
   void initState() {
@@ -200,6 +201,106 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     );
   }
 
+  Future<String?> _pickCameraSource() {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Camera source')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera),
+              title: const Text('System camera'),
+              onTap: () => Navigator.of(context).pop('system'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.center_focus_strong_rounded),
+              title: const Text('App camera'),
+              onTap: () => Navigator.of(context).pop('app'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAppCamera() async {
+    var useFrontCamera = false;
+    final capture = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) => FractionallySizedBox(
+            heightFactor: .5,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            useFrontCamera
+                                ? Icons.photo_camera_front_rounded
+                                : Icons.center_focus_strong_rounded,
+                            size: 48,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: 'Flip camera',
+                          onPressed: () => setSheetState(
+                            () => useFrontCamera = !useFrontCamera,
+                          ),
+                          icon: const Icon(Icons.flip_camera_android_rounded),
+                        ),
+                        const Spacer(),
+                        IconButton.filled(
+                          tooltip: 'Take photo',
+                          iconSize: 30,
+                          onPressed: () => Navigator.of(context).pop(true),
+                          icon: const Icon(CupertinoIcons.circle),
+                        ),
+                        const Spacer(),
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (capture == true) {
+      final result = await imagePicker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: useFrontCamera ? CameraDevice.front : CameraDevice.rear,
+      );
+      if (result != null) {
+        final bytes = await result.readAsBytes();
+        setState(() {
+          cameraAttached = true;
+          cameraImageBase64 = base64Encode(bytes);
+        });
+      }
+    }
+  }
+
   Future<void> _toggleCamera() async {
     if (cameraAttached) {
       setState(() {
@@ -208,15 +309,19 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       });
       return;
     }
-    final result = await imagePicker.pickImage(source: ImageSource.camera);
-    if (result == null) {
-      return;
+    final source = await _pickCameraSource();
+    if (source == 'system') {
+      final result = await imagePicker.pickImage(source: ImageSource.camera);
+      if (result != null) {
+        final bytes = await result.readAsBytes();
+        setState(() {
+          cameraAttached = true;
+          cameraImageBase64 = base64Encode(bytes);
+        });
+      }
+    } else if (source == 'app') {
+      await _openAppCamera();
     }
-    final bytes = await result.readAsBytes();
-    setState(() {
-      cameraAttached = true;
-      cameraImageBase64 = base64Encode(bytes);
-    });
   }
 
   Future<void> _captureScreenForAnalysis() async {
@@ -378,7 +483,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         valueListenable: promptController,
         builder: (context, value, _) {
           final maxLines = _promptMaxLines(context, value.text);
-          final showFullscreen = value.text.trim().length > 300;
+          final showFullscreen = value.text.trim().length >= 300;
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -398,14 +503,14 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: AnimatedSize(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.bottomCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+                      ),
                       child: TextField(
                         controller: promptController,
                         minLines: 1,
-                        maxLines: maxLines,
+                        maxLines: null,
                         decoration: const InputDecoration(
                           hintText: 'Type prompt in voice mode...',
                         ),
@@ -429,150 +534,246 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     );
   }
 
+  Future<void> _showAttachmentMenu() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Додати до голосового помічника')),
+            ListTile(
+              leading: const Icon(Icons.screenshot_monitor_rounded),
+              title: const Text('Знімок екрана (Скріншот)'),
+              onTap: () => Navigator.of(context).pop('screenshot'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_rounded),
+              title: const Text('Камера'),
+              onTap: () => Navigator.of(context).pop('camera'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == 'screenshot') {
+      await _captureScreenForAnalysis();
+    } else if (action == 'camera') {
+      await _toggleCamera();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+    final scheme = Theme.of(context).colorScheme;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+
+    Widget mainContent = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Subtitles',
+                onPressed: () =>
+                    setState(() => subtitlesEnabled = !subtitlesEnabled),
+                icon: Icon(
+                  subtitlesEnabled
+                      ? Icons.subtitles_rounded
+                      : Icons.subtitles_off_rounded,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Text prompt panel',
+                onPressed: () =>
+                    setState(() => showTextPanel = !showTextPanel),
+                icon: const Icon(Icons.keyboard_rounded),
+              ),
+              IconButton(
+                tooltip: 'Interrupt agent and speak',
+                onPressed: () =>
+                    setState(() => interruptEnabled = !interruptEnabled),
+                icon: Icon(
+                  interruptEnabled
+                      ? Icons.graphic_eq_rounded
+                      : Icons.graphic_eq,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Mute voice output',
+                onPressed: () => setState(() => muted = !muted),
+                icon: Icon(
+                  muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: _isFullScreen ? 'Exit fullscreen' : 'Fullscreen',
+                onPressed: () => setState(() => _isFullScreen = !_isFullScreen),
+                icon: Icon(
+                  _isFullScreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (showTextPanel) _buildTextPromptPanel(),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      listening ? 'Listening...' : 'Voice mode ready',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    if (subtitlesEnabled)
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                transcript.isEmpty
+                                    ? 'Tap mic and speak. Subtitles will appear here.'
+                                    : transcript,
+                                style: const TextStyle(fontWeight: FontWeight.w500),
+                              ),
+                              const SizedBox(height: 12),
+                              if (loading)
+                                const LinearProgressIndicator()
+                              else
+                                SelectableText(
+                                  response,
+                                  style: TextStyle(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (cameraAttached)
+                      const ListTile(
+                        leading: Icon(Icons.photo_camera_rounded),
+                        title: Text('Camera photo attached for analysis'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    if (screenshotAttached)
+                      ListTile(
+                        leading: const Icon(Icons.screenshot_monitor_rounded),
+                        title: const Text('Screenshot attached for analysis'),
+                        subtitle: screenshotPath == null
+                            ? null
+                            : Text(
+                                screenshotPath!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(
               children: [
-                IconButton(
-                  tooltip: 'Subtitles',
-                  onPressed: () =>
-                      setState(() => subtitlesEnabled = !subtitlesEnabled),
-                  icon: Icon(
-                    subtitlesEnabled
-                        ? Icons.subtitles_rounded
-                        : Icons.subtitles_off_rounded,
-                  ),
+                IconButton.filledTonal(
+                  tooltip: 'Add attachment',
+                  onPressed: _showAttachmentMenu,
+                  icon: const Icon(CupertinoIcons.plus),
                 ),
-                IconButton(
-                  tooltip: 'Text prompt panel',
-                  onPressed: () =>
-                      setState(() => showTextPanel = !showTextPanel),
-                  icon: const Icon(Icons.keyboard_rounded),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Close voice',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
                 ),
-                IconButton(
-                  tooltip: 'Interrupt agent and speak',
-                  onPressed: () =>
-                      setState(() => interruptEnabled = !interruptEnabled),
+                const Spacer(),
+                IconButton.filled(
+                  tooltip: loading
+                      ? 'Stop generation'
+                      : (listening
+                          ? 'Stop mic'
+                          : (promptController.text.trim().isNotEmpty
+                              ? 'Send prompt'
+                              : 'Mic')),
+                  onPressed: loading
+                      ? () {
+                          tts.stop();
+                          setState(() => loading = false);
+                        }
+                      : (listening
+                          ? _toggleMic
+                          : (promptController.text.trim().isNotEmpty
+                              ? () {
+                                  final p = promptController.text.trim();
+                                  promptController.clear();
+                                  _requestReply(p);
+                                }
+                              : _toggleMic)),
                   icon: Icon(
-                    interruptEnabled
-                        ? Icons.graphic_eq_rounded
-                        : Icons.graphic_eq,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Mute voice output',
-                  onPressed: () => setState(() => muted = !muted),
-                  icon: Icon(
-                    muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    loading
+                        ? Icons.stop_rounded
+                        : (listening
+                            ? Icons.stop_rounded
+                            : (promptController.text.trim().isNotEmpty
+                                ? Icons.send_rounded
+                                : Icons.mic_rounded)),
                   ),
                 ),
               ],
             ),
           ),
-          if (showTextPanel) _buildTextPromptPanel(),
+        ),
+      ],
+    );
+
+    if (_isFullScreen) {
+      return Scaffold(body: SafeArea(child: mainContent));
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Column(
+        children: [
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        listening ? 'Listening...' : 'Voice mode ready',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      if (subtitlesEnabled)
-                        Text(
-                          transcript.isEmpty
-                              ? 'Tap mic and speak. Subtitles will appear here.'
-                              : transcript,
-                        ),
-                      const SizedBox(height: 10),
-                      if (cameraAttached)
-                        const ListTile(
-                          leading: Icon(Icons.photo_camera_rounded),
-                          title: Text('Camera photo attached for analysis'),
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      if (screenshotAttached)
-                        ListTile(
-                          leading: const Icon(Icons.screenshot_monitor_rounded),
-                          title: const Text('Screenshot attached for analysis'),
-                          subtitle: screenshotPath == null
-                              ? null
-                              : Text(
-                                  screenshotPath!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      if (loading)
-                        const LinearProgressIndicator()
-                      else
-                        SelectableText(response),
-                    ],
-                  ),
-                ),
-              ),
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).pop(),
+              child: Container(color: Colors.black54),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: Row(
-                children: [
-                  IconButton.filledTonal(
-                    tooltip: 'Close voice',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    tooltip: 'Analyze screen',
-                    onPressed: screenshotCapturing
-                        ? null
-                        : _captureScreenForAnalysis,
-                    icon: Icon(
-                      screenshotCapturing
-                          ? Icons.hourglass_top_rounded
-                          : screenAnalysisEnabled
-                          ? Icons.screen_share_rounded
-                          : Icons.screen_share,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: listening ? 'Stop mic' : 'Mic',
-                    onPressed: _toggleMic,
-                    icon: Icon(
-                      listening ? Icons.stop_rounded : Icons.mic_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    tooltip: cameraAttached ? 'Remove camera photo' : 'Camera',
-                    onPressed: _toggleCamera,
-                    icon: Icon(
-                      cameraAttached
-                          ? Icons.photo_camera_rounded
-                          : Icons.photo_camera,
-                    ),
-                  ),
-                ],
-              ),
+          Container(
+            height: screenHeight * 0.5,
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .2),
+                  blurRadius: 10,
+                  spreadRadius: 2,
+                ),
+              ],
             ),
+            child: SafeArea(top: false, child: mainContent),
           ),
         ],
       ),

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OleksandrAi Update</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #ffffff;
+        }
+        .container { max-width: 800px; margin: 0 auto; padding: 40px 20px; }
+        .header { text-align: center; margin-bottom: 40px; }
+        .logo {
+            width: 120px; height: 120px; border-radius: 24px; margin: 0 auto 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 48px; font-weight: bold;
+            box-shadow: 0 20px 40px rgba(102, 126, 234, 0.3);
+        }
+        h1 {
+            font-size: 2.5rem; margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .subtitle { color: #a0a0a0; font-size: 1.1rem; }
+        .version-info {
+            background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px; padding: 30px; margin-bottom: 30px; backdrop-filter: blur(10px);
+        }
+        .version-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .version-number { font-size: 2rem; font-weight: bold; color: #667eea; }
+        .version-date { color: #a0a0a0; font-size: 0.9rem; }
+        .changelog { margin-bottom: 20px; }
+        .changelog h3 { margin-bottom: 15px; color: #ffffff; }
+        .changelog ul { list-style: none; padding: 0; }
+        .changelog li { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .changelog li::before { content: "✓"; color: #667eea; margin-right: 15px; font-weight: bold; }
+        .download-section { text-align: center; }
+        .download-btn {
+            display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; padding: 18px 40px; border-radius: 50px; text-decoration: none;
+            font-size: 1.1rem; font-weight: bold; box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s ease; border: none; cursor: pointer;
+        }
+        .download-btn:hover { transform: translateY(-3px); box-shadow: 0 15px 40px rgba(102, 126, 234, 0.5); }
+        .download-info { margin-top: 15px; color: #a0a0a0; font-size: 0.9rem; }
+        .language-selector { position: fixed; top: 20px; right: 20px; z-index: 1000; }
+        .language-btn {
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white; padding: 10px 20px; border-radius: 25px; cursor: pointer;
+            backdrop-filter: blur(10px);
+        }
+        .footer { text-align: center; margin-top: 50px; color: #a0a0a0; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="language-selector">
+        <button class="language-btn" onclick="toggleLanguage()">🌐 UA</button>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <div class="logo">OA</div>
+            <h1>OleksandrAi</h1>
+            <p class="subtitle" id="subtitle">Центр оновлень</p>
+        </div>
+
+        <div class="version-info">
+            <div class="version-header">
+                <div>
+                    <span id="version-label">Версія:</span>
+                    <span class="version-number" id="current-version">1.2.0</span>
+                </div>
+                <div class="version-date" id="release-date">28 червня 2026</div>
+            </div>
+
+            <div class="changelog">
+                <h3 id="changelog-title">Що нового:</h3>
+                <ul id="changelog-list">
+                    <li>Іконка тимчасового чату (капелюх і окуляри)</li>
+                    <li>Функції закріплення чату та порівняння моделей</li>
+                    <li>Покращена бічна панель з темними чатами</li>
+                    <li>Експорт даних у форматі JSON</li>
+                    <li>Розширення панелі промпта при написанні</li>
+                    <li>Покращений голосовий помічник (50% екрана)</li>
+                    <li>Вибір камери/галереї/файлів у тестах та learn режимі</li>
+                    <li>Перероблене меню конекторів</li>
+                    <li>Вибір режиму бічної панелі</li>
+                    <li>Виправлений вибір моделі (спливаюче меню зверху)</li>
+                </ul>
+            </div>
+
+            <div class="download-section">
+                <a href="#" class="download-btn" id="download-btn">
+                    <span id="download-text">Завантажити APK</span>
+                </a>
+                <p class="download-info" id="download-info">Розмір: ~45 MB</p>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p id="footer-text">© 2026 OleksandrAi. Всі права захищені.</p>
+        </div>
+    </div>
+
+    <script>
+        let currentLang = 'uk';
+        const translations = {
+            uk: {
+                subtitle: 'Центр оновлень',
+                versionLabel: 'Версія:',
+                changelogTitle: 'Що нового:',
+                downloadText: 'Завантажити APK',
+                downloadInfo: 'Розмір: ~45 MB',
+                footerText: '© 2026 OleksandrAi. Всі права захищені.',
+                langBtn: '🌐 UA'
+            },
+            en: {
+                subtitle: 'Update Center',
+                versionLabel: 'Version:',
+                changelogTitle: 'What\'s new:',
+                downloadText: 'Download APK',
+                downloadInfo: 'Size: ~45 MB',
+                footerText: '© 2026 OleksandrAi. All rights reserved.',
+                langBtn: '🌐 EN'
+            },
+            sk: {
+                subtitle: 'Centrum aktualizácií',
+                versionLabel: 'Verzia:',
+                changelogTitle: 'Čo nové:',
+                downloadText: 'Stiahnuť APK',
+                downloadInfo: 'Veľkosť: ~45 MB',
+                footerText: '© 2026 OleksandrAi. Všetky práva vyhradené.',
+                langBtn: '🌐 SK'
+            }
+        };
+
+        function toggleLanguage() {
+            const langs = ['uk', 'en', 'sk'];
+            const currentIndex = langs.indexOf(currentLang);
+            currentLang = langs[(currentIndex + 1) % langs.length];
+            updateLanguage();
+        }
+
+        function updateLanguage() {
+            const t = translations[currentLang];
+            if (t) {
+                const subtitleEl = document.getElementById('subtitle');
+                if (subtitleEl) subtitleEl.textContent = t.subtitle;
+                
+                const versionLabelEl = document.getElementById('version-label');
+                if (versionLabelEl) versionLabelEl.textContent = t.versionLabel;
+                
+                const changelogTitleEl = document.getElementById('changelog-title');
+                if (changelogTitleEl) changelogTitleEl.textContent = t.changelogTitle;
+                
+                const downloadTextEl = document.getElementById('download-text');
+                if (downloadTextEl) downloadTextEl.textContent = t.downloadText;
+                
+                const downloadInfoEl = document.getElementById('download-info');
+                if (downloadInfoEl) downloadInfoEl.textContent = t.downloadInfo;
+                
+                const footerTextEl = document.getElementById('footer-text');
+                if (footerTextEl) footerTextEl.textContent = t.footerText;
+                
+                const langBtnEl = document.querySelector('.language-btn');
+                if (langBtnEl) langBtnEl.textContent = t.langBtn;
+            }
+        }
+
+        async function loadVersionInfo() {
+            try {
+                const response = await fetch('version.json');
+                if (!response.ok) {
+                    throw new Error('Failed to fetch version.json');
+                }
+                const data = await response.json();
+                const t = translations[currentLang];
+                
+                document.getElementById('current-version').textContent = data.version;
+                document.getElementById('release-date').textContent = data.releaseDate;
+                
+                const changelogList = document.getElementById('changelog-list');
+                changelogList.innerHTML = '';
+                if (data.changelog && data.changelog[currentLang]) {
+                    data.changelog[currentLang].forEach(item => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        changelogList.appendChild(li);
+                    });
+                }
+
+                const downloadBtn = document.getElementById('download-btn');
+                downloadBtn.href = data.apkUrl;
+                document.getElementById('download-info').textContent = 
+                    `${t.downloadInfo.split(':')[0]}: ${data.apkSize}`;
+            } catch (error) {
+                console.error('Failed to load version info:', error);
+                // Use default values if JSON fails to load
+                document.getElementById('download-info').textContent = 
+                    `${translations[currentLang].downloadInfo}`;
+            }
+        }
+
+        loadVersionInfo();
+    </script>
+</body>
+</html>

@@ -81,3 +81,6 @@ final alexanderMessageStoreProvider =
     AsyncNotifierProvider<MessageStoreController, List<AppMessage>>(
       () => MessageStoreController('oa_alexander_history'),
     );
+
+final temporaryMessagesProvider = StateProvider<List<AppMessage>>((ref) => const []);
+

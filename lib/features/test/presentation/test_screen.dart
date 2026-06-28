@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -26,6 +27,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
 
   final promptController = TextEditingController();
   final speech = SpeechToText();
+  final imagePicker = ImagePicker();
   bool generating = false;
   bool promptMicListening = false;
   int promptMicSeconds = 0;
@@ -245,6 +247,55 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   }
 
   Future<void> _pickTestSources() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Додати джерело тестів')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.photo_on_rectangle),
+              title: const Text('Галерея'),
+              onTap: () => Navigator.of(context).pop('gallery'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.folder),
+              title: const Text('Файли'),
+              onTap: () => Navigator.of(context).pop('files'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera),
+              title: const Text('Камера'),
+              onTap: () => Navigator.of(context).pop('camera'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null) {
+      return;
+    }
+    if (action == 'files') {
+      await _pickFileSources();
+      return;
+    }
+    if (action == 'gallery') {
+      await _pickImageSource(ImageSource.gallery);
+      return;
+    }
+    if (action == 'camera') {
+      final source = await _pickCameraSource();
+      if (source == 'system') {
+        await _pickImageSource(ImageSource.camera);
+      } else if (source == 'app') {
+        await _openAppCamera();
+      }
+    }
+  }
+
+  Future<void> _pickFileSources() async {
     final result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       withData: true,
@@ -273,6 +324,119 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     if (parts.isEmpty) {
       return;
     }
+    _appendPromptParts(parts);
+  }
+
+  Future<String?> _pickCameraSource() {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Camera source')),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera),
+              title: const Text('System camera'),
+              onTap: () => Navigator.of(context).pop('system'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.center_focus_strong_rounded),
+              title: const Text('App camera'),
+              onTap: () => Navigator.of(context).pop('app'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAppCamera() async {
+    var useFrontCamera = false;
+    final capture = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) => FractionallySizedBox(
+            heightFactor: .5,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            useFrontCamera
+                                ? Icons.photo_camera_front_rounded
+                                : Icons.center_focus_strong_rounded,
+                            size: 48,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: 'Flip camera',
+                          onPressed: () => setSheetState(
+                            () => useFrontCamera = !useFrontCamera,
+                          ),
+                          icon: const Icon(Icons.flip_camera_android_rounded),
+                        ),
+                        const Spacer(),
+                        IconButton.filled(
+                          tooltip: 'Take photo',
+                          iconSize: 30,
+                          onPressed: () => Navigator.of(context).pop(true),
+                          icon: const Icon(CupertinoIcons.circle),
+                        ),
+                        const Spacer(),
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (capture == true) {
+      await _pickImageSource(
+        ImageSource.camera,
+        cameraDevice: useFrontCamera ? CameraDevice.front : CameraDevice.rear,
+      );
+    }
+  }
+
+  Future<void> _pickImageSource(
+    ImageSource source, {
+    CameraDevice cameraDevice = CameraDevice.rear,
+  }) async {
+    final picked = await imagePicker.pickImage(
+      source: source,
+      preferredCameraDevice: cameraDevice,
+    );
+    if (picked == null) {
+      return;
+    }
+    _appendPromptParts([
+      'Attached image source: ${picked.name}. Use it as study context if image analysis is available.',
+    ]);
+  }
+
+  void _appendPromptParts(List<String> parts) {
     final current = promptController.text.trimRight();
     promptController.text = current.isEmpty
         ? parts.join('\n\n')
@@ -715,7 +879,7 @@ class _TestPromptPanel extends StatelessWidget {
       valueListenable: controller,
       builder: (context, value, _) {
         final maxLines = _promptMaxLines(context, value.text);
-        final showFullscreen = value.text.trim().length > 300;
+        final showFullscreen = value.text.trim().length >= 300;
 
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
@@ -746,14 +910,14 @@ class _TestPromptPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.bottomCenter,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+                ),
                 child: TextField(
                   controller: controller,
                   minLines: 1,
-                  maxLines: maxLines,
+                  maxLines: null,
                   decoration: const InputDecoration.collapsed(
                     hintText: 'Про що створити тест?',
                   ),
