@@ -26,7 +26,7 @@ jobs:
     name: Build release APK
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     outputs:
       app_version: ${{ steps.metadata.outputs.app_version }}
       artifact_name: ${{ steps.metadata.outputs.artifact_name }}
@@ -116,6 +116,7 @@ jobs:
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: ${{ steps.metadata.outputs.artifact_name }}
           if-no-files-found: error
@@ -124,8 +125,19 @@ jobs:
             build/app/outputs/flutter-apk/sha1.txt
             build/app/outputs/flutter-apk/build-metadata.txt
 
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ steps.metadata.outputs.app_version }}-${{ github.run_number }}
+          name: OleksandrAi APK ${{ steps.metadata.outputs.app_version }} build ${{ github.run_number }}
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/sha1.txt
+            build/app/outputs/flutter-apk/build-metadata.txt
+
   release:
-    name: Publish GitHub Release
+    name: Publish GitHub Release (manual)
     needs: build-apk
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release }}
     runs-on: ubuntu-latest
