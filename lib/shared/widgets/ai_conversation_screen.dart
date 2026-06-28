@@ -418,8 +418,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   name: greetingName,
                   temporary: _isTemporarySession(sessionMode),
                   onToggleTemporary: widget.enableTemporaryChat
-                      ? () => _toggleSessionMode(sessionMode),
-                  : null,
+                      ? () => _toggleSessionMode(sessionMode)
+                      : null,
                 );
               }
 

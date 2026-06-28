@@ -20,7 +20,7 @@ jobs:
       with:
         channel: 'stable'
         cache: true
-        cache-key: 'flutter-oleksandrai-${{ os }}-${{ hashFiles('**/pubspec.lock') }}'
+        cache-key: 'flutter-oleksandrai-${{ runner.os }}-${{ hashFiles('**/pubspec.lock') }}'
         
     - name: Install dependencies
       run: flutter pub get

@@ -108,7 +108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _showUpdateDialog(String latestVersion, Map<String, dynamic> updateData) {
     final language = ref.read(appLanguageProvider);
-    final changelogKey = {'uk': 'uk', 'sk': 'sk'}.contains(language) ? language : 'en';
+    final changelogKey = {'uk': 'uk', 'sk': 'sk'}.containsKey(language) ? language : 'en';
     
     // Safely get changelog with fallback
     List<String> changelog = [];
