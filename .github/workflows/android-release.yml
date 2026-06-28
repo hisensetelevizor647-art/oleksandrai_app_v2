@@ -72,9 +72,6 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Sync web parity manifest
-        run: dart run tool/generate_web_parity_manifest.dart
-
       - name: Build release APK
         run: flutter build apk --release --no-pub
 
