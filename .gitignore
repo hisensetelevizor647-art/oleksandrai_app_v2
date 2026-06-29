@@ -56,4 +56,3 @@ lib/generated_plugin_registrant.dart
 
 # Update site files (these are separate deployment)
 oleksandrai_update_site/apks/
-oleksandrai_update_site/version.json

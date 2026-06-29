@@ -77,6 +77,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     final oauthConnectorId = (payload['oauthConnectorId'] ?? '')
         .toString()
         .trim();
+    final openVoicePanel = payload['openVoicePanel'] == true;
+    final startScreenshot = payload['startScreenshot'] == true;
+    if (openVoicePanel) {
+      ref.read(chatVoicePanelRequestProvider.notifier).state++;
+    }
+    if (startScreenshot) {
+      ref.read(chatScreenshotRequestProvider.notifier).state++;
+    }
     if (oauthToken.isNotEmpty && oauthConnectorId.isNotEmpty) {
       await setMcpConnectorToken(
         ref,
@@ -89,7 +97,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (!mounted) {
       return;
     }
-    context.go(route);
+    final normalizedRoute = route == AppMode.voice.route ? AppMode.chat.route : route;
+    context.go(normalizedRoute);
   }
 
   @override
@@ -286,7 +295,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
     final modelLabel = _selectedModeModelLabel();
     final scheme = Theme.of(context).colorScheme;
-    final sessionMode = ref.watch(chatSessionModeProvider);
     final chatState = ref.watch(chatThreadsProvider).value;
     final activeThread = chatState?.activeThread;
     final chatMessages =
@@ -298,6 +306,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         tempMessages.isEmpty &&
         ((activeThread?.messages.isEmpty ?? true) &&
             (activeThread?.preview.trim().isEmpty ?? true));
+    final activeChatHasMessages =
+        widget.mode == AppMode.chat && !activeChatIsEmpty;
     final canPickModel = widget.mode == AppMode.chat ||
         widget.mode == AppMode.code ||
         widget.mode == AppMode.images ||
@@ -360,69 +370,49 @@ class _AppShellState extends ConsumerState<AppShell> {
                   color: scheme.onSurfaceVariant,
                 ),
               ],
-              if (widget.mode == AppMode.chat && activeChatIsEmpty) ...[
-                const SizedBox(width: 8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: _startTemporaryChatFromTopBar,
-                    borderRadius: BorderRadius.circular(999),
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: _TemporaryChatGlyph(
-                        active: sessionMode == ChatSessionMode.temporary,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
       ),
       actions: [
         if (widget.mode == AppMode.chat) ...[
-          if (activeChatIsEmpty)
-            IconButton(
-              tooltip: 'Temporary chat',
-              onPressed: _startTemporaryChatFromTopBar,
-              icon: _TemporaryChatGlyph(
-                active: sessionMode == ChatSessionMode.temporary,
-                size: 28,
-              ),
-            ),
           IconButton(
             tooltip: 'Widgets',
             onPressed: () => context.go(AppMode.widgets.route),
             icon: const Icon(CupertinoIcons.square_grid_2x2, size: 25),
           ),
-        ],
-        if (widget.mode == AppMode.chat)
-          PopupMenuButton<String>(
-            tooltip: 'Chat actions',
-            icon: const Icon(CupertinoIcons.ellipsis_circle, size: 26),
-            onSelected: _handleChatMoreAction,
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: 'pin_home',
-                child: Text('Pin active chat to home'),
-              ),
-              PopupMenuItem(
-                value: 'compare',
-                child: Text('Compare two models'),
-              ),
-              PopupMenuItem(
-                value: 'jump',
-                child: Text('Jump to saved point'),
-              ),
-            ],
+          IconButton(
+            tooltip: 'New chat',
+            onPressed: () => _handleNewChat(context),
+            icon: const Icon(CupertinoIcons.square_pencil, size: 27),
           ),
-        IconButton(
-          tooltip: 'New chat',
-          onPressed: () => _handleNewChat(context),
-          icon: const Icon(CupertinoIcons.square_pencil, size: 27),
-        ),
+          if (activeChatHasMessages)
+            PopupMenuButton<String>(
+              tooltip: 'Chat actions',
+              icon: const Icon(CupertinoIcons.ellipsis_circle, size: 26),
+              onSelected: _handleChatMoreAction,
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'pin_home',
+                  child: Text('Pin active chat to home'),
+                ),
+                PopupMenuItem(
+                  value: 'compare',
+                  child: Text('Compare two models'),
+                ),
+                PopupMenuItem(
+                  value: 'jump',
+                  child: Text('Jump to saved point'),
+                ),
+              ],
+            ),
+        ],
+        if (widget.mode != AppMode.chat)
+          IconButton(
+            tooltip: 'New chat',
+            onPressed: () => _handleNewChat(context),
+            icon: const Icon(CupertinoIcons.square_pencil, size: 27),
+          ),
         if (widget.mode == AppMode.learn)
           PopupMenuButton<String>(
             tooltip: 'Learn actions',

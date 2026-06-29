@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:file_picker/file_picker.dart';
@@ -174,6 +175,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   String? autoRouteSummary;
   int observedCompareRequestCounter = 0;
   int observedTimelineJumpRequestCounter = 0;
+  int observedVoicePanelRequestCounter = 0;
+  int observedScreenshotRequestCounter = 0;
 
   @override
   void initState() {
@@ -382,6 +385,30 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         });
       }
     }
+    final voicePanelRequestCounter = ref.watch(chatVoicePanelRequestProvider);
+    if (voicePanelRequestCounter != observedVoicePanelRequestCounter) {
+      observedVoicePanelRequestCounter = voicePanelRequestCounter;
+      if (voicePanelRequestCounter > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) {
+            return;
+          }
+          setState(() => voicePanelOpen = true);
+        });
+      }
+    }
+    final screenshotRequestCounter = ref.watch(chatScreenshotRequestProvider);
+    if (screenshotRequestCounter != observedScreenshotRequestCounter) {
+      observedScreenshotRequestCounter = screenshotRequestCounter;
+      if (screenshotRequestCounter > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) {
+            return;
+          }
+          unawaited(_toggleVoiceScreenLive());
+        });
+      }
+    }
 
     final actionState = _resolveActionState();
     final navBottomInset = MediaQuery.of(context).viewPadding.bottom;
@@ -417,6 +444,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 return _GeminiEmptyState(
                   name: greetingName,
                   temporary: _isTemporarySession(sessionMode),
+                  hint: widget.emptyHint,
+                  templates: templates,
+                  onTemplateTap: _applyTemplate,
+                  sending: sending,
                   onToggleTemporary: widget.enableTemporaryChat
                       ? () => _toggleSessionMode(sessionMode)
                       : null,
@@ -1466,8 +1497,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
     final file = mode == 'app'
-        ? await _captureWithAppCameraSheet()
-        : await imagePicker.pickImage(source: ImageSource.camera);
+        ? await _captureWithAppCamera()
+        : await _pickImageFromSystemCamera();
     if (file == null) {
       return;
     }
@@ -1481,6 +1512,32 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       ),
     ];
     setState(() => attachments = next);
+  }
+
+  Future<XFile?> _pickImageFromSystemCamera() async {
+    final status = await Permission.camera.request();
+    if (!status.isGranted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Camera permission is required.')),
+        );
+      }
+      return null;
+    }
+    return imagePicker.pickImage(source: ImageSource.camera);
+  }
+
+  Future<XFile?> _captureWithAppCamera() async {
+    final status = await Permission.camera.request();
+    if (!status.isGranted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Camera permission is required.')),
+        );
+      }
+      return null;
+    }
+    return _openAppCameraSheet();
   }
 
   Future<String?> _chooseCameraMode() async {
@@ -1509,79 +1566,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     );
   }
 
-  Future<XFile?> _captureWithAppCameraSheet() async {
-    var useFrontCamera = false;
-    final shouldCapture = await showModalBottomSheet<bool>(
+  Future<XFile?> _openAppCameraSheet() {
+    return showModalBottomSheet<XFile?>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final scheme = Theme.of(context).colorScheme;
-            return FractionallySizedBox(
-              heightFactor: .5,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: scheme.outlineVariant),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              useFrontCamera
-                                  ? Icons.photo_camera_front_rounded
-                                  : Icons.center_focus_strong_rounded,
-                              size: 48,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          IconButton.filledTonal(
-                            tooltip: 'Flip camera',
-                            onPressed: () => setSheetState(
-                              () => useFrontCamera = !useFrontCamera,
-                            ),
-                            icon: const Icon(Icons.flip_camera_android_rounded),
-                          ),
-                          const Spacer(),
-                          IconButton.filled(
-                            tooltip: 'Take photo',
-                            iconSize: 30,
-                            onPressed: () => Navigator.of(context).pop(true),
-                            icon: const Icon(CupertinoIcons.circle),
-                          ),
-                          const Spacer(),
-                          const SizedBox(width: 48),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-    if (shouldCapture != true) {
-      return null;
-    }
-    return imagePicker.pickImage(
-      source: ImageSource.camera,
-      preferredCameraDevice: useFrontCamera
-          ? CameraDevice.front
-          : CameraDevice.rear,
+      builder: (context) => const _InlineAppCameraSheet(),
     );
   }
 
@@ -3200,6 +3191,25 @@ class _ComposerPanel extends StatelessWidget {
                     },
               color: scheme.primaryContainer.withValues(alpha: 0.36),
             ),
+          if (templates.isNotEmpty && textLength <= 320) ...[
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: templates.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final template = templates[index];
+                  return ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(template, style: const TextStyle(fontSize: 12)),
+                    onPressed: sending ? null : () => onTemplateTap(template),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           if (attachments.isNotEmpty) ...[
             SizedBox(
               height: 46,
@@ -3374,7 +3384,7 @@ class _ChatVoicePanel extends StatelessWidget {
                 child: _VoicePanelButton(
                   active: cameraLive,
                   icon: CupertinoIcons.camera,
-                  label: 'Camera online',
+                  label: 'Camera attached',
                   onPressed: onCameraTap,
                 ),
               ),
@@ -3383,7 +3393,7 @@ class _ChatVoicePanel extends StatelessWidget {
                 child: _VoicePanelButton(
                   active: screenLive,
                   icon: CupertinoIcons.rectangle_on_rectangle,
-                  label: 'Screen live',
+                  label: 'Screen captured',
                   onPressed: onScreenTap,
                 ),
               ),
@@ -4004,11 +4014,19 @@ class _GeminiEmptyState extends StatelessWidget {
   const _GeminiEmptyState({
     required this.name,
     required this.temporary,
+    this.hint,
+    this.templates = const <String>[],
+    this.onTemplateTap,
+    this.sending = false,
     this.onToggleTemporary,
   });
 
   final String name;
   final bool temporary;
+  final String? hint;
+  final List<String> templates;
+  final ValueChanged<String>? onTemplateTap;
+  final bool sending;
   final VoidCallback? onToggleTemporary;
 
   @override
@@ -4037,12 +4055,38 @@ class _GeminiEmptyState extends StatelessWidget {
             const SizedBox(height: 22),
             Text(
               greeting,
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: scheme.onSurface.withValues(alpha: .86),
                 fontSize: titleSize,
                 height: 1.18,
               ),
             ),
+            if ((hint ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                hint!.trim(),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+            if (templates.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final template in templates.take(4))
+                    ActionChip(
+                      label: Text(template),
+                      onPressed: sending ? null : () => onTemplateTap?.call(template),
+                    ),
+                ],
+              ),
+            ],
             if (onToggleTemporary != null) ...[
               const SizedBox(height: 24),
               Material(
@@ -4170,5 +4214,178 @@ class _TemporaryChatGlyphPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TemporaryChatGlyphPainter oldDelegate) {
     return oldDelegate.color != color;
+  }
+}
+
+class _InlineAppCameraSheet extends StatefulWidget {
+  const _InlineAppCameraSheet();
+
+  @override
+  State<_InlineAppCameraSheet> createState() => _InlineAppCameraSheetState();
+}
+
+class _InlineAppCameraSheetState extends State<_InlineAppCameraSheet> {
+  CameraController? _controller;
+  List<CameraDescription> _cameras = const [];
+  int _cameraIndex = 0;
+  bool _initializing = true;
+  bool _capturing = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initCamera();
+  }
+
+  Future<void> _initCamera({int? cameraIndex}) async {
+    setState(() {
+      _initializing = true;
+      _error = null;
+    });
+    await _controller?.dispose();
+    _controller = null;
+    try {
+      _cameras = await availableCameras();
+      if (_cameras.isEmpty) {
+        throw CameraException('no_camera', 'No cameras found');
+      }
+      final index = (cameraIndex ?? _cameraIndex).clamp(0, _cameras.length - 1);
+      final controller = CameraController(
+        _cameras[index],
+        ResolutionPreset.high,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _cameraIndex = index;
+        _controller = controller;
+        _initializing = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.toString();
+        _initializing = false;
+      });
+    }
+  }
+
+  Future<void> _flipCamera() async {
+    if (_cameras.length < 2) {
+      return;
+    }
+    await _initCamera(cameraIndex: (_cameraIndex + 1) % _cameras.length);
+  }
+
+  Future<void> _capture() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized || _capturing) {
+      return;
+    }
+    setState(() => _capturing = true);
+    try {
+      final file = await controller.takePicture();
+      if (mounted) {
+        Navigator.of(context).pop(file);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not capture photo: $error')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _capturing = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final height = MediaQuery.sizeOf(context).height * 0.72;
+    return SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: ColoredBox(
+                  color: scheme.surfaceContainerHighest,
+                  child: _buildPreview(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Flip camera',
+                  onPressed:
+                      _cameras.length < 2 || _initializing ? null : _flipCamera,
+                  icon: const Icon(Icons.cameraswitch_rounded),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: _initializing || _capturing || _controller == null
+                      ? null
+                      : _capture,
+                  child: _capturing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Take photo'),
+                ),
+                const Spacer(),
+                IconButton.filledTonal(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(CupertinoIcons.xmark),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreview() {
+    if (_initializing) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Camera unavailable.\n$_error', textAlign: TextAlign.center),
+        ),
+      );
+    }
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return CameraPreview(controller);
   }
 }

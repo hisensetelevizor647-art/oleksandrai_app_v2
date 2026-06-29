@@ -373,6 +373,8 @@ final chatImageGenerationModeProvider = StateProvider<bool>((ref) => false);
 final autoTaskRoutingEnabledProvider = StateProvider<bool>((ref) => true);
 final chatCompareRequestCounterProvider = StateProvider<int>((ref) => 0);
 final chatTimelineJumpRequestCounterProvider = StateProvider<int>((ref) => 0);
+final chatVoicePanelRequestProvider = StateProvider<int>((ref) => 0);
+final chatScreenshotRequestProvider = StateProvider<int>((ref) => 0);
 
 Future<void> persistAccent(WidgetRef ref) async {
   final storage = ref.read(appStorageProvider);

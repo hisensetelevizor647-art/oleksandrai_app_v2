@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,7 +15,6 @@ import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/test/presentation/test_screen.dart';
 import '../../features/translator/presentation/translator_screen.dart';
-import '../../features/voice/presentation/voice_screen.dart';
 import '../../features/widgets/presentation/widgets_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -83,23 +81,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppMode.voice.route,
-        pageBuilder: (context, state) => CustomTransitionPage<void>(
-          key: state.pageKey,
-          opaque: false,
-          barrierColor: Colors.black54,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return SlideTransition(
-              position: animation.drive(
-                Tween<Offset>(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).chain(CurveTween(curve: Curves.easeOutCubic)),
-              ),
-              child: child,
-            );
-          },
-          child: const VoiceScreen(),
-        ),
+        redirect: (context, state) => AppMode.chat.route,
       ),
       GoRoute(
         path: AppMode.alexander.route,
