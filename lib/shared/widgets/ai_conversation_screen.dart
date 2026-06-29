@@ -536,280 +536,254 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       );
     }
 
-    final screen = Stack(
-      fit: StackFit.expand,
-      children: [
-        Column(
-          children: [
-            Expanded(
-              child: messagesAsync.when(
-            data: (_) {
-              final displayMessages = [...activeMessages];
-              if (sending) {
-                displayMessages.add(
-                  AppMessage(
-                    id: '__thinking__',
-                    role: 'assistant',
-                    content: 'Thinking... ${thinkingSeconds}s',
-                    timestamp: DateTime.now(),
-                  ),
-                );
-              }
+    Widget buildChatBody() {
+      if (messagesAsync.hasError && activeMessages.isEmpty) {
+        return Center(
+          child: Text('Error loading messages: ${messagesAsync.error}'),
+        );
+      }
 
-              if (displayMessages.isEmpty) {
-                return _GeminiEmptyState(
-                  name: greetingName,
-                  temporary: _isTemporarySession(sessionMode),
-                  hint: widget.emptyHint,
-                  templates: templates,
-                  onTemplateTap: _applyTemplate,
-                  sending: sending,
-                  onToggleTemporary: widget.enableTemporaryChat
-                      ? () => _toggleSessionMode(sessionMode)
-                      : null,
-                );
-              }
+      final displayMessages = [...activeMessages];
+      if (sending) {
+        displayMessages.add(
+          AppMessage(
+            id: '__thinking__',
+            role: 'assistant',
+            content: 'Thinking... ${thinkingSeconds}s',
+            timestamp: DateTime.now(),
+          ),
+        );
+      }
 
-              return Stack(
-                children: [
-                  ListView.builder(
-                    controller: scrollController,
-                    padding: EdgeInsets.all(
-                      isMobile ? 18 : (compactMode ? 12 : 16),
-                    ),
-                    itemCount: displayMessages.length,
-                    itemBuilder: (context, index) {
-                      final message = displayMessages[index];
-                      final isThinkingMessage = message.id == '__thinking__';
-                      final isUser = message.role == 'user';
-                      final isRegenerating =
-                          regeneratingAssistantId == message.id && sending;
-                      final showTimelineControl =
-                          isUser &&
-                          !_isTemporarySession(sessionMode) &&
-                          activeThreadId.isNotEmpty;
-                      final isTimelinePoint = requestPointIds.contains(
-                        message.id,
-                      );
-                      final isCurrentResume =
-                          currentResumePointId == message.id;
-                      final showSnapshotControl =
-                          !isUser &&
-                          !_isTemporarySession(sessionMode) &&
-                          activeThreadId.isNotEmpty;
-                      final isSnapshotPoint = snapshotPointIds.contains(
-                        message.id,
-                      );
-                      final isCurrentSnapshot =
-                          currentSnapshotPointId == message.id;
-                      return _MessageCard(
-                        message: message,
-                        isUser: isUser,
-                        isThinkingIndicator: isThinkingMessage,
-                        compactMode: compactMode,
-                        assistantMode: assistantMode,
-                        isBusy: isRegenerating,
-                        onCopy: () => _copyMessage(message.content),
-                        onDownloadImage: _downloadGeneratedImage,
-                        showCompareControl: !isUser && !isThinkingMessage,
-                        compareModeEnabled: compareModeEnabled,
-                        compareModelLabel: compareProfileLabel,
-                        onCompareTap: !isUser
-                            ? () => _openCompareModelPicker()
-                            : null,
-                        onEdit: isUser ? () => _editUserMessage(message) : null,
-                        onRegenerate: !isUser
-                            ? () => _regenerateFromAssistant(
-                                index,
-                                List<AppMessage>.from(activeMessages),
-                                sessionMode,
-                              )
-                            : null,
-                        showResumeControl: showTimelineControl,
-                        isResumePoint: isTimelinePoint,
-                        isCurrentResumePoint: isCurrentResume,
-                        onResumePointTap: showTimelineControl
-                            ? () => _setResumePoint(
-                                threadId: activeThreadId,
-                                messageId: message.id,
-                              )
-                            : null,
-                        showSnapshotControl: showSnapshotControl,
-                        isSnapshotPoint: isSnapshotPoint,
-                        isCurrentSnapshotPoint: isCurrentSnapshot,
-                        onSnapshotPointTap: showSnapshotControl
-                            ? () => _setSnapshotPoint(
-                                threadId: activeThreadId,
-                                messageId: message.id,
-                              )
-                            : null,
-                      );
-                    },
-                  ),
-                  if (jumpPointId != null)
-                    Positioned(
-                      right: 4,
-                      top: 0,
-                      bottom: 0,
-                      child: Center(
-                        child: _TimelineJumpHandle(
-                          onPressed: () => _jumpToMessage(
-                            messageId: jumpPointId,
-                            inMessages: activeMessages,
-                          ),
-                          active: currentSnapshotPointId != null,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) =>
-                Center(child: Text('Error loading messages: $error')),
-              ),
-            ),
-            if (!voicePanelOpen) ...[
-              const SizedBox(height: 4),
-              if (compareModeEnabled && !imageModeEnabled)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primaryContainer
-                          .withValues(alpha: 0.45),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Compare mode: $safeModelId vs $compareProfileLabel',
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            setState(() => compareModeEnabled = false);
-                          },
-                          child: const Text('Close'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (widget.allowImageGenerationInChat && imageModeEnabled)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .tertiaryContainer
-                          .withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text('Image generation in chat is enabled'),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => imageModeEnabled = false),
-                          child: const Text('Close'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (searchModeEnabled)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primaryContainer
-                          .withValues(alpha: 0.38),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(CupertinoIcons.search, size: 18),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text('Search mode: facts with source links'),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => searchModeEnabled = false),
-                          child: const Text('Close'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              buildComposerSection(),
-            ],
-          ],
-        ),
-        if (voicePanelOpen)
-          Positioned.fill(
-            child: Column(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _closeVoicePanel,
-                    child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.28),
-                    ),
-                  ),
-                ),
-                Material(
-                  elevation: 12,
-                  color: scheme.surfaceContainerLowest,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: SizedBox(
-                    height: screenHeight * 0.5,
-                    child: _ChatVoicePanel(
-                      listening: inlineMicListening,
-                      seconds: inlineMicSeconds,
-                      cameraLive: voiceCameraLive,
-                      screenLive: voiceScreenLive,
-                      draftText: inputController.text.trim(),
-                      lastAssistantPreview: lastAssistantPreview,
-                      onClose: _closeVoicePanel,
-                      onMicTap: _toggleInlineMic,
-                      onCameraTap: _toggleVoiceCameraLive,
-                      onScreenTap: _toggleVoiceScreenLive,
-                      onSendTap: () => _handlePrimaryAction(_resolveActionState()),
-                    ),
-                  ),
-                ),
-              ],
+      if (displayMessages.isEmpty) {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+            child: _GeminiEmptyState(
+              name: greetingName,
+              temporary: _isTemporarySession(sessionMode),
+              hint: widget.emptyHint,
+              templates: templates,
+              onTemplateTap: _applyTemplate,
+              sending: sending,
+              onToggleTemporary: widget.enableTemporaryChat
+                  ? () => _toggleSessionMode(sessionMode)
+                  : null,
             ),
           ),
+        );
+      }
+
+      return Stack(
+        children: [
+          ListView.builder(
+            controller: scrollController,
+            padding: EdgeInsets.all(
+              isMobile ? 18 : (compactMode ? 12 : 16),
+            ),
+            itemCount: displayMessages.length,
+            itemBuilder: (context, index) {
+              final message = displayMessages[index];
+              final isThinkingMessage = message.id == '__thinking__';
+              final isUser = message.role == 'user';
+              final isRegenerating =
+                  regeneratingAssistantId == message.id && sending;
+              final showTimelineControl =
+                  isUser &&
+                  !_isTemporarySession(sessionMode) &&
+                  activeThreadId.isNotEmpty;
+              final isTimelinePoint = requestPointIds.contains(message.id);
+              final isCurrentResume = currentResumePointId == message.id;
+              final showSnapshotControl =
+                  !isUser &&
+                  !_isTemporarySession(sessionMode) &&
+                  activeThreadId.isNotEmpty;
+              final isSnapshotPoint = snapshotPointIds.contains(message.id);
+              final isCurrentSnapshot = currentSnapshotPointId == message.id;
+              return _MessageCard(
+                message: message,
+                isUser: isUser,
+                isThinkingIndicator: isThinkingMessage,
+                compactMode: compactMode,
+                assistantMode: assistantMode,
+                isBusy: isRegenerating,
+                onCopy: () => _copyMessage(message.content),
+                onDownloadImage: _downloadGeneratedImage,
+                showCompareControl: !isUser && !isThinkingMessage,
+                compareModeEnabled: compareModeEnabled,
+                compareModelLabel: compareProfileLabel,
+                onCompareTap: !isUser ? () => _openCompareModelPicker() : null,
+                onEdit: isUser ? () => _editUserMessage(message) : null,
+                onRegenerate: !isUser
+                    ? () => _regenerateFromAssistant(
+                        index,
+                        List<AppMessage>.from(activeMessages),
+                        sessionMode,
+                      )
+                    : null,
+                showResumeControl: showTimelineControl,
+                isResumePoint: isTimelinePoint,
+                isCurrentResumePoint: isCurrentResume,
+                onResumePointTap: showTimelineControl
+                    ? () => _setResumePoint(
+                        threadId: activeThreadId,
+                        messageId: message.id,
+                      )
+                    : null,
+                showSnapshotControl: showSnapshotControl,
+                isSnapshotPoint: isSnapshotPoint,
+                isCurrentSnapshotPoint: isCurrentSnapshot,
+                onSnapshotPointTap: showSnapshotControl
+                    ? () => _setSnapshotPoint(
+                        threadId: activeThreadId,
+                        messageId: message.id,
+                      )
+                    : null,
+              );
+            },
+          ),
+          if (jumpPointId != null)
+            Positioned(
+              right: 4,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: _TimelineJumpHandle(
+                  onPressed: () => _jumpToMessage(
+                    messageId: jumpPointId,
+                    inMessages: activeMessages,
+                  ),
+                  active: currentSnapshotPointId != null,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    final screen = Column(
+      children: [
+        Expanded(child: buildChatBody()),
+        if (voicePanelOpen)
+          Material(
+            elevation: 10,
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              height: screenHeight * 0.5,
+              child: _ChatVoicePanel(
+                listening: inlineMicListening,
+                seconds: inlineMicSeconds,
+                cameraLive: voiceCameraLive,
+                screenLive: voiceScreenLive,
+                draftText: inputController.text.trim(),
+                lastAssistantPreview: lastAssistantPreview,
+                onClose: _closeVoicePanel,
+                onMicTap: _toggleInlineMic,
+                onCameraTap: _toggleVoiceCameraLive,
+                onScreenTap: _toggleVoiceScreenLive,
+                onSendTap: () => _handlePrimaryAction(_resolveActionState()),
+              ),
+            ),
+          )
+        else ...[
+          const SizedBox(height: 4),
+          if (compareModeEnabled && !imageModeEnabled)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.45),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Compare mode: $safeModelId vs $compareProfileLabel',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setState(() => compareModeEnabled = false);
+                      },
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (widget.allowImageGenerationInChat && imageModeEnabled)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .tertiaryContainer
+                      .withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Image generation in chat is enabled'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => imageModeEnabled = false),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (searchModeEnabled)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.38),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(CupertinoIcons.search, size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('Search mode: facts with source links'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => searchModeEnabled = false),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          buildComposerSection(),
+        ],
       ],
     );
 
@@ -4148,10 +4122,9 @@ class _GeminiEmptyState extends StatelessWidget {
     final titleSize = width < 390 ? 26.0 : 30.0;
     final greeting = _greetingFor(name, temporary: temporary);
 
-    return Align(
-      alignment: const Alignment(0, .08),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
