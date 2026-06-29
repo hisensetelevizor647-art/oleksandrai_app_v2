@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -38,8 +39,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void initState() {
     super.initState();
     _loadCustomInstruction();
-    _loadVersionInfo();
-    _checkForUpdates();
+    unawaited(_bootstrapUpdateCheck());
+  }
+
+  Future<void> _bootstrapUpdateCheck() async {
+    await _loadVersionInfo();
+    if (!mounted) {
+      return;
+    }
+    await _checkForUpdates(force: false);
   }
 
   @override
@@ -67,37 +75,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
-  Future<void> _checkForUpdates() async {
+  Future<void> _checkForUpdates({bool force = false}) async {
+    if (checkingForUpdates || currentVersionCode <= 0) {
+      return;
+    }
+
+    final storage = ref.read(appStorageProvider);
+    if (!force) {
+      final lastCheckRaw = await storage.getString(WebStorageKeys.lastUpdateCheck);
+      final lastCheck = DateTime.tryParse(lastCheckRaw ?? '');
+      if (lastCheck != null &&
+          DateTime.now().difference(lastCheck) < const Duration(hours: 24)) {
+        return;
+      }
+    }
+
     setState(() => checkingForUpdates = true);
     
     try {
       final dio = Dio();
-      final response = await dio.get('https://appoaiupdate.netlify.app/version.json');
+      final response = await dio.get(
+        'https://appoaiupdate.netlify.app/version.json',
+        options: Options(
+          receiveTimeout: const Duration(seconds: 12),
+          sendTimeout: const Duration(seconds: 12),
+        ),
+      );
       
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
         final data = response.data as Map<String, dynamic>;
-        final latestVersionCode = int.tryParse(data['versionCode']?.toString() ?? '0') ?? 0;
+        final latestVersionCode =
+            int.tryParse(data['versionCode']?.toString() ?? '0') ?? 0;
         final latestVersion = data['version']?.toString() ?? '1.0.0';
         
-        final lastCheck = await ref.read(appStorageProvider).getString(WebStorageKeys.lastUpdateCheck);
-        final dismissedVersion = await ref.read(appStorageProvider).getString(WebStorageKeys.dismissedUpdateVersion);
+        final dismissedVersion =
+            await storage.getString(WebStorageKeys.dismissedUpdateVersion);
         
-        if (latestVersionCode > currentVersionCode && dismissedVersion != latestVersion) {
+        if (latestVersionCode > currentVersionCode &&
+            dismissedVersion != latestVersion) {
           setState(() => updateAvailableVersion = latestVersion);
           
           if (!updateDialogShown) {
             setState(() => updateDialogShown = true);
             _showUpdateDialog(latestVersion, data);
           }
+        } else if (mounted) {
+          setState(() => updateAvailableVersion = null);
         }
         
-        await ref.read(appStorageProvider).setString(
+        await storage.setString(
           WebStorageKeys.lastUpdateCheck,
           DateTime.now().toIso8601String(),
         );
       }
     } catch (e) {
-      print('Error checking for updates: $e');
       // Silently fail - don't show error to user
     } finally {
       if (mounted) {
@@ -368,7 +399,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const Center(child: CircularProgressIndicator())
                 else
                   FilledButton.icon(
-                    onPressed: _checkForUpdates,
+                    onPressed: () => _checkForUpdates(force: true),
                     icon: const Icon(CupertinoIcons.refresh),
                     label: const Text('Перевірити оновлення'),
                   ),

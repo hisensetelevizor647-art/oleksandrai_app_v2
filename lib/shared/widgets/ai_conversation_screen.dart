@@ -422,11 +422,127 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final adaptiveComposerBottomPadding = isGestureNavigation
         ? (compactMode ? 8.0 : 10.0)
         : (compactMode ? 6.0 : 8.0);
+    final scheme = Theme.of(context).colorScheme;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final lastAssistantPreview = activeMessages.reversed
+        .where((message) => message.role == 'assistant')
+        .map((message) => message.content.trim())
+        .firstWhere((content) => content.isNotEmpty, orElse: () => '');
 
-    final screen = Column(
+    Widget buildComposerSection() {
+      return SafeArea(
+        left: false,
+        top: false,
+        right: false,
+        bottom: true,
+        maintainBottomViewPadding: true,
+        minimum: EdgeInsets.only(bottom: adaptiveSafeAreaBottomPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                isMobile ? 18 : 12,
+                isMobile ? 6 : 8,
+                isMobile ? 18 : 12,
+                adaptiveComposerBottomPadding,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest.withValues(
+                      alpha: isMobile ? 0.98 : 0.82,
+                    ),
+                    borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(
+                        alpha: isMobile ? 0.12 : 0.88,
+                      ),
+                    ),
+                  ),
+                  child: _ComposerPanel(
+                    compactMode: compactMode,
+                    sending: sending,
+                    attachments: attachments,
+                    editingMessageId: editingMessageId,
+                    inputController: inputController,
+                    inputFocusNode: inputFocusNode,
+                    actionState: actionState,
+                    onPickAttachments: _showAttachmentPicker,
+                    onRemoveAttachment: _removeAttachment,
+                    onCancelEdit: () {
+                      setState(() => editingMessageId = null);
+                      inputController.clear();
+                    },
+                    onActionPressed: () {
+                      if (actionState == PromptActionState.mic) {
+                        setState(() => voicePanelOpen = true);
+                        if (!inlineMicListening) {
+                          return _toggleInlineMic();
+                        }
+                        return Future<void>.value();
+                      }
+                      return _handlePrimaryAction(actionState);
+                    },
+                    onMicPressed: _toggleInlineMic,
+                    enableLearnShortcut: widget.enableLearnShortcut,
+                    inlineMicListening: inlineMicListening,
+                    inlineMicSeconds: inlineMicSeconds,
+                    templates: templates,
+                    onTemplateTap: _applyTemplate,
+                    onExpandEditor: _showFullscreenEditor,
+                    showVoiceShortcut: widget.enableTemporaryChat,
+                    activeConnectorName: activeConnector?.name,
+                    onClearActiveConnector: () =>
+                        setActiveMcpConnector(ref, null),
+                  ),
+                ),
+              ),
+            ),
+            if (!isMobile)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: Center(
+                  child: Text.rich(
+                    TextSpan(
+                      style: Theme.of(context).textTheme.labelSmall,
+                      children: [
+                        const TextSpan(
+                          text:
+                              '\u0428\u0406 \u043c\u043e\u0436\u0435 \u043f\u043e\u043c\u0438\u043b\u044f\u0442\u0438\u0441\u044c. ',
+                        ),
+                        TextSpan(
+                          text:
+                              '\u041f\u043e\u043b\u0456\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0456\u0434\u0435\u043d\u0446\u0456\u0439\u043d\u043e\u0441\u0442\u0456.',
+                          style: TextStyle(color: scheme.primary),
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () {
+                              _showPrivacyPolicyDialog(
+                                requireAcceptance: false,
+                                appLanguage: appLanguage,
+                              );
+                            },
+                        ),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final screen = Stack(
+      fit: StackFit.expand,
       children: [
-        Expanded(
-          child: messagesAsync.when(
+        Column(
+          children: [
+            Expanded(
+              child: messagesAsync.when(
             data: (_) {
               final displayMessages = [...activeMessages];
               if (sending) {
@@ -551,208 +667,149 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) =>
                 Center(child: Text('Error loading messages: $error')),
-          ),
-        ),
-        const SizedBox(height: 4),
-        if (compareModeEnabled && !imageModeEnabled)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                color: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withValues(alpha: 0.45),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Compare mode: $safeModelId vs $compareProfileLabel',
+            ),
+            if (!voicePanelOpen) ...[
+              const SizedBox(height: 4),
+              if (compareModeEnabled && !imageModeEnabled)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
+                          .withValues(alpha: 0.45),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Compare mode: $safeModelId vs $compareProfileLabel',
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() => compareModeEnabled = false);
+                          },
+                          child: const Text('Close'),
+                        ),
+                      ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() => compareModeEnabled = false);
-                    },
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (widget.allowImageGenerationInChat && imageModeEnabled)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.tertiaryContainer.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text('Image generation in chat is enabled'),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() => imageModeEnabled = false),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (searchModeEnabled)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withValues(alpha: 0.38),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
-                children: [
-                  const Icon(CupertinoIcons.search, size: 18),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text('Search mode: facts with source links'),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() => searchModeEnabled = false),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        SafeArea(
-          left: false,
-          top: false,
-          right: false,
-          bottom: true,
-          maintainBottomViewPadding: true,
-          minimum: EdgeInsets.only(bottom: adaptiveSafeAreaBottomPadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  isMobile ? 18 : 12,
-                  isMobile ? 6 : 8,
-                  isMobile ? 18 : 12,
-                  adaptiveComposerBottomPadding,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
-                  child: DecoratedBox(
+              if (widget.allowImageGenerationInChat && imageModeEnabled)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: Theme.of(context)
                           .colorScheme
-                          .surfaceContainerLowest
-                          .withValues(alpha: isMobile ? 0.98 : 0.82),
-                      borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant
-                            .withValues(alpha: isMobile ? 0.12 : 0.88),
-                      ),
+                          .tertiaryContainer
+                          .withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                    child: voicePanelOpen
-                        ? _ChatVoicePanel(
-                            listening: inlineMicListening,
-                            seconds: inlineMicSeconds,
-                            cameraLive: voiceCameraLive,
-                            screenLive: voiceScreenLive,
-                            onClose: _closeVoicePanel,
-                            onMicTap: _toggleInlineMic,
-                            onCameraTap: _toggleVoiceCameraLive,
-                            onScreenTap: _toggleVoiceScreenLive,
-                            onSendTap: () => _handlePrimaryAction(_resolveActionState()),
-                          )
-                        : _ComposerPanel(
-                            compactMode: compactMode,
-                            sending: sending,
-                            attachments: attachments,
-                            editingMessageId: editingMessageId,
-                            inputController: inputController,
-                            inputFocusNode: inputFocusNode,
-                            actionState: actionState,
-                            onPickAttachments: _showAttachmentPicker,
-                            onRemoveAttachment: _removeAttachment,
-                            onCancelEdit: () {
-                              setState(() => editingMessageId = null);
-                              inputController.clear();
-                            },
-                            onActionPressed: () {
-                              if (actionState == PromptActionState.mic) {
-                                setState(() => voicePanelOpen = true);
-                                if (!inlineMicListening) {
-                                  return _toggleInlineMic();
-                                }
-                                return Future<void>.value();
-                              }
-                              return _handlePrimaryAction(actionState);
-                            },
-                            onMicPressed: _toggleInlineMic,
-                            enableLearnShortcut: widget.enableLearnShortcut,
-                            inlineMicListening: inlineMicListening,
-                            inlineMicSeconds: inlineMicSeconds,
-                            templates: templates,
-                            onTemplateTap: _applyTemplate,
-                            onExpandEditor: _showFullscreenEditor,
-                            showVoiceShortcut: widget.enableTemporaryChat,
-                            activeConnectorName: activeConnector?.name,
-                            onClearActiveConnector: () =>
-                                setActiveMcpConnector(ref, null),
-                          ),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Image generation in chat is enabled'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => imageModeEnabled = false),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (!isMobile)
+              if (searchModeEnabled)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                  child: Center(
-                    child: Text.rich(
-                      TextSpan(
-                        style: Theme.of(context).textTheme.labelSmall,
-                        children: [
-                          const TextSpan(
-                            text:
-                                '\u0428\u0406 \u043c\u043e\u0436\u0435 \u043f\u043e\u043c\u0438\u043b\u044f\u0442\u0438\u0441\u044c. ',
-                          ),
-                          TextSpan(
-                            text:
-                                '\u041f\u043e\u043b\u0456\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0456\u0434\u0435\u043d\u0446\u0456\u0439\u043d\u043e\u0441\u0442\u0456.',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            recognizer: TapGestureRecognizer()
-                              ..onTap = () {
-                                _showPrivacyPolicyDialog(
-                                  requireAcceptance: false,
-                                  appLanguage: appLanguage,
-                                );
-                              },
-                          ),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
+                          .withValues(alpha: 0.38),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(CupertinoIcons.search, size: 18),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text('Search mode: facts with source links'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => searchModeEnabled = false),
+                          child: const Text('Close'),
+                        ),
+                      ],
                     ),
                   ),
                 ),
+              buildComposerSection(),
             ],
-          ),
+          ],
         ),
+        if (voicePanelOpen)
+          Positioned.fill(
+            child: Column(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _closeVoicePanel,
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.28),
+                    ),
+                  ),
+                ),
+                Material(
+                  elevation: 12,
+                  color: scheme.surfaceContainerLowest,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    height: screenHeight * 0.5,
+                    child: _ChatVoicePanel(
+                      listening: inlineMicListening,
+                      seconds: inlineMicSeconds,
+                      cameraLive: voiceCameraLive,
+                      screenLive: voiceScreenLive,
+                      draftText: inputController.text.trim(),
+                      lastAssistantPreview: lastAssistantPreview,
+                      onClose: _closeVoicePanel,
+                      onMicTap: _toggleInlineMic,
+                      onCameraTap: _toggleVoiceCameraLive,
+                      onScreenTap: _toggleVoiceScreenLive,
+                      onSendTap: () => _handlePrimaryAction(_resolveActionState()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
 
@@ -760,7 +817,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return screen;
     }
 
-    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: widget.enableTemporaryChat
@@ -3327,6 +3383,8 @@ class _ChatVoicePanel extends StatelessWidget {
     required this.seconds,
     required this.cameraLive,
     required this.screenLive,
+    required this.draftText,
+    required this.lastAssistantPreview,
     required this.onClose,
     required this.onMicTap,
     required this.onCameraTap,
@@ -3338,6 +3396,8 @@ class _ChatVoicePanel extends StatelessWidget {
   final int seconds;
   final bool cameraLive;
   final bool screenLive;
+  final String draftText;
+  final String lastAssistantPreview;
   final void Function() onClose;
   final Future<void> Function() onMicTap;
   final Future<void> Function() onCameraTap;
@@ -3348,9 +3408,9 @@ class _ChatVoicePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -3364,20 +3424,72 @@ class _ChatVoicePanel extends StatelessWidget {
                 child: Text(
                   listening
                       ? 'Listening ${_formatDuration(seconds)}'
-                      : 'Voice mode in chat',
+                      : 'Assistant mode',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               IconButton(
-                tooltip: 'Close voice',
+                tooltip: 'Close assistant',
                 onPressed: onClose,
                 icon: const Icon(CupertinoIcons.xmark_circle),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Text(
+            'Replies stay in this chat. You do not need to leave assistant mode.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (draftText.isNotEmpty) ...[
+                        Text(
+                          'Your prompt',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(draftText),
+                        const SizedBox(height: 12),
+                      ],
+                      if (lastAssistantPreview.isNotEmpty) ...[
+                        Text(
+                          'Latest reply',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(lastAssistantPreview),
+                      ] else
+                        Text(
+                          draftText.isEmpty
+                              ? 'Tap mic and ask OleksandrAi.'
+                              : 'Tap send to get a reply here.',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(

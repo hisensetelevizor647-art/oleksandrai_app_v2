@@ -142,6 +142,12 @@ class _AppShellState extends ConsumerState<AppShell> {
             Navigator.of(context).pop();
             await _handleNewChat(context);
           },
+          onTemporaryChat: () async {
+            Navigator.of(context).pop();
+            await _startTemporaryChatFromTopBar();
+          },
+          temporaryChatActive:
+              ref.watch(chatSessionModeProvider) == ChatSessionMode.temporary,
           onOpenThread: (threadId) async {
             Navigator.of(context).pop();
             await ref
@@ -308,16 +314,10 @@ class _AppShellState extends ConsumerState<AppShell> {
             (activeThread?.preview.trim().isEmpty ?? true));
     final activeChatHasMessages =
         widget.mode == AppMode.chat && !activeChatIsEmpty;
-    final canPickModel = widget.mode == AppMode.chat ||
-        widget.mode == AppMode.code ||
-        widget.mode == AppMode.images ||
-        widget.mode == AppMode.test ||
-        widget.mode == AppMode.learn;
+    final canPickModel =
+        widget.mode == AppMode.chat || widget.mode == AppMode.images;
     final showModelTitle =
-        widget.mode == AppMode.chat ||
-        widget.mode == AppMode.code ||
-        widget.mode == AppMode.images ||
-        widget.mode == AppMode.test;
+        widget.mode == AppMode.chat || widget.mode == AppMode.images;
     return AppBar(
       toolbarHeight: 60,
       titleSpacing: 0,
@@ -332,7 +332,15 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
       title: InkWell(
         borderRadius: BorderRadius.circular(999),
-        onTap: canPickModel ? () => _openModelPickerMenu(context) : null,
+        onTap: canPickModel
+            ? () {
+                if (widget.mode == AppMode.chat) {
+                  _openModelPickerMenu(context);
+                } else if (widget.mode == AppMode.images) {
+                  _openImageModelPickerMenu(context);
+                }
+              }
+            : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Row(
@@ -808,6 +816,47 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.read(selectedModelProvider.notifier).state = picked;
     ref.read(parityStorageProvider).setAiMode(picked);
   }
+
+  Future<void> _openImageModelPickerMenu(BuildContext context) async {
+    final selectedId = ref.read(selectedImageModelProvider);
+    final options = ref.read(imageModeOptionsProvider);
+    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
+
+    final picked = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(14, top, 14, 14),
+      items: options
+          .map(
+            (option) => PopupMenuItem<String>(
+              value: option,
+              child: Row(
+                children: [
+                  Icon(
+                    option == selectedId
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.circle,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      option.isEmpty
+                          ? option
+                          : '${option.substring(0, 1).toUpperCase()}${option.substring(1)}',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(growable: false),
+    );
+    if (picked == null || picked.trim().isEmpty) {
+      return;
+    }
+    ref.read(selectedImageModelProvider.notifier).state = picked;
+    await ref.read(parityStorageProvider).setImageMode(picked);
+  }
 }
 
 class _HistoryRail extends StatelessWidget {
@@ -894,6 +943,8 @@ class _MobileModeDrawer extends StatelessWidget {
     required this.onNavigate,
     required this.onClose,
     required this.onNewChat,
+    required this.onTemporaryChat,
+    required this.temporaryChatActive,
     required this.onOpenThread,
     required this.onTogglePinnedThread,
     required this.onDeleteThread,
@@ -914,6 +965,8 @@ class _MobileModeDrawer extends StatelessWidget {
   final ValueChanged<AppMode> onNavigate;
   final void Function() onClose;
   final void Function() onNewChat;
+  final void Function() onTemporaryChat;
+  final bool temporaryChatActive;
   final Future<void> Function(String threadId) onOpenThread;
   final Future<void> Function(String threadId) onTogglePinnedThread;
   final Future<void> Function(String threadId) onDeleteThread;
@@ -1015,6 +1068,7 @@ class _MobileModeDrawer extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
+                            flex: 8,
                             child: TextButton.icon(
                               onPressed: onNewChat,
                               icon: const Icon(
@@ -1022,6 +1076,17 @@ class _MobileModeDrawer extends StatelessWidget {
                                 size: 22,
                               ),
                               label: Text(t('sidebar_new_chat')),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: IconButton(
+                              tooltip: t('sidebar_temporary_chat'),
+                              onPressed: onTemporaryChat,
+                              icon: _TemporaryChatGlyph(
+                                active: temporaryChatActive,
+                                size: 22,
+                              ),
                             ),
                           ),
                         ],
