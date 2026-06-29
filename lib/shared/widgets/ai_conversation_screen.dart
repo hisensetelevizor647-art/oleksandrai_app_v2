@@ -386,7 +386,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
     }
     final voicePanelRequestCounter = ref.watch(chatVoicePanelRequestProvider);
-    if (voicePanelRequestCounter != observedVoicePanelRequestCounter) {
+    if (widget.enableTemporaryChat &&
+        voicePanelRequestCounter != observedVoicePanelRequestCounter) {
       observedVoicePanelRequestCounter = voicePanelRequestCounter;
       if (voicePanelRequestCounter > 0) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -661,33 +662,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       );
     }
 
-    final screen = Column(
-      children: [
-        Expanded(child: buildChatBody()),
-        if (voicePanelOpen)
-          Material(
-            elevation: 10,
-            color: scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              height: screenHeight * 0.5,
-              child: _ChatVoicePanel(
-                listening: inlineMicListening,
-                seconds: inlineMicSeconds,
-                cameraLive: voiceCameraLive,
-                screenLive: voiceScreenLive,
-                draftText: inputController.text.trim(),
-                lastAssistantPreview: lastAssistantPreview,
-                onClose: _closeVoicePanel,
-                onMicTap: _toggleInlineMic,
-                onCameraTap: _toggleVoiceCameraLive,
-                onScreenTap: _toggleVoiceScreenLive,
-                onSendTap: () => _handlePrimaryAction(_resolveActionState()),
-              ),
-            ),
-          )
-        else ...[
+    Widget buildComposerStack() {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           const SizedBox(height: 4),
           if (compareModeEnabled && !imageModeEnabled)
             Padding(
@@ -784,11 +762,55 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             ),
           buildComposerSection(),
         ],
+      );
+    }
+
+    final screen = Column(
+      children: [
+        Expanded(child: buildChatBody()),
+        buildComposerStack(),
       ],
     );
 
+    Widget buildVoiceOverlay() {
+      if (!voicePanelOpen) {
+        return const SizedBox.shrink();
+      }
+      return Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: screenHeight * 0.5,
+        child: Material(
+          elevation: 10,
+          color: scheme.surfaceContainerLowest,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: _ChatVoicePanel(
+            listening: inlineMicListening,
+            seconds: inlineMicSeconds,
+            cameraLive: voiceCameraLive,
+            screenLive: voiceScreenLive,
+            draftText: inputController.text.trim(),
+            lastAssistantPreview: lastAssistantPreview,
+            onClose: _closeVoicePanel,
+            onMicTap: _toggleInlineMic,
+            onCameraTap: _toggleVoiceCameraLive,
+            onScreenTap: _toggleVoiceScreenLive,
+            onSendTap: () => _handlePrimaryAction(_resolveActionState()),
+          ),
+        ),
+      );
+    }
+
     if (!isMobile) {
-      return screen;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          screen,
+          buildVoiceOverlay(),
+        ],
+      );
     }
 
     return GestureDetector(
@@ -815,7 +837,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             stops: const [0, .54, .78, 1],
           ),
         ),
-        child: screen,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            screen,
+            buildVoiceOverlay(),
+          ],
+        ),
       ),
     );
   }
@@ -4122,12 +4150,11 @@ class _GeminiEmptyState extends StatelessWidget {
     final titleSize = width < 390 ? 26.0 : 30.0;
     final greeting = _greetingFor(name, temporary: temporary);
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Image.asset(
@@ -4135,6 +4162,13 @@ class _GeminiEmptyState extends StatelessWidget {
                 width: 46,
                 height: 46,
                 fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Icon(
+                    CupertinoIcons.sparkles,
+                    size: 46,
+                    color: scheme.primary,
+                  );
+                },
               ),
             ),
             const SizedBox(height: 22),
@@ -4213,7 +4247,6 @@ class _GeminiEmptyState extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 
