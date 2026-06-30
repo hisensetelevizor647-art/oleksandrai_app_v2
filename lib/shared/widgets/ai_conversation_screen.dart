@@ -557,20 +557,18 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
 
       if (displayMessages.isEmpty) {
-        return Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-            child: _GeminiEmptyState(
-              name: greetingName,
-              temporary: _isTemporarySession(sessionMode),
-              hint: widget.emptyHint,
-              templates: templates,
-              onTemplateTap: _applyTemplate,
-              sending: sending,
-              onToggleTemporary: widget.enableTemporaryChat
-                  ? () => _toggleSessionMode(sessionMode)
-                  : null,
-            ),
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+          child: _GeminiEmptyState(
+            name: greetingName,
+            temporary: _isTemporarySession(sessionMode),
+            hint: widget.emptyHint,
+            templates: templates,
+            onTemplateTap: _applyTemplate,
+            sending: sending,
+            onToggleTemporary: widget.enableTemporaryChat
+                ? () => _toggleSessionMode(sessionMode)
+                : null,
           ),
         );
       }
