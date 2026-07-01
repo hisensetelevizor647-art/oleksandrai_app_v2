@@ -3806,7 +3806,7 @@ class _MessageCardState extends State<_MessageCard> {
         : colorScheme.secondaryContainer.withValues(alpha: 0.35);
     final imageUrl = widget.isThinkingIndicator
         ? null
-        : _MessageCard._extractImageUrl(widget.message.content);
+        : _extractImageUrl(widget.message.content);
     final textWithoutImage = imageUrl == null
         ? widget.message.content
         : widget.message.content.replaceFirst(imageUrl, '').trim();
