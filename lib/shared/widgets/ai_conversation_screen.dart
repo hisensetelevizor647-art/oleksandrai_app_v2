@@ -603,6 +603,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               return _MessageCard(
                 message: message,
                 isUser: isUser,
+                appLanguage: appLanguage,
                 isThinkingIndicator: isThinkingMessage,
                 compactMode: compactMode,
                 assistantMode: assistantMode,
@@ -3732,10 +3733,11 @@ class _TimelineJumpHandle extends StatelessWidget {
   }
 }
 
-class _MessageCard extends StatelessWidget {
+class _MessageCard extends StatefulWidget {
   const _MessageCard({
     required this.message,
     required this.isUser,
+    required this.appLanguage,
     this.isThinkingIndicator = false,
     required this.compactMode,
     required this.assistantMode,
@@ -3760,6 +3762,7 @@ class _MessageCard extends StatelessWidget {
 
   final AppMessage message;
   final bool isUser;
+  final String appLanguage;
   final bool isThinkingIndicator;
   final bool compactMode;
   final bool assistantMode;
@@ -3782,25 +3785,34 @@ class _MessageCard extends StatelessWidget {
   final Function()? onRegenerate;
 
   @override
+  State<_MessageCard> createState() => _MessageCardState();
+}
+
+class _MessageCardState extends State<_MessageCard> {
+  bool _thinkingExpanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final useBubble = isUser || isThinkingIndicator;
-    final bubbleColor = isUser
+    final useBubble = widget.isUser || widget.isThinkingIndicator;
+    final bubbleColor = widget.isUser
         ? colorScheme.primaryContainer.withValues(alpha: 0.35)
         : colorScheme.secondaryContainer.withValues(alpha: 0.35);
-    final imageUrl = isThinkingIndicator
+    final imageUrl = widget.isThinkingIndicator
         ? null
-        : _extractImageUrl(message.content);
+        : _MessageCard._extractImageUrl(widget.message.content);
     final textWithoutImage = imageUrl == null
-        ? message.content
-        : message.content.replaceFirst(imageUrl, '').trim();
+        ? widget.message.content
+        : widget.message.content.replaceFirst(imageUrl, '').trim();
+
+    final parsed = _parseThinking(textWithoutImage);
 
     Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            if (assistantMode && !isUser && !isThinkingIndicator)
+            if (widget.assistantMode && !widget.isUser && !widget.isThinkingIndicator)
               CircleAvatar(
                 radius: 11,
                 backgroundColor: Colors.white,
@@ -3809,56 +3821,52 @@ class _MessageCard extends StatelessWidget {
                   fit: BoxFit.contain,
                 ),
               ),
-            if (assistantMode && !isUser && !isThinkingIndicator)
+            if (widget.assistantMode && !widget.isUser && !widget.isThinkingIndicator)
               const SizedBox(width: 6),
             Text(
-              isThinkingIndicator ? 'Think' : (isUser ? 'You' : 'OleksandrAi'),
+              widget.isThinkingIndicator ? 'Think' : (widget.isUser ? 'You' : 'OleksandrAi'),
               style: Theme.of(context).textTheme.labelLarge,
             ),
             const Spacer(),
-            if (showResumeControl && !isThinkingIndicator)
+            if (widget.showResumeControl && !widget.isThinkingIndicator)
               IconButton(
-                tooltip: isCurrentResumePoint
+                tooltip: widget.isCurrentResumePoint
                     ? 'Current resume point'
                     : 'Set resume point',
                 visualDensity: VisualDensity.compact,
-                onPressed: onResumePointTap,
+                onPressed: widget.onResumePointTap,
                 icon: Icon(
-                  isCurrentResumePoint
+                  widget.isCurrentResumePoint
                       ? CupertinoIcons.bookmark_fill
-                      : (isResumePoint
-                            ? CupertinoIcons.bookmark
-                            : CupertinoIcons.bookmark),
+                      : CupertinoIcons.bookmark,
                   size: 18,
                 ),
               ),
-            if (showSnapshotControl && !isThinkingIndicator)
+            if (widget.showSnapshotControl && !widget.isThinkingIndicator)
               IconButton(
-                tooltip: isCurrentSnapshotPoint
+                tooltip: widget.isCurrentSnapshotPoint
                     ? 'Current snapshot'
-                    : (isSnapshotPoint
+                    : (widget.isSnapshotPoint
                           ? 'Use snapshot point'
                           : 'Save snapshot point'),
                 visualDensity: VisualDensity.compact,
-                onPressed: onSnapshotPointTap,
+                onPressed: widget.onSnapshotPointTap,
                 icon: Icon(
-                  isCurrentSnapshotPoint
+                  widget.isCurrentSnapshotPoint
                       ? CupertinoIcons.sparkles
-                      : (isSnapshotPoint
-                            ? CupertinoIcons.sparkles
-                            : CupertinoIcons.sparkles),
+                      : CupertinoIcons.sparkles,
                   size: 18,
                 ),
               ),
-            if (!isThinkingIndicator)
+            if (!widget.isThinkingIndicator)
               Text(
-                _formatTime(message.timestamp),
+                _formatTime(widget.message.timestamp),
                 style: Theme.of(context).textTheme.labelSmall,
               ),
           ],
         ),
         const SizedBox(height: 8),
-        if (isThinkingIndicator)
+        if (widget.isThinkingIndicator)
           Row(
             children: [
               const SizedBox(
@@ -3867,7 +3875,7 @@ class _MessageCard extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(message.content)),
+              Expanded(child: Text(widget.message.content)),
             ],
           )
         else
@@ -3902,12 +3910,12 @@ class _MessageCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (onDownloadImage != null)
+                if (widget.onDownloadImage != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton.icon(
                       onPressed: () async {
-                        await onDownloadImage?.call(imageUrl);
+                        await widget.onDownloadImage?.call(imageUrl);
                       },
                       icon: const Icon(
                         CupertinoIcons.arrow_down_circle,
@@ -3917,25 +3925,95 @@ class _MessageCard extends StatelessWidget {
                     ),
                   ),
               ],
-              if (textWithoutImage.isNotEmpty) SelectableText(textWithoutImage),
+              if (parsed.thinking != null) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12, top: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _thinkingExpanded = !_thinkingExpanded;
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: [
+                              Icon(
+                                CupertinoIcons.lightbulb_fill,
+                                size: 18,
+                                color: _thinkingExpanded
+                                    ? Colors.amber.shade600
+                                    : Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                widget.appLanguage == 'uk'
+                                    ? (_thinkingExpanded ? 'Сховати міркування' : 'Показати міркування')
+                                    : (_thinkingExpanded ? 'Hide reasoning' : 'Show reasoning'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const Spacer(),
+                              Icon(
+                                _thinkingExpanded
+                                    ? CupertinoIcons.chevron_up
+                                    : CupertinoIcons.chevron_down,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_thinkingExpanded)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                          child: SelectableText(
+                            parsed.thinking!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontStyle: FontStyle.italic,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              if (parsed.response.isNotEmpty) SelectableText(parsed.response),
             ],
           ),
-        if (!isThinkingIndicator) const SizedBox(height: 6),
-        if (!isThinkingIndicator)
+        if (!widget.isThinkingIndicator) const SizedBox(height: 6),
+        if (!widget.isThinkingIndicator)
           Wrap(
             spacing: 4,
             children: [
-              if (showCompareControl && onCompareTap != null)
+              if (widget.showCompareControl && widget.onCompareTap != null)
                 IconButton(
-                  tooltip: compareModeEnabled
-                      ? 'Compare: ${compareModelLabel ?? 'selected model'}'
+                  tooltip: widget.compareModeEnabled
+                      ? 'Compare: ${widget.compareModelLabel ?? 'selected model'}'
                       : 'Choose compare model',
                   visualDensity: VisualDensity.compact,
-                  onPressed: onCompareTap,
+                  onPressed: widget.onCompareTap,
                   icon: Icon(
                     CupertinoIcons.arrow_left_right,
                     size: 18,
-                    color: compareModeEnabled
+                    color: widget.compareModeEnabled
                         ? Theme.of(context).colorScheme.primary
                         : null,
                   ),
@@ -3943,22 +4021,22 @@ class _MessageCard extends StatelessWidget {
               IconButton(
                 tooltip: 'Copy',
                 visualDensity: VisualDensity.compact,
-                onPressed: onCopy,
+                onPressed: widget.onCopy,
                 icon: const Icon(CupertinoIcons.doc_on_doc, size: 18),
               ),
-              if (onEdit != null)
+              if (widget.onEdit != null)
                 IconButton(
                   tooltip: 'Edit',
                   visualDensity: VisualDensity.compact,
-                  onPressed: onEdit,
+                  onPressed: widget.onEdit,
                   icon: const Icon(CupertinoIcons.pencil, size: 18),
                 ),
-              if (onRegenerate != null)
+              if (widget.onRegenerate != null)
                 IconButton(
                   tooltip: 'Regenerate',
                   visualDensity: VisualDensity.compact,
-                  onPressed: isBusy ? null : onRegenerate,
-                  icon: isBusy
+                  onPressed: widget.isBusy ? null : widget.onRegenerate,
+                  icon: widget.isBusy
                       ? const SizedBox(
                           width: 15,
                           height: 15,
@@ -3977,18 +4055,18 @@ class _MessageCard extends StatelessWidget {
           color: bubbleColor,
           borderRadius: BorderRadius.circular(24),
         ),
-        padding: EdgeInsets.all(compactMode ? 10 : 12),
+        padding: EdgeInsets.all(widget.compactMode ? 10 : 12),
         child: content,
       );
     } else {
       content = Padding(
-        padding: EdgeInsets.symmetric(horizontal: compactMode ? 2 : 4),
+        padding: EdgeInsets.symmetric(horizontal: widget.compactMode ? 2 : 4),
         child: content,
       );
     }
 
     return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: widget.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860),
         child: content,
@@ -4000,6 +4078,30 @@ class _MessageCard extends StatelessWidget {
     final hours = value.hour.toString().padLeft(2, '0');
     final minutes = value.minute.toString().padLeft(2, '0');
     return '$hours:$minutes';
+  }
+
+  static _ParsedMessageContent _parseThinking(String text) {
+    const startTag = '<think>';
+    const endTag = '</think>';
+    final startIndex = text.indexOf(startTag);
+    if (startIndex == -1) {
+      return _ParsedMessageContent(thinking: null, response: text);
+    }
+    final endIndex = text.indexOf(endTag, startIndex + startTag.length);
+    if (endIndex == -1) {
+      final thinking = text.substring(startIndex + startTag.length);
+      final response = text.substring(0, startIndex);
+      return _ParsedMessageContent(
+        thinking: thinking.trim().isEmpty ? null : thinking.trim(),
+        response: response.trim(),
+      );
+    }
+    final thinking = text.substring(startIndex + startTag.length, endIndex);
+    final response = (text.substring(0, startIndex) + text.substring(endIndex + endTag.length)).trim();
+    return _ParsedMessageContent(
+      thinking: thinking.trim().isEmpty ? null : thinking.trim(),
+      response: response,
+    );
   }
 
   static String? _extractImageUrl(String input) {
