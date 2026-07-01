@@ -562,6 +562,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           child: _GeminiEmptyState(
             name: greetingName,
             temporary: _isTemporarySession(sessionMode),
+            appLanguage: appLanguage,
             hint: widget.emptyHint,
             templates: templates,
             onTemplateTap: _applyTemplate,
@@ -3145,40 +3146,21 @@ class _ComposerPanel extends StatelessWidget {
                 ],
               ),
             ),
-          if (templates.isNotEmpty && textLength <= 320) ...[
-            SizedBox(
-              height: compactMode ? 38 : 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: templates.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final template = templates[index];
-                  return ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(template),
-                    onPressed: sending ? null : () => onTemplateTap(template),
-                  );
-                },
+          Scrollbar(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxHeight: 120.0,
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: textLength > 0
-                  ? MediaQuery.sizeOf(context).height * 0.5
-                  : MediaQuery.sizeOf(context).height * 0.15,
-            ),
-            child: TextField(
-              controller: inputController,
-              focusNode: inputFocusNode,
-              minLines: 1,
-              maxLines: null,
-              decoration: const InputDecoration(
-                hintText: 'Write your message...',
+              child: TextField(
+                controller: inputController,
+                focusNode: inputFocusNode,
+                minLines: 1,
+                maxLines: null,
+                decoration: const InputDecoration(
+                  hintText: 'Write your message...',
+                ),
+                onSubmitted: (_) => onActionPressed(),
               ),
-              onSubmitted: (_) => onActionPressed(),
             ),
           ),
           if (attachments.isNotEmpty) ...[
@@ -3299,25 +3281,7 @@ class _ComposerPanel extends StatelessWidget {
                     },
               color: scheme.primaryContainer.withValues(alpha: 0.36),
             ),
-          if (templates.isNotEmpty && textLength <= 320) ...[
-            SizedBox(
-              height: 38,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: templates.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final template = templates[index];
-                  return ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(template, style: const TextStyle(fontSize: 12)),
-                    onPressed: sending ? null : () => onTemplateTap(template),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 6),
-          ],
+
           if (attachments.isNotEmpty) ...[
             SizedBox(
               height: 46,
@@ -3358,30 +3322,30 @@ class _ComposerPanel extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: textLength > 0
-                          ? MediaQuery.sizeOf(context).height * 0.5
-                          : MediaQuery.sizeOf(context).height * 0.15,
-                    ),
-                    child: TextField(
-                      controller: inputController,
-                      focusNode: inputFocusNode,
-                      minLines: 1,
-                      maxLines: null,
-                      style: TextStyle(
-                        color: scheme.onSurface,
-                        fontSize: 18,
-                        height: 1.25,
+                  child: Scrollbar(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxHeight: 120.0,
                       ),
-                      decoration: InputDecoration.collapsed(
-                        hintText: 'Ask OleksandrAi',
-                        hintStyle: TextStyle(
-                          color: scheme.onSurfaceVariant.withValues(alpha: .72),
+                      child: TextField(
+                        controller: inputController,
+                        focusNode: inputFocusNode,
+                        minLines: 1,
+                        maxLines: null,
+                        style: TextStyle(
+                          color: scheme.onSurface,
                           fontSize: 18,
+                          height: 1.25,
                         ),
+                        decoration: InputDecoration.collapsed(
+                          hintText: 'Ask OleksandrAi',
+                          hintStyle: TextStyle(
+                            color: scheme.onSurfaceVariant.withValues(alpha: .72),
+                            fontSize: 18,
+                          ),
+                        ),
+                        onSubmitted: (_) => onActionPressed(),
                       ),
-                      onSubmitted: (_) => onActionPressed(),
                     ),
                   ),
                 ),
@@ -4178,6 +4142,7 @@ class _GeminiEmptyState extends StatelessWidget {
   const _GeminiEmptyState({
     required this.name,
     required this.temporary,
+    required this.appLanguage,
     this.hint,
     this.templates = const <String>[],
     this.onTemplateTap,
@@ -4187,6 +4152,7 @@ class _GeminiEmptyState extends StatelessWidget {
 
   final String name;
   final bool temporary;
+  final String appLanguage;
   final String? hint;
   final List<String> templates;
   final ValueChanged<String>? onTemplateTap;
@@ -4198,7 +4164,7 @@ class _GeminiEmptyState extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = width < 390 ? 26.0 : 30.0;
-    final greeting = _greetingFor(name, temporary: temporary);
+    final greeting = _greetingFor(name, temporary: temporary, appLanguage: appLanguage);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -4256,64 +4222,40 @@ class _GeminiEmptyState extends StatelessWidget {
                 ],
               ),
             ],
-            if (onToggleTemporary != null) ...[
-              const SizedBox(height: 24),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onToggleTemporary,
-                  borderRadius: BorderRadius.circular(24),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CustomPaint(
-                            painter: _TemporaryChatGlyphPainter(
-                              temporary ? scheme.primary : scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          temporary ? 'Temporary chat' : 'Normal chat',
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: temporary
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
     );
   }
 
-  static String _greetingFor(String name, {required bool temporary}) {
+  static String _greetingFor(String name, {required bool temporary, required String appLanguage}) {
+    final isUk = appLanguage == 'uk';
     final items = temporary
-        ? <String>[
-            'Temporary chat is on, $name',
-            'This temporary chat will not stay in history, $name',
-            'Ask freely in temporary mode, $name',
-            'Temporary mode is ready, $name',
-          ]
-        : <String>[
-            'The mic is yours, $name',
-            'What are we making, $name?',
-            'Ready when you are, $name',
-            'Ask OleksandrAi, $name',
-          ];
+        ? (isUk
+            ? <String>[
+                'Цей тимчасовий чат не збережеться в історії, $name',
+                'Тимчасовий чат увімкнено, $name',
+                'Запитуйте вільно в тимчасовому чаті, $name',
+                'Тимчасовий режим готовий до роботи, $name',
+              ]
+            : <String>[
+                'This temporary chat will not stay in history, $name',
+                'Temporary chat is active, $name',
+                'Ask freely in temporary mode, $name',
+                'Temporary mode is ready, $name',
+              ])
+        : (isUk
+            ? <String>[
+                'Чим я можу допомогти вам сьогодні, $name?',
+                'Що ми створимо сьогодні, $name?',
+                'Готовий до роботи, $name',
+                'Запитайте OleksandrAi, $name',
+              ]
+            : <String>[
+                'How can I help you today, $name?',
+                'What are we making, $name?',
+                'Ready when you are, $name',
+                'Ask OleksandrAi, $name',
+              ]);
     final index = DateTime.now().millisecondsSinceEpoch % items.length;
     return items[index];
   }
