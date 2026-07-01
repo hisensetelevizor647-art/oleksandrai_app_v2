@@ -6,10 +6,10 @@ void main() {
   group('ModeRouter parity mapping', () {
     final router = ModeRouter(WebParityManifest.fallback());
 
-    test('routes pro-3 to Groq scout model', () {
+    test('routes pro-3 to Groq qwen model', () {
       final route = router.resolveChatRoute('pro-3', const ChatRouteContext());
       expect(route.provider, RouteProvider.groq);
-      expect(route.model, 'meta-llama/llama-4-scout-17b-16e-instruct');
+      expect(route.model, 'qwen/qwen3.6-27b');
     });
 
     test('routes ultra-3 to OpenRouter power map', () {

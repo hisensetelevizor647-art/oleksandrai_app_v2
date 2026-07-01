@@ -47,9 +47,10 @@
   },
   "modelProfiles": {
     "pro-3": {
-      "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-      "temperature": 1.0,
-      "maxTokens": 8192
+      "model": "qwen/qwen3.6-27b",
+      "temperature": 0.6,
+      "maxTokens": 4096,
+      "reasoningEffort": "default"
     },
     "fast-3": {
       "model": "qwen/qwen3-32b",
@@ -67,9 +68,10 @@
       "maxTokens": 8192
     },
     "jules": {
-      "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-      "temperature": 0.9,
-      "maxTokens": 8192
+      "model": "qwen/qwen3.6-27b",
+      "temperature": 0.6,
+      "maxTokens": 4096,
+      "reasoningEffort": "default"
     },
     "pro": {
       "model": "kimi",
@@ -123,10 +125,10 @@
     },
     "openRouterDesignModel": "nousresearch/hermes-3-llama-3.1-405b:free",
     "groqModelRouting": {
-      "pro-3": "meta-llama/llama-4-scout-17b-16e-instruct",
+      "pro-3": "qwen/qwen3.6-27b",
       "fast-3": "qwen/qwen3-32b",
       "thinking-3": "openai/gpt-oss-120b",
-      "jules": "meta-llama/llama-4-scout-17b-16e-instruct"
+      "jules": "qwen/qwen3.6-27b"
     },
     "pollinationsModelRouting": {
       "pro": "kimi",

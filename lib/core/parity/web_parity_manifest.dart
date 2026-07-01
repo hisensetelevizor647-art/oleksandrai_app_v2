@@ -123,9 +123,9 @@ class WebParityManifest {
       modelProfiles: {
         'pro-3': const ManifestModelProfile(
           id: 'pro-3',
-          model: 'meta-llama/llama-4-scout-17b-16e-instruct',
-          temperature: 1,
-          maxTokens: 8192,
+          model: 'qwen/qwen3.6-27b',
+          temperature: 0.6,
+          maxTokens: 4096,
         ),
         'fast-3': const ManifestModelProfile(
           id: 'fast-3',
@@ -147,9 +147,9 @@ class WebParityManifest {
         ),
         'jules': const ManifestModelProfile(
           id: 'jules',
-          model: 'meta-llama/llama-4-scout-17b-16e-instruct',
-          temperature: 0.9,
-          maxTokens: 8192,
+          model: 'qwen/qwen3.6-27b',
+          temperature: 0.6,
+          maxTokens: 4096,
         ),
         'pro': const ManifestModelProfile(
           id: 'pro',
@@ -393,10 +393,10 @@ class ManifestModeRouting {
       },
       openRouterDesignModel: 'nousresearch/hermes-3-llama-3.1-405b:free',
       groqModelRouting: <String, String>{
-        'pro-3': 'meta-llama/llama-4-scout-17b-16e-instruct',
+        'pro-3': 'qwen/qwen3.6-27b',
         'fast-3': 'qwen/qwen3-32b',
         'thinking-3': 'openai/gpt-oss-120b',
-        'jules': 'meta-llama/llama-4-scout-17b-16e-instruct',
+        'jules': 'qwen/qwen3.6-27b',
       },
       pollinationsModelRouting: <String, String>{
         'pro': 'kimi',

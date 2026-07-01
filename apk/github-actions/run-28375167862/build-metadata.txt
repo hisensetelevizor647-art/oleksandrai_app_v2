@@ -1,0 +1,5 @@
+app=oleksandrai_app_v2
+version=1.2.0+26051402
+run=46
+commit=7d36348bbdfc35c252604c6ffb6b05d263c7ecce
+apk=build/app/outputs/flutter-apk/app-release.apk

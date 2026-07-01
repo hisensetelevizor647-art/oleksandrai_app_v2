@@ -811,6 +811,60 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       );
     }
 
+    if (assistantMode) {
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: widget.enableTemporaryChat
+            ? (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity < -420) {
+                  context.go('/widgets');
+                }
+              }
+            : null,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.4),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: screenHeight * 0.5,
+              child: Material(
+                elevation: 16,
+                color: scheme.surfaceContainerLowest,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(child: screen),
+                  ],
+                ),
+              ),
+            ),
+            buildVoiceOverlay(),
+          ],
+        ),
+      );
+    }
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: widget.enableTemporaryChat
@@ -3014,7 +3068,6 @@ class _ComposerPanel extends StatelessWidget {
       return _buildMobileComposer(
         context,
         textLength: textLength,
-        maxLines: maxLines,
         showExpandButton: showExpandButton,
       );
     }
@@ -3201,7 +3254,6 @@ class _ComposerPanel extends StatelessWidget {
   Widget _buildMobileComposer(
     BuildContext context, {
     required int textLength,
-    required int maxLines,
     required bool showExpandButton,
   }) {
     final scheme = Theme.of(context).colorScheme;

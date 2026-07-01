@@ -527,7 +527,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     switch (id) {
       case 'weather':
         return _MovableWidgetCard(
-          emoji: '🌤️',
+          icon: CupertinoIcons.cloud_sun_fill,
           title: 'Weather',
           subtitle: manualWeatherRegion
               ? 'Manual region'
@@ -544,7 +544,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
         );
       case 'reminders':
         return _MovableWidgetCard(
-          emoji: '✅',
+          icon: CupertinoIcons.checkmark_circle_fill,
           title: 'Reminders',
           subtitle: reminders.isEmpty
               ? 'Nothing planned'
@@ -561,7 +561,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
         );
       case 'health':
         return _MovableWidgetCard(
-          emoji: '💪',
+          icon: CupertinoIcons.heart_fill,
           title: 'Health',
           subtitle: healthConnected ? 'Live Health Connect' : 'Connect steps',
           decoration: _sectionDecoration(
@@ -577,7 +577,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
       case 'news':
       default:
         return _MovableWidgetCard(
-          emoji: '📰',
+          icon: CupertinoIcons.news,
           title: 'News',
           subtitle: newsLoading ? 'Refreshing' : '${news.length} stories',
           decoration: _sectionDecoration(
@@ -1016,7 +1016,17 @@ class _WidgetsHero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('🌈 Widgets', style: TextStyle(fontSize: 28)),
+            Row(
+              children: [
+                Icon(
+                  CupertinoIcons.square_grid_2x2,
+                  size: 28,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                const Text('Widgets', style: TextStyle(fontSize: 28)),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
               'Weather, reminders, health, and news are arranged your way.',
@@ -1050,7 +1060,7 @@ class _WidgetsHero extends StatelessWidget {
 
 class _MovableWidgetCard extends StatelessWidget {
   const _MovableWidgetCard({
-    required this.emoji,
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.decoration,
@@ -1061,7 +1071,7 @@ class _MovableWidgetCard extends StatelessWidget {
     required this.child,
   });
 
-  final String emoji;
+  final IconData icon;
   final String title;
   final String subtitle;
   final BoxDecoration decoration;
@@ -1085,7 +1095,7 @@ class _MovableWidgetCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(emoji, style: const TextStyle(fontSize: 27)),
+                  Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

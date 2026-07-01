@@ -134,10 +134,10 @@ void main(List<String> args) {
     'openRouterDesignModel':
         openRouterDesignModel ?? 'nousresearch/hermes-3-llama-3.1-405b:free',
     'groqModelRouting': {
-      'pro-3': 'meta-llama/llama-4-scout-17b-16e-instruct',
+      'pro-3': 'qwen/qwen3.6-27b',
       'fast-3': 'qwen/qwen3-32b',
       'thinking-3': 'openai/gpt-oss-120b',
-      'jules': 'meta-llama/llama-4-scout-17b-16e-instruct',
+      'jules': 'qwen/qwen3.6-27b',
     },
     'pollinationsModelRouting': {
       'pro': 'kimi',

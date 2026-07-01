@@ -134,7 +134,7 @@ class ModeRouter {
       final mappedModel =
           manifest.modeRouting.groqModelRouting[normalized] ??
           profile?.model ??
-          'meta-llama/llama-4-scout-17b-16e-instruct';
+          'qwen/qwen3.6-27b';
 
       return ChatRoute(
         provider: RouteProvider.groq,
