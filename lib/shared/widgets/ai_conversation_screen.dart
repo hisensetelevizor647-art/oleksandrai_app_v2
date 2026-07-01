@@ -3733,6 +3733,12 @@ class _TimelineJumpHandle extends StatelessWidget {
   }
 }
 
+class _ParsedMessageContent {
+  _ParsedMessageContent({required this.thinking, required this.response});
+  final String? thinking;
+  final String response;
+}
+
 class _MessageCard extends StatefulWidget {
   const _MessageCard({
     required this.message,
