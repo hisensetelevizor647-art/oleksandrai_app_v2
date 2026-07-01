@@ -415,12 +415,18 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             ),
         ],
-        if (widget.mode != AppMode.chat)
+        if (widget.mode != AppMode.chat) ...[
+          IconButton(
+            tooltip: 'Back to chat',
+            onPressed: () => context.go(AppMode.chat.route),
+            icon: const Icon(CupertinoIcons.chat_bubble, size: 25),
+          ),
           IconButton(
             tooltip: 'New chat',
             onPressed: () => _handleNewChat(context),
             icon: const Icon(CupertinoIcons.square_pencil, size: 27),
           ),
+        ],
         if (widget.mode == AppMode.learn)
           PopupMenuButton<String>(
             tooltip: 'Learn actions',

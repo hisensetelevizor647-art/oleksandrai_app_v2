@@ -821,27 +821,27 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               }
             }
           : null,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              scheme.surface,
-              scheme.surface,
-              scheme.primaryContainer.withValues(alpha: .36),
-              scheme.tertiaryContainer.withValues(alpha: .24),
-            ],
-            stops: const [0, .54, .78, 1],
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  scheme.surface,
+                  scheme.surface,
+                  scheme.primaryContainer.withValues(alpha: .36),
+                  scheme.tertiaryContainer.withValues(alpha: .24),
+                ],
+                stops: const [0, .54, .78, 1],
+              ),
+            ),
           ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            screen,
-            buildVoiceOverlay(),
-          ],
-        ),
+          screen,
+          buildVoiceOverlay(),
+        ],
       ),
     );
   }
