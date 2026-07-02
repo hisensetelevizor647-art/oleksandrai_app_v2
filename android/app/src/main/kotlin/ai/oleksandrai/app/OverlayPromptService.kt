@@ -81,7 +81,7 @@ class OverlayPromptService : Service() {
       Notification.Builder(this, CHANNEL_ID)
         .setContentTitle("OleksandrAi")
         .setContentText("Overlay prompt active")
-        .setSmallIcon(R.mipmap.ic_launcher)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
         .setPriority(Notification.PRIORITY_LOW)
         .build()
     } else {
@@ -89,7 +89,7 @@ class OverlayPromptService : Service() {
       Notification.Builder(this)
         .setContentTitle("OleksandrAi")
         .setContentText("Overlay prompt active")
-        .setSmallIcon(R.mipmap.ic_launcher)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
         .setPriority(Notification.PRIORITY_LOW)
         .build()
     }
