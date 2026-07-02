@@ -73,6 +73,12 @@ class _AppCameraCaptureBodyState extends State<_AppCameraCaptureBody> {
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
       await controller.initialize();
+      
+      // Additional error checking
+      if (!controller.value.isInitialized) {
+        throw CameraException('init_failed', 'Camera failed to initialize');
+      }
+      
       if (!mounted) {
         await controller.dispose();
         return;
@@ -196,10 +202,17 @@ class _AppCameraCaptureBodyState extends State<_AppCameraCaptureBody> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            'Camera unavailable.\n$_error',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: scheme.onSurfaceVariant),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 48, color: scheme.error),
+              const SizedBox(height: 16),
+              Text(
+                'Camera unavailable.\n$_error',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ],
           ),
         ),
       );
@@ -208,10 +221,26 @@ class _AppCameraCaptureBodyState extends State<_AppCameraCaptureBody> {
     if (controller == null || !controller.value.isInitialized) {
       return const Center(child: CircularProgressIndicator());
     }
+    
+    // Get camera aspect ratio
+    final size = MediaQuery.sizeOf(context);
+    final cameraSize = controller.value.previewSize;
+    if (cameraSize == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    
+    // Calculate aspect ratio
+    final aspectRatio = cameraSize.width / cameraSize.height;
+    
     return Stack(
       fit: StackFit.expand,
       children: [
-        CameraPreview(controller),
+        Center(
+          child: AspectRatio(
+            aspectRatio: aspectRatio,
+            child: CameraPreview(controller),
+          ),
+        ),
         Positioned(
           left: 12,
           top: 12,

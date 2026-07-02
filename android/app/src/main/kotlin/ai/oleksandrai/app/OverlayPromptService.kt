@@ -1,6 +1,9 @@
 package ai.oleksandrai.app
 
 import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -21,9 +24,12 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -33,17 +39,60 @@ class OverlayPromptService : Service() {
   private var overlayView: View? = null
   private var layoutParams: WindowManager.LayoutParams? = null
   private var promptInput: EditText? = null
+  private var responseContainer: LinearLayout? = null
+  private var responseScrollView: ScrollView? = null
+  private var isExpanded = false
+
+  companion object {
+    private const val CHANNEL_ID = "overlay_prompt_channel"
+    private const val NOTIFICATION_ID = 1001
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
     super.onCreate()
     windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    createNotificationChannel()
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    startForeground(NOTIFICATION_ID, createNotification())
     showOverlay()
-    return START_STICKY
+    return START_NOT_STICKY
+  }
+
+  private fun createNotificationChannel() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = NotificationChannel(
+        CHANNEL_ID,
+        "OleksandrAi Overlay",
+        NotificationManager.IMPORTANCE_LOW
+      ).apply {
+        description = "Overlay prompt service for OleksandrAi assistant"
+      }
+      val manager = getSystemService(NotificationManager::class.java)
+      manager.createNotificationChannel(channel)
+    }
+  }
+
+  private fun createNotification(): Notification {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Notification.Builder(this, CHANNEL_ID)
+        .setContentTitle("OleksandrAi")
+        .setContentText("Overlay prompt active")
+        .setSmallIcon(R.mipmap.ic_launcher)
+        .setPriority(Notification.PRIORITY_LOW)
+        .build()
+    } else {
+      @Suppress("DEPRECATION")
+      Notification.Builder(this)
+        .setContentTitle("OleksandrAi")
+        .setContentText("Overlay prompt active")
+        .setSmallIcon(R.mipmap.ic_launcher)
+        .setPriority(Notification.PRIORITY_LOW)
+        .build()
+    }
   }
 
   override fun onDestroy() {
@@ -57,6 +106,8 @@ class OverlayPromptService : Service() {
     }
     overlayView = null
     promptInput = null
+    responseContainer = null
+    responseScrollView = null
     super.onDestroy()
   }
 
@@ -75,14 +126,13 @@ class OverlayPromptService : Service() {
     val view = buildOverlayView()
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
-      WindowManager.LayoutParams.WRAP_CONTENT,
+      WindowManager.LayoutParams.MATCH_PARENT,
       overlayType(),
       WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
       PixelFormat.TRANSLUCENT,
     ).apply {
       gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-      y = dp(14)
       softInputMode =
         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
           WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
@@ -100,89 +150,137 @@ class OverlayPromptService : Service() {
 
   @SuppressLint("ClickableViewAccessibility")
   private fun buildOverlayView(): View {
-    val root = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(dp(16), 0, dp(16), dp(8))
+    val root = FrameLayout(this).apply {
+      setBackgroundColor(Color.TRANSPARENT)
     }
 
-    val liveChip = LinearLayout(this).apply {
+    // Dim background when expanded
+    val dimBackground = View(this).apply {
+      setBackgroundColor(Color.argb(128, 0, 0, 0))
+      visibility = View.GONE
+      setOnClickListener { collapseOverlay() }
+    }
+    root.addView(dimBackground, FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.MATCH_PARENT,
+      FrameLayout.LayoutParams.MATCH_PARENT
+    ))
+
+    // Main content container
+    val contentContainer = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.BOTTOM
+      setBackgroundColor(Color.TRANSPARENT)
+    }
+
+    // Response area (hidden by default)
+    responseContainer = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      background = rounded(Color.WHITE, dp(24).toFloat())
+      elevation = dp(8).toFloat()
+      setPadding(dp(20), dp(20), dp(20), dp(20))
+      visibility = View.GONE
+    }
+
+    // Response header
+    val responseHeader = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-      background = rounded(Color.rgb(249, 249, 253), dp(28).toFloat())
-      elevation = dp(5).toFloat()
-      setPadding(dp(18), dp(10), dp(18), dp(10))
-      setOnClickListener { openRoute("/voice", startScreenshot = true) }
     }
-    liveChip.addView(
+    responseHeader.addView(
       TextView(this).apply {
-        text = "⎘"
-        textSize = 20f
-        setTextColor(Color.rgb(23, 27, 31))
-        gravity = Gravity.CENTER
+        text = "Відповідь OleksandrAi"
+        textSize = 18f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.BLACK)
       },
-      LinearLayout.LayoutParams(dp(30), dp(30)),
+      LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
-    liveChip.addView(
-      TextView(this).apply {
-        text = "Поділитись екраном у режимі Live"
-        textSize = 17f
-        setTextColor(Color.rgb(33, 35, 38))
-        includeFontPadding = false
-      },
-      LinearLayout.LayoutParams(
-        0,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-        1f,
-      ).apply {
-        leftMargin = dp(8)
-      },
-    )
-    root.addView(
-      liveChip,
+    val collapseButton = TextView(this).apply {
+      text = "✕"
+      textSize = 24f
+      setTextColor(Color.GRAY)
+      setPadding(dp(16), dp(8), dp(16), dp(8))
+      setOnClickListener { collapseOverlay() }
+    }
+    responseHeader.addView(collapseButton)
+    responseContainer?.addView(responseHeader)
+
+    // Response content
+    responseScrollView = ScrollView(this).apply {
+      isVerticalScrollBarEnabled = true
+    }
+    val responseText = TextView(this).apply {
+      text = "Ваш запит обробляється..."
+      textSize = 16f
+      setTextColor(Color.parseColor("#333333"))
+      setLineSpacing(dp(4).toFloat(), 1.0f)
+    }
+    responseScrollView?.addView(responseText)
+    responseContainer?.addView(
+      responseScrollView,
       LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
+        0,
+        1f
       ).apply {
-        leftMargin = dp(12)
-        rightMargin = dp(96)
-        bottomMargin = dp(12)
-      },
+        topMargin = dp(16)
+      }
     )
 
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      background = rounded(Color.rgb(250, 250, 255), dp(32).toFloat())
-      elevation = dp(7).toFloat()
-      setPadding(dp(22), dp(8), dp(22), dp(16))
+    // Open full app button
+    val openAppButton = Button(this).apply {
+      text = "Відкрити повноцінний додаток"
+      setTextColor(Color.WHITE)
+      setBackgroundColor(Color.parseColor("#6200EE"))
+      setPadding(dp(20), dp(12), dp(20), dp(12))
+      setOnClickListener { openRoute("/chat") }
     }
+    responseContainer?.addView(
+      openAppButton,
+      LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+      ).apply {
+        topMargin = dp(16)
+      }
+    )
 
-    val dragHandle = View(this).apply {
-      background = rounded(Color.rgb(132, 132, 138), dp(2).toFloat())
-    }
-    card.addView(
-      dragHandle,
-      LinearLayout.LayoutParams(dp(56), dp(4)).apply {
-        gravity = Gravity.CENTER_HORIZONTAL
+    contentContainer.addView(
+      responseContainer,
+      LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        0,
+        1f
+      ).apply {
+        leftMargin = dp(16)
+        rightMargin = dp(16)
         bottomMargin = dp(8)
-      },
+      }
     )
 
+    // Prompt panel (always visible at bottom)
+    val promptPanel = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      background = rounded(Color.WHITE, dp(28).toFloat())
+      elevation = dp(12).toFloat()
+      setPadding(dp(20), dp(16), dp(20), dp(16))
+    }
+
+    // Prompt input
     promptInput = EditText(this).apply {
-      hint = "Запитати OleksandrAi"
-      setHintTextColor(Color.rgb(106, 108, 116))
-      setTextColor(Color.rgb(24, 26, 30))
-      textSize = 22f
-      background = null
+      hint = "Запитати OleksandrAi..."
+      setHintTextColor(Color.parseColor("#9E9E9E"))
+      setTextColor(Color.BLACK)
+      textSize = 18f
+      background = rounded(Color.parseColor("#F5F5F5"), dp(20).toFloat())
+      setPadding(dp(16), dp(12), dp(16), dp(12))
       minLines = 1
       maxLines = 4
       isSingleLine = false
       inputType =
         InputType.TYPE_CLASS_TEXT or
-          InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-          InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+          InputType.TYPE_TEXT_FLAG_MULTI_LINE
       imeOptions = EditorInfo.IME_ACTION_SEND
-      setPadding(0, dp(2), 0, dp(10))
       setOnEditorActionListener { _, actionId, _ ->
         if (actionId == EditorInfo.IME_ACTION_SEND) {
           submitPrompt()
@@ -192,155 +290,108 @@ class OverlayPromptService : Service() {
         }
       }
     }
-    card.addView(
+    promptPanel.addView(
       promptInput,
       LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-      ),
-    )
-
-    // Expandable menu
-    val expandableMenu = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      visibility = View.GONE
-      setPadding(0, dp(6), 0, dp(10))
-    }
-
-    val menuItems = listOf(
-      Pair("📷 Камера") { openRoute("/voice") },
-      Pair("🖥️ Аналіз екрану") { openRoute("/voice", startScreenshot = true) },
-      Pair("💬 Чат") { openRoute("/chat") }
-    )
-
-    for ((label, onClick) in menuItems) {
-      val itemBtn = TextView(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.rgb(33, 35, 38))
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-        background = rounded(Color.rgb(238, 240, 245), dp(18).toFloat())
-        setOnClickListener {
-          onClick()
-          expandableMenu.visibility = View.GONE
-        }
-      }
-      expandableMenu.addView(
-        itemBtn,
-        LinearLayout.LayoutParams(
-          LinearLayout.LayoutParams.WRAP_CONTENT,
-          LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-          rightMargin = dp(8)
-        }
+        LinearLayout.LayoutParams.WRAP_CONTENT
       )
-    }
-    card.addView(expandableMenu)
+    )
 
-    val actions = LinearLayout(this).apply {
+    // Action buttons row
+    val actionsRow = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-    }
-
-    var menuOpen = false
-    val plusButton = actionTextButton("+", 32f) {
-      menuOpen = !menuOpen
-      expandableMenu.visibility = if (menuOpen) View.VISIBLE else View.GONE
-    }
-    actions.addView(
-      plusButton,
-      LinearLayout.LayoutParams(dp(52), dp(52)),
-    )
-    actions.addView(
-      View(this),
-      LinearLayout.LayoutParams(0, 1, 1f),
-    )
-    actions.addView(
-      actionTextButton("🎙", 30f) { openRoute("/voice") },
-      LinearLayout.LayoutParams(dp(52), dp(52)).apply {
-        rightMargin = dp(10)
-      },
-    )
-    actions.addView(
-      actionTextButton("|||", 26f) { submitPrompt() },
-      LinearLayout.LayoutParams(dp(58), dp(52)),
-    )
-    card.addView(
-      actions,
-      LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-      ),
-    )
-
-    root.addView(
-      card,
-      LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-      ),
-    )
-
-    val toolbar = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER
       setPadding(0, dp(12), 0, 0)
     }
-    toolbar.addView(toolbarButton("☺") { focusPrompt() })
-    toolbar.addView(toolbarButton("A⇄") { openRoute("/translator") })
-    toolbar.addView(toolbarButton("▣") { openRoute("/widgets") })
-    toolbar.addView(toolbarButton("⚙") { openRoute("/settings") })
-    toolbar.addView(toolbarButton("…") { stopSelf() })
-    root.addView(
-      toolbar,
-      LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-      ),
+
+    // Screenshot button
+    val screenshotButton = createActionButton("📷") {
+      openRoute("/voice", startScreenshot = true)
+    }
+    actionsRow.addView(screenshotButton)
+
+    // Camera button
+    val cameraButton = createActionButton("�") {
+      openRoute("/voice")
+    }
+    actionsRow.addView(cameraButton)
+
+    // Voice button
+    val voiceButton = createActionButton("🎙️") {
+      openRoute("/voice")
+    }
+    actionsRow.addView(voiceButton)
+
+    // Spacer
+    actionsRow.addView(
+      View(this),
+      LinearLayout.LayoutParams(0, 1, 1f)
     )
 
-    attachDragHandler(dragHandle)
+    // Submit button
+    val submitButton = Button(this).apply {
+      text = "Надіслати"
+      setTextColor(Color.WHITE)
+      setBackgroundColor(Color.parseColor("#6200EE"))
+      setPadding(dp(24), dp(12), dp(24), dp(12))
+      textSize = 16f
+      setTypeface(null, Typeface.BOLD)
+      setOnClickListener { submitPrompt() }
+    }
+    actionsRow.addView(submitButton)
+
+    promptPanel.addView(
+      actionsRow,
+      LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+      )
+    )
+
+    contentContainer.addView(
+      promptPanel,
+      LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+      ).apply {
+        leftMargin = dp(16)
+        rightMargin = dp(16)
+        bottomMargin = dp(24)
+      }
+    )
+
+    root.addView(contentContainer, FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.MATCH_PARENT,
+      FrameLayout.LayoutParams.MATCH_PARENT
+    ))
+
     return root
   }
 
-  @SuppressLint("ClickableViewAccessibility")
-  private fun attachDragHandler(handle: View) {
-    handle.setOnTouchListener(
-      object : View.OnTouchListener {
-        private var downX = 0f
-        private var downY = 0f
-        private var startX = 0
-        private var startY = 0
+  private fun createActionButton(emoji: String, onClick: () -> Unit): ImageButton {
+    return ImageButton(this).apply {
+      text = emoji
+      setBackgroundColor(Color.parseColor("#F5F5F5"))
+      setPadding(dp(12), dp(12), dp(12), dp(12))
+      scaleType = android.widget.ImageView.ScaleType.CENTER
+      val params = LinearLayout.LayoutParams(dp(48), dp(48))
+      params.rightMargin = dp(8)
+      layoutParams = params
+      setOnClickListener { onClick() }
+    }
+  }
 
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-          val params = layoutParams ?: return false
-          when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-              downX = event.rawX
-              downY = event.rawY
-              startX = params.x
-              startY = params.y
-              return true
-            }
+  private fun collapseOverlay() {
+    isExpanded = false
+    responseContainer?.visibility = View.GONE
+    promptInput?.text?.clear()
+    focusPrompt()
+  }
 
-            MotionEvent.ACTION_MOVE -> {
-              params.x = startX + (event.rawX - downX).roundToInt()
-              params.y = (startY - (event.rawY - downY).roundToInt()).coerceAtLeast(0)
-              overlayView?.let {
-                try {
-                  windowManager.updateViewLayout(it, params)
-                } catch (_: Throwable) {
-                  return false
-                }
-              }
-              return true
-            }
-          }
-          return false
-        }
-      },
-    )
+  private fun expandOverlay() {
+    isExpanded = true
+    responseContainer?.visibility = View.VISIBLE
   }
 
   private fun submitPrompt() {
@@ -354,8 +405,16 @@ class OverlayPromptService : Service() {
       hideKeyboard()
       return
     }
-    openChatPrompt(raw)
-    stopSelf()
+    // Show response in overlay instead of redirecting to main app
+    showResponseInOverlay(raw)
+    promptInput?.text?.clear()
+    hideKeyboard()
+  }
+
+  private fun showResponseInOverlay(prompt: String) {
+    expandOverlay()
+    val responseText = responseScrollView?.getChildAt(0) as? TextView
+    responseText?.text = "Обробка запиту: $prompt\n\nВідповідь OleksandrAi буде відображена тут після інтеграції з API."
   }
 
   private fun openRequestedApp(command: String): Boolean {
@@ -428,36 +487,6 @@ class OverlayPromptService : Service() {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     startActivity(intent)
-  }
-
-  private fun actionTextButton(label: String, size: Float, onClick: () -> Unit): TextView {
-    return TextView(this).apply {
-      text = label
-      textSize = size
-      typeface = Typeface.DEFAULT
-      setTextColor(Color.rgb(17, 20, 24))
-      gravity = Gravity.CENTER
-      includeFontPadding = false
-      setOnClickListener { onClick() }
-    }
-  }
-
-  private fun toolbarButton(label: String, onClick: () -> Unit): TextView {
-    return TextView(this).apply {
-      text = label
-      textSize = 22f
-      setTextColor(Color.rgb(27, 30, 35))
-      gravity = Gravity.CENTER
-      includeFontPadding = false
-      background = rounded(Color.rgb(239, 240, 244), dp(24).toFloat())
-      elevation = dp(2).toFloat()
-      setOnClickListener { onClick() }
-    }.also { button ->
-      button.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-        leftMargin = dp(10)
-        rightMargin = dp(10)
-      }
-    }
   }
 
   private fun rounded(color: Int, radius: Float): GradientDrawable {

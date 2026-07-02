@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
+import 'learn_summary_widget.dart';
 
 class LearnScreen extends StatefulWidget {
   const LearnScreen({super.key});
@@ -20,6 +21,28 @@ class _LearnScreenState extends State<LearnScreen> {
   _LearnTab tab = _LearnTab.chat;
   List<PlatformFile> files = const [];
   final imagePicker = ImagePicker();
+  
+  // Sample learning data - in real app this would come from AI analysis
+  List<LearnTopic> sampleTopics = [
+    LearnTopic(
+      name: 'Основи програмування',
+      progress: 0.8,
+      description: 'Змінні, типи даних, оператори',
+      subtopics: ['Змінні', 'Типи даних', 'Оператори'],
+    ),
+    LearnTopic(
+      name: 'Структури даних',
+      progress: 0.5,
+      description: 'Масиви, списки, словники',
+      subtopics: ['Масиви', 'Списки', 'Словники'],
+    ),
+    LearnTopic(
+      name: 'Алгоритми',
+      progress: 0.2,
+      description: 'Сортування, пошук, рекурсія',
+      subtopics: ['Сортування', 'Пошук', 'Рекурсія'],
+    ),
+  ];
 
   Future<void> _pickFiles() async {
     final picked = await FilePicker.platform.pickFiles(allowMultiple: true);
@@ -209,6 +232,10 @@ class _LearnScreenState extends State<LearnScreen> {
           emptyHint:
               'Paste material and ask for explanations, summaries, and quiz cards.',
         ),
+        _LearnTab.summary => _SummaryTab(
+          topics: sampleTopics,
+          onVoiceSummary: _onVoiceSummary,
+        ),
         _LearnTab.studio => _StudioTab(
           files: files,
           onOpenTestStudio: () => context.go('/alexander'),
@@ -231,6 +258,11 @@ class _LearnScreenState extends State<LearnScreen> {
             label: 'Chat',
           ),
           NavigationDestination(
+            icon: Icon(Icons.insights_rounded),
+            selectedIcon: Icon(Icons.insights_rounded),
+            label: 'Summary',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.science_rounded),
             selectedIcon: Icon(Icons.science_rounded),
             label: 'Studio',
@@ -239,9 +271,16 @@ class _LearnScreenState extends State<LearnScreen> {
       ),
     );
   }
+
+  void _onVoiceSummary() {
+    // TODO: Implement voice summary using Murf.ai
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Голосова зводка скоро буде доступна')),
+    );
+  }
 }
 
-enum _LearnTab { files, chat, studio }
+enum _LearnTab { files, chat, summary, studio }
 
 class _FilesTab extends StatelessWidget {
   const _FilesTab({required this.files, required this.onPickFiles});
@@ -326,3 +365,181 @@ class _StudioTab extends StatelessWidget {
     );
   }
 }
+
+class _SummaryTab extends StatelessWidget {
+  const _SummaryTab({
+    required this.topics,
+    required this.onVoiceSummary,
+  });
+
+  final List<LearnTopic> topics;
+  final VoidCallback onVoiceSummary;
+
+  @override
+  Widget build(BuildContext context) {
+    // Calculate overall progress
+    final overallProgress = topics.isEmpty 
+        ? 0.0 
+        : topics.map((t) => t.progress).reduce((a, b) => a + b) / topics.length;
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        LearnSummaryWidget(
+          title: 'Прогрес навчання',
+          topics: topics,
+          progress: overallProgress,
+          onVoiceSummary: onVoiceSummary,
+        ),
+        Card(
+          margin: const EdgeInsets.all(12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Рекомендації',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                _RecommendationItem(
+                  icon: CupertinoIcons.book_fill,
+                  title: 'Повторіть основи',
+                  description: 'Основи програмування потребують уваги',
+                  priority: RecommendationPriority.high,
+                ),
+                const SizedBox(height: 8),
+                _RecommendationItem(
+                  icon: CupertinoIcons.play_fill,
+                  title: 'Продовжіть вивчення структур',
+                  description: 'Структури даних - наступний крок',
+                  priority: RecommendationPriority.medium,
+                ),
+                const SizedBox(height: 8),
+                _RecommendationItem(
+                  icon: CupertinoIcons.lightbulb_fill,
+                  title: 'Спробуйте практичні завдання',
+                  description: 'Закріпіть знання алгоритмів на практиці',
+                  priority: RecommendationPriority.low,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RecommendationItem extends StatelessWidget {
+  const _RecommendationItem({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.priority,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final RecommendationPriority priority;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _getPriorityColor().withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: _getPriorityColor(),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: _getPriorityColor()),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          _PriorityBadge(priority: priority),
+        ],
+      ),
+    );
+  }
+
+  Color _getPriorityColor() {
+    switch (priority) {
+      case RecommendationPriority.high:
+        return Colors.red;
+      case RecommendationPriority.medium:
+        return Colors.orange;
+      case RecommendationPriority.low:
+        return Colors.blue;
+    }
+  }
+}
+
+class _PriorityBadge extends StatelessWidget {
+  const _PriorityBadge({required this.priority});
+
+  final RecommendationPriority priority;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = switch (priority) {
+      RecommendationPriority.high => 'Високий',
+      RecommendationPriority.medium => 'Середній',
+      RecommendationPriority.low => 'Низький',
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: _getBadgeColor(),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Color _getBadgeColor() {
+    switch (priority) {
+      case RecommendationPriority.high:
+        return Colors.red;
+      case RecommendationPriority.medium:
+        return Colors.orange;
+      case RecommendationPriority.low:
+        return Colors.blue;
+    }
+  }
+}
+
+enum RecommendationPriority { high, medium, low }

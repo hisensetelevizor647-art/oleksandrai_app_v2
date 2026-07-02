@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -207,6 +208,43 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
       return;
     }
 
+    // Ask user if they want to download as single file or ZIP
+    final downloadType = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(CupertinoIcons.doc),
+              title: const Text('Single file'),
+              subtitle: Text('${_extensionForLanguage(state.language).toUpperCase()} file'),
+              onTap: () => Navigator.of(context).pop('single'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.archivebox),
+              title: const Text('ZIP archive'),
+              subtitle: const Text('For larger projects with multiple files'),
+              onTap: () => Navigator.of(context).pop('zip'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (downloadType == null) {
+      return;
+    }
+
+    if (downloadType == 'single') {
+      await _downloadSingleFile(code);
+    } else {
+      await _downloadAsZip(code);
+    }
+  }
+
+  Future<void> _downloadSingleFile(String code) async {
     final extension = _extensionForLanguage(state.language);
     final bytes = base64Decode(base64Encode(code.codeUnits));
     final filePath = await FilePicker.platform.saveFile(
@@ -233,6 +271,72 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
         downloadMeta: {
           'path': filePath,
           'timestamp': DateTime.now().toIso8601String(),
+          'type': 'single',
+        },
+      );
+    });
+  }
+
+  Future<void> _downloadAsZip(String code) async {
+    final extension = _extensionForLanguage(state.language);
+    final fileName = 'oleksandrai_code.$extension';
+    
+    // Create a ZIP archive
+    final archive = Archive();
+    
+    // Add the code file to the archive
+    final fileBytes = code.codeUnits;
+    final file = ArchiveFile(fileName, fileBytes.length, fileBytes);
+    archive.addFile(file);
+    
+    // Add a README file
+    final readmeContent = '''OleksandrAi Code Studio Export
+============================
+Generated code: $fileName
+Language: ${state.language}
+Generated at: ${DateTime.now().toIso8601String()}
+''';
+    final readmeBytes = readmeContent.codeUnits;
+    final readmeFile = ArchiveFile('README.txt', readmeBytes.length, readmeBytes);
+    archive.addFile(readmeFile);
+    
+    // Convert archive to bytes
+    final zipBytes = ZipEncoder().encode(archive);
+    if (zipBytes == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to create ZIP archive')),
+      );
+      return;
+    }
+    
+    // Save the ZIP file
+    final filePath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save generated code as ZIP',
+      fileName: 'oleksandrai_code.zip',
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      bytes: (Platform.isAndroid || Platform.isIOS) ? zipBytes : null,
+    );
+
+    if (filePath == null) {
+      return;
+    }
+
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      await File(filePath).writeAsBytes(zipBytes);
+    }
+    
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      state = state.copyWith(
+        downloadMeta: {
+          'path': filePath,
+          'timestamp': DateTime.now().toIso8601String(),
+          'type': 'zip',
         },
       );
     });

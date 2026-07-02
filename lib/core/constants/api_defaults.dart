@@ -27,6 +27,8 @@ class ApiDefaults {
     'rss2json': 'https://api.rss2json.com/v1/api.json',
     'nominatimSearch': 'https://nominatim.openstreetmap.org/search',
     'nominatimReverse': 'https://nominatim.openstreetmap.org/reverse',
+    'murfSpeech': 'https://global.api.murf.ai/v1/speech/stream',
+    'murfVoices': 'https://global.api.murf.ai/v1/speech/voices',
   };
 
   static const keys = {
@@ -41,5 +43,6 @@ class ApiDefaults {
     'searchapi': '',
     'nvidia': '',
     'json2video': '',
+    'murf': 'ap2_822f56d9-0f3e-417f-bb85-1889d5c253c0',
   };
 }

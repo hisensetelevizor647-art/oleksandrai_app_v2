@@ -14,6 +14,7 @@ import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import 'saved_tests_screen.dart';
 
 class TestScreen extends ConsumerStatefulWidget {
   const TestScreen({super.key});
@@ -214,34 +215,12 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   }
 
   Future<void> _openSavedTests() async {
-    final raw = await ref.read(appStorageProvider).getString(_testHistoryKey);
-    final entries = raw == null || raw.isEmpty
-        ? <dynamic>[]
-        : (jsonDecode(raw) as List<dynamic>);
     if (!mounted) {
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(title: Text('Saved tests')),
-            if (entries.isEmpty)
-              const ListTile(title: Text('No saved tests yet')),
-            ...entries.whereType<Map<String, dynamic>>().map(
-              (entry) => ListTile(
-                leading: const Icon(CupertinoIcons.bookmark),
-                title: Text(
-                  '${entry['score'] ?? 0}/${entry['total'] ?? 0} saved test',
-                ),
-                subtitle: Text((entry['createdAt'] ?? '').toString()),
-              ),
-            ),
-          ],
-        ),
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const SavedTestsScreen(),
       ),
     );
   }

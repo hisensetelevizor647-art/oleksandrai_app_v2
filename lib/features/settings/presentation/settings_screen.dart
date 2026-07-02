@@ -8,7 +8,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_theme.dart';
@@ -34,6 +36,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool checkingForUpdates = false;
   String? updateAvailableVersion;
   bool updateDialogShown = false;
+  static const _installerChannel = MethodChannel('ai.oleksandrai.app/installer');
 
   @override
   void initState() {
@@ -201,7 +204,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 latestVersion,
               );
               if (mounted) Navigator.of(context).pop();
-              _openUpdateSite();
+              _downloadUpdate(latestVersion);
             },
             child: const Text('Завантажити'),
           ),
@@ -215,6 +218,183 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (await canLaunchUrl(url)) {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     }
+  }
+
+  Future<void> _downloadUpdate(String version) async {
+    // Show download progress dialog
+    if (!mounted) return;
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _UpdateDownloadDialog(version: version),
+    );
+  }
+}
+
+class _UpdateDownloadDialog extends StatefulWidget {
+  const _UpdateDownloadDialog({required this.version});
+
+  final String version;
+
+  @override
+  State<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
+}
+
+class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
+  double _downloadProgress = 0.0;
+  bool _downloading = true;
+  bool _downloadComplete = false;
+  String? _downloadedFilePath;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _startDownload();
+  }
+
+  Future<void> _startDownload() async {
+    try {
+      final dio = Dio();
+      final downloadUrl = 'https://appoaiupdate.netlify.app/app-release.apk';
+      
+      // Get external cache directory for download
+      final directory = await getExternalCacheDirectory();
+      final fileName = 'oleksandrai_update_${widget.version}.apk';
+      final savePath = '${directory.path}/$fileName';
+
+      await dio.download(
+        downloadUrl,
+        savePath,
+        onReceiveProgress: (received, total) {
+          if (total != -1) {
+            setState(() {
+              _downloadProgress = received / total;
+            });
+          }
+        },
+        deleteOnError: true,
+      );
+
+      setState(() {
+        _downloading = false;
+        _downloadComplete = true;
+        _downloadedFilePath = savePath;
+      });
+    } catch (e) {
+      setState(() {
+        _downloading = false;
+        _errorMessage = 'Помилка завантаження: $e';
+      });
+    }
+  }
+
+  Future<void> _installUpdate() async {
+    if (_downloadedFilePath == null) return;
+
+    try {
+      final result = await _installerChannel.invokeMethod('installApk', {
+        'apkPath': _downloadedFilePath,
+      });
+
+      if (!mounted) return;
+      Navigator.of(context).pop();
+
+      if (result == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Відкрито менеджер встановлення')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не вдалося відкрити менеджер встановлення')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Помилка встановлення: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Завантаження оновлення ${widget.version}'),
+      content: SizedBox(
+        width: 300,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_errorMessage != null) ...[
+              Icon(
+                CupertinoIcons.xmark_circle,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _errorMessage!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _errorMessage = null;
+                    _downloading = true;
+                    _downloadProgress = 0.0;
+                  });
+                  _startDownload();
+                },
+                child: const Text('Спробувати знову'),
+              ),
+            ] else if (_downloading) ...[
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text('${(_downloadProgress * 100).round()}%'),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: _downloadProgress),
+              const SizedBox(height: 8),
+              Text(
+                'Завантаження оновлення...',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else if (_downloadComplete) ...[
+              Icon(
+                CupertinoIcons.checkmark_circle_fill,
+                size: 48,
+                color: Colors.green,
+              ),
+              const SizedBox(height: 16),
+              const Text('Завантаження завершено!'),
+              const SizedBox(height: 8),
+              Text(
+                'Файл готовий до встановлення',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        if (!_downloading && _errorMessage == null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Скасувати'),
+          ),
+        if (_downloadComplete)
+          FilledButton(
+            onPressed: _installUpdate,
+            child: const Text('Встановити'),
+          ),
+      ],
+    );
   }
 
   Future<void> _saveCustomInstruction() async {

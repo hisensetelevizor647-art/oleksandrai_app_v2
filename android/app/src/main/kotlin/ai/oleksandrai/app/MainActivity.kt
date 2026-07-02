@@ -45,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
   private lateinit var assistantChannel: MethodChannel
   private lateinit var healthChannel: MethodChannel
   private lateinit var widgetsChannel: MethodChannel
+  private lateinit var appInstallerChannel: MethodChannel
   private lateinit var healthPermissionLauncher: ActivityResultLauncher<Set<String>>
   private lateinit var screenshotLauncher: ActivityResultLauncher<Intent>
   private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
@@ -56,6 +57,7 @@ class MainActivity : FlutterFragmentActivity() {
     private const val ASSISTANT_CHANNEL = "ai.oleksandrai.app/assistant"
     private const val HEALTH_CHANNEL = "ai.oleksandrai.app/health"
     private const val WIDGETS_CHANNEL = "ai.oleksandrai.app/widgets"
+    private const val APP_INSTALLER_CHANNEL = "ai.oleksandrai.app/installer"
     private const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
     private var pendingIntentPayload: Map<String, Any?>? = null
   }
@@ -216,6 +218,25 @@ class MainActivity : FlutterFragmentActivity() {
           getDeviceLocation(result)
         }
 
+        else -> result.notImplemented()
+      }
+    }
+
+    appInstallerChannel = MethodChannel(
+      flutterEngine.dartExecutor.binaryMessenger,
+      APP_INSTALLER_CHANNEL,
+    )
+    appInstallerChannel.setMethodCallHandler { call, result ->
+      when (call.method) {
+        "installApk" -> {
+          val args = call.arguments as? Map<*, *>
+          val apkPath = args?.get("apkPath")?.toString()
+          if (apkPath != null) {
+            installApk(apkPath, result)
+          } else {
+            result.error("INVALID_ARGUMENT", "APK path is required", null)
+          }
+        }
         else -> result.notImplemented()
       }
     }
@@ -847,6 +868,36 @@ class MainActivity : FlutterFragmentActivity() {
           "files" to (streams?.map { it.toString() } ?: emptyList<String>()),
         )
       }
+    }
+  }
+
+  private fun installApk(apkPath: String, result: MethodChannel.Result) {
+    try {
+      val apkFile = java.io.File(apkPath)
+      if (!apkFile.exists()) {
+        result.error("FILE_NOT_FOUND", "APK file not found at $apkPath", null)
+        return
+      }
+
+      val apkUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        android.provider.FileProvider.getUriForFile(
+          this,
+          "${packageName}.fileprovider",
+          apkFile
+        )
+      } else {
+        Uri.fromFile(apkFile)
+      }
+
+      val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(apkUri, "application/vnd.android.package-archive")
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+      }
+
+      startActivity(intent)
+      result.success(true)
+    } catch (e: Exception) {
+      result.error("INSTALL_ERROR", "Failed to install APK: ${e.message}", null)
     }
   }
 }
