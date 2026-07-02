@@ -312,7 +312,7 @@ class OverlayPromptService : Service() {
     actionsRow.addView(screenshotButton)
 
     // Camera button
-    val cameraButton = createActionButton("�") {
+    val cameraButton = createActionButton("📸") {
       openRoute("/voice")
     }
     actionsRow.addView(cameraButton)
