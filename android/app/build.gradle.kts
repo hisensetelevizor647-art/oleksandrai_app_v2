@@ -22,7 +22,7 @@ plugins {
 android {
     namespace = "ai.oleksandrai.app"
     compileSdk = 35
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "27.1.12297006"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -38,10 +38,10 @@ android {
         applicationId = "ai.oleksandrai.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = maxOf(26, flutter.minSdkVersion)
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 26051403
+        versionName = "1.2.1"
     }
 
     signingConfigs {
