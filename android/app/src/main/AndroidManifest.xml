@@ -86,7 +86,8 @@
             android:foregroundServiceType="mediaPlayback|microphone" />
         <service
             android:name=".OverlayPromptService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
         <service
             android:name=".OleksandrAiVoiceInteractionService"
             android:permission="android.permission.BIND_VOICE_INTERACTION"
