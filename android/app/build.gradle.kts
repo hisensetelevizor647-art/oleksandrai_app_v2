@@ -21,7 +21,7 @@ plugins {
 
 android {
     namespace = "ai.oleksandrai.app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
