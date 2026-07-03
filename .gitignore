@@ -53,6 +53,7 @@ lib/generated_plugin_registrant.dart
 
 # APK files (these are built artifacts)
 *.apk
+apk/github-actions/
 
 # Update site files (these are separate deployment)
 oleksandrai_update_site/apks/
