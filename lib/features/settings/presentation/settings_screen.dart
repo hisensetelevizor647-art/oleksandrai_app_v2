@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,8 +21,8 @@ import '../../../shared/models/chat_thread.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 
-// Top-level installer channel (used by update dialog)
 final MethodChannel _installerChannel = MethodChannel('ai.oleksandrai.app/installer');
+
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -39,7 +39,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool checkingForUpdates = false;
   String? updateAvailableVersion;
   bool updateDialogShown = false;
-  // installer channel removed from here; using top-level _installerChannel
 
   @override
   void initState() {
