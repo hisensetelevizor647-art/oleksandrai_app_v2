@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+// import 'dart:typed_data'; // not required: return raw List<int> to avoid typed_data issues on some analyzers
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -25,7 +25,7 @@ class MurfService {
   }
 
   /// Generate speech from text using Murf.ai streaming API
-  Future<Uint8List> generateSpeech({
+  Future<List<int>> generateSpeech({
     required String text,
     String voiceId = 'en-US-natalie',
     String model = 'falcon-2',
@@ -60,9 +60,9 @@ class MurfService {
       );
 
       if (response.data is List<int>) {
-        return Uint8List.fromList(response.data as List<int>);
-      } else if (response.data is Uint8List) {
-        return response.data as Uint8List;
+        return response.data as List<int>;
+      } else if (response.data is List<dynamic>) {
+        return (response.data as List<dynamic>).cast<int>().toList();
       } else {
         throw Exception('Unexpected response format');
       }
