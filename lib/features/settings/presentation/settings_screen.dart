@@ -21,6 +21,9 @@ import '../../../shared/models/chat_thread.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
 import '../../auth/presentation/auth_screen.dart';
 
+// Top-level installer channel (used by update dialog)
+final MethodChannel _installerChannel = MethodChannel('ai.oleksandrai.app/installer');
+
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -36,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool checkingForUpdates = false;
   String? updateAvailableVersion;
   bool updateDialogShown = false;
-  static const _installerChannel = MethodChannel('ai.oleksandrai.app/installer');
+  // installer channel removed from here; using top-level _installerChannel
 
   @override
   void initState() {
@@ -232,16 +235,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-class _UpdateDownloadDialog extends StatefulWidget {
+class _UpdateDownloadDialog extends ConsumerStatefulWidget {
   const _UpdateDownloadDialog({required this.version});
 
   final String version;
 
   @override
-  State<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
+  ConsumerState<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
 }
 
-class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
+class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
   double _downloadProgress = 0.0;
   bool _downloading = true;
   bool _downloadComplete = false;
