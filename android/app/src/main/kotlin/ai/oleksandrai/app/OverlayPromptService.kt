@@ -374,7 +374,6 @@ class OverlayPromptService : Service() {
       text = emoji
       setBackgroundColor(Color.parseColor("#F5F5F5"))
       setPadding(dp(12), dp(12), dp(12), dp(12))
-      scaleType = android.widget.ImageView.ScaleType.CENTER
       val params = LinearLayout.LayoutParams(dp(48), dp(48))
       params.rightMargin = dp(8)
       layoutParams = params
