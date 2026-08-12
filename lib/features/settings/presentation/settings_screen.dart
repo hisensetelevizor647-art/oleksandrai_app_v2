@@ -1,7 +1,6 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -162,26 +161,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     
     // Fallback changelog if empty
     if (changelog.isEmpty) {
-      changelog = ['Покращення продуктивності', 'Виправлення помилок'];
+      changelog = ['ÐŸÐ¾ÐºÑ€Ð°Ñ‰ÐµÐ½Ð½Ñ Ð¿Ñ€Ð¾Ð´ÑƒÐºÑ‚Ð¸Ð²Ð½Ð¾ÑÑ‚Ñ–', 'Ð’Ð¸Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð½Ñ Ð¿Ð¾Ð¼Ð¸Ð»Ð¾Ðº'];
     }
     
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text('Нова версія доступна: $latestVersion'),
+        title: Text('ÐÐ¾Ð²Ð° Ð²ÐµÑ€ÑÑ–Ñ Ð´Ð¾ÑÑ‚ÑƒÐ¿Ð½Ð°: $latestVersion'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Що нового:'),
+            const Text('Ð©Ð¾ Ð½Ð¾Ð²Ð¾Ð³Ð¾:'),
             const SizedBox(height: 8),
             ...changelog.map((item) => Padding(
               padding: const EdgeInsets.only(left: 8, bottom: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('â€¢ ', style: TextStyle(fontWeight: FontWeight.bold)),
                   Expanded(child: Text(item)),
                 ],
               ),
@@ -197,7 +196,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
               if (mounted) Navigator.of(context).pop();
             },
-            child: const Text('Пізніше'),
+            child: const Text('ÐŸÑ–Ð·Ð½Ñ–ÑˆÐµ'),
           ),
           FilledButton(
             onPressed: () async {
@@ -208,7 +207,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (mounted) Navigator.of(context).pop();
               _downloadUpdate(latestVersion);
             },
-            child: const Text('Завантажити'),
+            child: const Text('Ð—Ð°Ð²Ð°Ð½Ñ‚Ð°Ð¶Ð¸Ñ‚Ð¸'),
           ),
         ],
       ),
@@ -230,172 +229,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => _UpdateDownloadDialog(version: version),
-    );
-  }
-}
-
-class _UpdateDownloadDialog extends ConsumerStatefulWidget {
-  const _UpdateDownloadDialog({required this.version});
-
-  final String version;
-
-  @override
-  ConsumerState<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
-}
-
-class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
-  double _downloadProgress = 0.0;
-  bool _downloading = true;
-  bool _downloadComplete = false;
-  String? _downloadedFilePath;
-  String? _errorMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _startDownload();
-  }
-
-  Future<void> _startDownload() async {
-    try {
-      final dio = Dio();
-      final downloadUrl = 'https://appoaiupdate.netlify.app/app-release.apk';
-      
-      // Get external cache directory for download
-      final directory = await getExternalCacheDirectory();
-      final fileName = 'oleksandrai_update_${widget.version}.apk';
-      final savePath = '${directory.path}/$fileName';
-
-      await dio.download(
-        downloadUrl,
-        savePath,
-        onReceiveProgress: (received, total) {
-          if (total != -1) {
-            setState(() {
-              _downloadProgress = received / total;
-            });
-          }
-        },
-        deleteOnError: true,
-      );
-
-      setState(() {
-        _downloading = false;
-        _downloadComplete = true;
-        _downloadedFilePath = savePath;
-      });
-    } catch (e) {
-      setState(() {
-        _downloading = false;
-        _errorMessage = 'Помилка завантаження: $e';
-      });
-    }
-  }
-
-  Future<void> _installUpdate() async {
-    if (_downloadedFilePath == null) return;
-
-    try {
-      final result = await _installerChannel.invokeMethod('installApk', {
-        'apkPath': _downloadedFilePath,
-      });
-
-      if (!mounted) return;
-      Navigator.of(context).pop();
-
-      if (result == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Відкрито менеджер встановлення')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не вдалося відкрити менеджер встановлення')),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Помилка встановлення: $e')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('Завантаження оновлення ${widget.version}'),
-      content: SizedBox(
-        width: 300,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_errorMessage != null) ...[
-              Icon(
-                CupertinoIcons.xmark_circle,
-                size: 48,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    _errorMessage = null;
-                    _downloading = true;
-                    _downloadProgress = 0.0;
-                  });
-                  _startDownload();
-                },
-                child: const Text('Спробувати знову'),
-              ),
-            ] else if (_downloading) ...[
-              const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              Text('${(_downloadProgress * 100).round()}%'),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: _downloadProgress),
-              const SizedBox(height: 8),
-              Text(
-                'Завантаження оновлення...',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ] else if (_downloadComplete) ...[
-              Icon(
-                CupertinoIcons.checkmark_circle_fill,
-                size: 48,
-                color: Colors.green,
-              ),
-              const SizedBox(height: 16),
-              const Text('Завантаження завершено!'),
-              const SizedBox(height: 8),
-              Text(
-                'Файл готовий до встановлення',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        if (!_downloading && _errorMessage == null)
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Скасувати'),
-          ),
-        if (_downloadComplete)
-          FilledButton(
-            onPressed: _installUpdate,
-            child: const Text('Встановити'),
-          ),
-      ],
     );
   }
 
@@ -479,7 +312,7 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
     final assistantMode = ref.watch(assistantModeProvider);
     final sidebarPanelMode = ref.watch(sidebarPanelModeProvider);
     final languageLabel = switch (language) {
-      'uk' => 'Українська',
+      'uk' => 'Ð£ÐºÑ€Ð°Ñ—Ð½ÑÑŒÐºÐ°',
       'sk' => 'Slovencina',
       _ => 'English',
     };
@@ -533,12 +366,12 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Дані'),
+                const Text('Ð”Ð°Ð½Ñ–'),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: _exportChatData,
                   icon: const Icon(CupertinoIcons.square_arrow_down),
-                  label: const Text('Експорт даних (Сумісний JSON)'),
+                  label: const Text('Ð•ÐºÑÐ¿Ð¾Ñ€Ñ‚ Ð´Ð°Ð½Ð¸Ñ… (Ð¡ÑƒÐ¼Ñ–ÑÐ½Ð¸Ð¹ JSON)'),
                 ),
               ],
             ),
@@ -551,14 +384,14 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Про програму'),
+                const Text('ÐŸÑ€Ð¾ Ð¿Ñ€Ð¾Ð³Ñ€Ð°Ð¼Ñƒ'),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
-                        'Версія: $currentVersion ($currentVersionCode)',
+                        'Ð’ÐµÑ€ÑÑ–Ñ: $currentVersion ($currentVersionCode)',
                         style: const TextStyle(fontSize: 14),
                       ),
                     ),
@@ -570,7 +403,7 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Text(
-                          'Нова версія!',
+                          'ÐÐ¾Ð²Ð° Ð²ÐµÑ€ÑÑ–Ñ!',
                           style: TextStyle(color: Colors.white, fontSize: 12),
                         ),
                       ),
@@ -583,14 +416,14 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
                   FilledButton.icon(
                     onPressed: () => _checkForUpdates(force: true),
                     icon: const Icon(CupertinoIcons.refresh),
-                    label: const Text('Перевірити оновлення'),
+                    label: const Text('ÐŸÐµÑ€ÐµÐ²Ñ–Ñ€Ð¸Ñ‚Ð¸ Ð¾Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ'),
                   ),
                 if (updateAvailableVersion != null) ...[
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: _openUpdateSite,
                     icon: const Icon(CupertinoIcons.cloud_download),
-                    label: const Text('Завантажити оновлення'),
+                    label: const Text('Ð—Ð°Ð²Ð°Ð½Ñ‚Ð°Ð¶Ð¸Ñ‚Ð¸ Ð¾Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ'),
                   ),
                 ],
               ],
@@ -752,23 +585,23 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Зовнішній вигляд'),
+                const Text('Ð—Ð¾Ð²Ð½Ñ–ÑˆÐ½Ñ–Ð¹ Ð²Ð¸Ð³Ð»ÑÐ´'),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<ThemeMode>(
                   initialValue: themeMode,
-                  decoration: const InputDecoration(labelText: 'Тема'),
+                  decoration: const InputDecoration(labelText: 'Ð¢ÐµÐ¼Ð°'),
                   items: const [
                     DropdownMenuItem(
                       value: ThemeMode.system,
-                      child: Text('Системна'),
+                      child: Text('Ð¡Ð¸ÑÑ‚ÐµÐ¼Ð½Ð°'),
                     ),
                     DropdownMenuItem(
                       value: ThemeMode.light,
-                      child: Text('Світла'),
+                      child: Text('Ð¡Ð²Ñ–Ñ‚Ð»Ð°'),
                     ),
                     DropdownMenuItem(
                       value: ThemeMode.dark,
-                      child: Text('Темна'),
+                      child: Text('Ð¢ÐµÐ¼Ð½Ð°'),
                     ),
                   ],
                   onChanged: (value) {
@@ -778,7 +611,7 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
                   },
                 ),
                 const SizedBox(height: 10),
-                const Text('Акцентний колір'),
+                const Text('ÐÐºÑ†ÐµÐ½Ñ‚Ð½Ð¸Ð¹ ÐºÐ¾Ð»Ñ–Ñ€'),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -817,16 +650,16 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
                 DropdownButtonFormField<String>(
                   initialValue: sidebarPanelMode,
                   decoration: const InputDecoration(
-                    labelText: 'Режим бічної панелі',
+                    labelText: 'Ð ÐµÐ¶Ð¸Ð¼ Ð±Ñ–Ñ‡Ð½Ð¾Ñ— Ð¿Ð°Ð½ÐµÐ»Ñ–',
                   ),
                   items: const [
                     DropdownMenuItem(
                       value: 'page',
-                      child: Text('Окрема сторінка'),
+                      child: Text('ÐžÐºÑ€ÐµÐ¼Ð° ÑÑ‚Ð¾Ñ€Ñ–Ð½ÐºÐ°'),
                     ),
                     DropdownMenuItem(
                       value: 'overlay',
-                      child: Text('Накладання (трохи видно чат)'),
+                      child: Text('ÐÐ°ÐºÐ»Ð°Ð´Ð°Ð½Ð½Ñ (Ñ‚Ñ€Ð¾Ñ…Ð¸ Ð²Ð¸Ð´Ð½Ð¾ Ñ‡Ð°Ñ‚)'),
                     ),
                   ],
                   onChanged: (value) async {
@@ -898,4 +731,174 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
       ],
     );
   }
+}
+
+class _UpdateDownloadDialog extends ConsumerStatefulWidget {
+  const _UpdateDownloadDialog({required this.version});
+
+  final String version;
+
+  @override
+  ConsumerState<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
+}
+
+class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
+  double _downloadProgress = 0.0;
+  bool _downloading = true;
+  bool _downloadComplete = false;
+  String? _downloadedFilePath;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _startDownload();
+  }
+
+  Future<void> _startDownload() async {
+    try {
+      final dio = Dio();
+      final downloadUrl = 'https://appoaiupdate.netlify.app/app-release.apk';
+      
+      // Get external cache directory for download
+      final directory = await getExternalCacheDirectory();
+      if (directory == null) {
+        throw Exception('External cache directory not available');
+      }
+      final fileName = 'oleksandrai_update_${widget.version}.apk';
+      final savePath = '${directory.path}/$fileName';
+
+      await dio.download(
+        downloadUrl,
+        savePath,
+        onReceiveProgress: (received, total) {
+          if (total != -1) {
+            setState(() {
+              _downloadProgress = received / total;
+            });
+          }
+        },
+        deleteOnError: true,
+      );
+
+      setState(() {
+        _downloading = false;
+        _downloadComplete = true;
+        _downloadedFilePath = savePath;
+      });
+    } catch (e) {
+      setState(() {
+        _downloading = false;
+        _errorMessage = 'ÐŸÐ¾Ð¼Ð¸Ð»ÐºÐ° Ð·Ð°Ð²Ð°Ð½Ñ‚Ð°Ð¶ÐµÐ½Ð½Ñ: $e';
+      });
+    }
+  }
+
+  Future<void> _installUpdate() async {
+    if (_downloadedFilePath == null) return;
+
+    try {
+      final result = await _installerChannel.invokeMethod('installApk', {
+        'apkPath': _downloadedFilePath,
+      });
+
+      if (!mounted) return;
+      Navigator.of(context).pop();
+
+      if (result == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ð’Ñ–Ð´ÐºÑ€Ð¸Ñ‚Ð¾ Ð¼ÐµÐ½ÐµÐ´Ð¶ÐµÑ€ Ð²ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ÐÐµ Ð²Ð´Ð°Ð»Ð¾ÑÑ Ð²Ñ–Ð´ÐºÑ€Ð¸Ñ‚Ð¸ Ð¼ÐµÐ½ÐµÐ´Ð¶ÐµÑ€ Ð²ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ÐŸÐ¾Ð¼Ð¸Ð»ÐºÐ° Ð²ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Ð—Ð°Ð²Ð°Ð½Ñ‚Ð°Ð¶ÐµÐ½Ð½Ñ Ð¾Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ ${widget.version}'),
+      content: SizedBox(
+        width: 300,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_errorMessage != null) ...[
+              Icon(
+                CupertinoIcons.xmark_circle,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _errorMessage!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _errorMessage = null;
+                    _downloading = true;
+                    _downloadProgress = 0.0;
+                  });
+                  _startDownload();
+                },
+                child: const Text('Ð¡Ð¿Ñ€Ð¾Ð±ÑƒÐ²Ð°Ñ‚Ð¸ Ð·Ð½Ð¾Ð²Ñƒ'),
+              ),
+            ] else if (_downloading) ...[
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text('${(_downloadProgress * 100).round()}%'),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: _downloadProgress),
+              const SizedBox(height: 8),
+              Text(
+                'Ð—Ð°Ð²Ð°Ð½Ñ‚Ð°Ð¶ÐµÐ½Ð½Ñ Ð¾Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ...',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else if (_downloadComplete) ...[
+              Icon(
+                CupertinoIcons.checkmark_circle_fill,
+                size: 48,
+                color: Colors.green,
+              ),
+              const SizedBox(height: 16),
+              const Text('Ð—Ð°Ð²Ð°Ð½Ñ‚Ð°Ð¶ÐµÐ½Ð½Ñ Ð·Ð°Ð²ÐµÑ€ÑˆÐµÐ½Ð¾!'),
+              const SizedBox(height: 8),
+              Text(
+                'Ð¤Ð°Ð¹Ð» Ð³Ð¾Ñ‚Ð¾Ð²Ð¸Ð¹ Ð´Ð¾ Ð²ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        if (!_downloading && _errorMessage == null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Ð¡ÐºÐ°ÑÑƒÐ²Ð°Ñ‚Ð¸'),
+          ),
+        if (_downloadComplete)
+          FilledButton(
+            onPressed: _installUpdate,
+            child: const Text('Ð’ÑÑ‚Ð°Ð½Ð¾Ð²Ð¸Ñ‚Ð¸'),
+          ),
+      ],
+    );
+  }
+
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
@@ -301,8 +302,8 @@ Generated at: ${DateTime.now().toIso8601String()}
     archive.addFile(readmeFile);
     
     // Convert archive to bytes
-    final zipBytes = ZipEncoder().encode(archive);
-    if (zipBytes == null) {
+    final zipBytesRaw = ZipEncoder().encode(archive);
+    if (zipBytesRaw == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Failed to create ZIP archive')),
@@ -316,7 +317,7 @@ Generated at: ${DateTime.now().toIso8601String()}
       fileName: 'oleksandrai_code.zip',
       type: FileType.custom,
       allowedExtensions: ['zip'],
-      bytes: (Platform.isAndroid || Platform.isIOS) ? zipBytes : null,
+      bytes: (Platform.isAndroid || Platform.isIOS) ? zipBytesRaw : null,
     );
 
     if (filePath == null) {
@@ -324,7 +325,7 @@ Generated at: ${DateTime.now().toIso8601String()}
     }
 
     if (!Platform.isAndroid && !Platform.isIOS) {
-      await File(filePath).writeAsBytes(zipBytes);
+      await File(filePath).writeAsBytes(zipBytesRaw);
     }
     
     if (!mounted) {
