@@ -21,7 +21,7 @@ plugins {
 
 android {
     namespace = "ai.oleksandrai.app"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "27.1.12297006"
 
     compileOptions {
