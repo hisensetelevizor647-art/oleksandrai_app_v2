@@ -760,11 +760,8 @@ class _UpdateDownloadDialogState extends ConsumerState<_UpdateDownloadDialog> {
       final dio = Dio();
       final downloadUrl = 'https://appoaiupdate.netlify.app/app-release.apk';
       
-      // Get external cache directory for download
-      final directory = await getExternalCacheDirectory();
-      if (directory == null) {
-        throw Exception('External cache directory not available');
-      }
+      // Get temporary directory for download
+      final directory = await getTemporaryDirectory();
       final fileName = 'oleksandrai_update_${widget.version}.apk';
       final savePath = '${directory.path}/$fileName';
 
