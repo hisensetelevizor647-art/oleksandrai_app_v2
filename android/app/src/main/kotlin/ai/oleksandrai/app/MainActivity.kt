@@ -880,7 +880,7 @@ class MainActivity : FlutterFragmentActivity() {
       }
 
       val apkUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        android.provider.FileProvider.getUriForFile(
+        androidx.core.content.FileProvider.getUriForFile(
           this,
           "${packageName}.fileprovider",
           apkFile

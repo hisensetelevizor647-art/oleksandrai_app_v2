@@ -369,8 +369,8 @@ class OverlayPromptService : Service() {
     return root
   }
 
-  private fun createActionButton(emoji: String, onClick: () -> Unit): ImageButton {
-    return ImageButton(this).apply {
+  private fun createActionButton(emoji: String, onClick: () -> Unit): Button {
+    return Button(this).apply {
       text = emoji
       setBackgroundColor(Color.parseColor("#F5F5F5"))
       setPadding(dp(12), dp(12), dp(12), dp(12))
