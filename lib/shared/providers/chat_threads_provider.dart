@@ -74,6 +74,21 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     await ref.read(chatMessageStoreProvider.notifier).setAll(thread.messages);
   }
 
+  Future<void> renameThread(String threadId, String newTitle) async {
+    final current = state.value ?? ChatThreadsState.empty;
+    final index = current.threads.indexWhere((thread) => thread.id == threadId);
+    if (index < 0) {
+      return;
+    }
+    final target = current.threads[index];
+    final updated = target.copyWith(
+      title: newTitle.trim().isEmpty ? target.title : newTitle.trim(),
+      updatedAtIso: DateTime.now().toIso8601String(),
+    );
+    final nextThreads = [...current.threads]..[index] = updated;
+    await _persist(current.copyWith(threads: _sortThreads(nextThreads)));
+  }
+
   Future<void> deleteThread(String threadId) async {
     final current = state.value ?? ChatThreadsState.empty;
     final nextThreads = current.threads
