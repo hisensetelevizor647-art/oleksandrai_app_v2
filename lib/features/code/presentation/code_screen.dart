@@ -22,6 +22,7 @@ import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
+import '../../../shared/widgets/neural_spark_icon.dart';
 import '../domain/code_studio_state.dart';
 
 class CodeScreen extends ConsumerStatefulWidget {
