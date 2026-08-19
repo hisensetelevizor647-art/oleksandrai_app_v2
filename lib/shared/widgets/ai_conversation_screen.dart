@@ -3875,61 +3875,54 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isMobile = MediaQuery.sizeOf(context).width < 740;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isMic = state == PromptActionState.mic;
     final isStop = state == PromptActionState.stop;
+    final circleBg = isStop
+        ? scheme.error
+        : (isDark ? Colors.white : Colors.black);
+    final iconColor = isStop
+        ? Colors.white
+        : (isDark ? Colors.black : Colors.white);
 
     Widget iconWidget;
     switch (state) {
       case PromptActionState.mic:
         iconWidget = AppSvgIcons.icon(
           AppSvgIcons.voiceWaveBarSvg,
-          size: 22,
-          color: scheme.onSurface,
+          size: 20,
+          color: iconColor,
         );
         break;
       case PromptActionState.send:
         iconWidget = AppSvgIcons.icon(
           AppSvgIcons.arrowUpSendSvg,
           size: 20,
-          color: scheme.surface,
+          color: iconColor,
         );
         break;
       case PromptActionState.stop:
         iconWidget = AppSvgIcons.icon(
           AppSvgIcons.stopSquareSvg,
           size: 18,
-          color: scheme.surface,
+          color: iconColor,
         );
         break;
     }
 
-    if (isMobile) {
-      return IconButton(
-        onPressed: () {
-          onPressed();
-        },
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-        style: ButtonStyle(
-          backgroundColor: WidgetStatePropertyAll(
-            isMic
-                ? Colors.transparent
-                : (isStop ? scheme.error : scheme.onSurface),
-          ),
-          foregroundColor: WidgetStatePropertyAll(
-            isMic ? scheme.onSurface : scheme.surface,
-          ),
-          shape: const WidgetStatePropertyAll(CircleBorder()),
-        ),
-        icon: iconWidget,
-      );
-    }
-
-    return IconButton.filled(
+    return IconButton(
+      tooltip: isMic ? 'Voice mode' : (isStop ? 'Stop' : 'Send'),
       onPressed: () {
         onPressed();
       },
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(circleBg),
+        foregroundColor: WidgetStatePropertyAll(iconColor),
+        shape: const WidgetStatePropertyAll(CircleBorder()),
+        elevation: const WidgetStatePropertyAll(0),
+      ),
       icon: iconWidget,
     );
   }

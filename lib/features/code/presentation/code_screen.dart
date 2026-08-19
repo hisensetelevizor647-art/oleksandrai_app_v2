@@ -1038,13 +1038,26 @@ class _CodePromptPanel extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 4),
                       child: Text('${micSeconds}s'),
                     ),
-                  IconButton.filled(
+                  IconButton(
                     tooltip: sending ? 'Stop' : 'Send',
                     onPressed: sending ? onStop : onSend,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        sending
+                            ? scheme.error
+                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                      ),
+                      shape: const WidgetStatePropertyAll(CircleBorder()),
+                      elevation: const WidgetStatePropertyAll(0),
+                    ),
                     icon: AppSvgIcons.icon(
                       sending ? AppSvgIcons.stopSquareSvg : AppSvgIcons.arrowUpSendSvg,
                       size: 18,
-                      color: scheme.onPrimary,
+                      color: sending
+                          ? Colors.white
+                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                     ),
                   ),
                 ],

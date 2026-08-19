@@ -1067,13 +1067,26 @@ class _ImagePromptPanel extends StatelessWidget {
                       child: Text('${micSeconds}s'),
                     ),
                   const Spacer(),
-                  IconButton.filled(
+                  IconButton(
                     tooltip: loading ? 'Stop' : 'Generate',
                     onPressed: loading ? onStop : onGenerate,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        loading
+                            ? scheme.error
+                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                      ),
+                      shape: const WidgetStatePropertyAll(CircleBorder()),
+                      elevation: const WidgetStatePropertyAll(0),
+                    ),
                     icon: AppSvgIcons.icon(
                       loading ? AppSvgIcons.stopSquareSvg : AppSvgIcons.arrowUpSendSvg,
                       size: 18,
-                      color: scheme.onPrimary,
+                      color: loading
+                          ? Colors.white
+                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                     ),
                   ),
                 ],

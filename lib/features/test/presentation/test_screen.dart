@@ -1204,16 +1204,34 @@ class _TestPromptPanel extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 4),
                       child: Text('${micSeconds}s'),
                     ),
-                  IconButton.filled(
+                  IconButton(
                     tooltip: 'Generate',
                     onPressed: generating ? null : onGenerate,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        generating
+                            ? scheme.error
+                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                      ),
+                      shape: const WidgetStatePropertyAll(CircleBorder()),
+                      elevation: const WidgetStatePropertyAll(0),
+                    ),
                     icon: generating
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 17,
                             height: 17,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                            ),
                           )
-                        : const Icon(CupertinoIcons.arrow_up),
+                        : AppSvgIcons.icon(
+                            AppSvgIcons.arrowUpSendSvg,
+                            size: 18,
+                            color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                          ),
                   ),
                 ],
               ),

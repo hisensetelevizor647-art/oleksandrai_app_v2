@@ -425,78 +425,69 @@ class _AppShellState extends ConsumerState<AppShell> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     onPressed: () => _handleNewChat(context),
-                    icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 22, color: scheme.onSurface),
+                    icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 20, color: scheme.onSurface),
                   ),
-                  if (!activeChatHasMessages)
-                    IconButton(
-                      tooltip: 'Widgets',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                      onPressed: () => context.go(AppMode.widgets.route),
-                      icon: AppSvgIcons.icon(AppSvgIcons.widgetsGridSvg, size: 20, color: scheme.onSurface),
-                    ),
-                  if (activeChatHasMessages)
-                    PopupMenuButton<String>(
-                      tooltip: 'Chat actions',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                      icon: Icon(CupertinoIcons.ellipsis_circle, size: 23, color: scheme.onSurface),
-                      onSelected: _handleChatMoreAction,
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'pin_home',
-                          child: Row(
-                            children: [
-                              AppSvgIcons.icon(
-                                AppSvgIcons.pinToHomeSvg,
-                                size: 20,
-                                color: scheme.onSurface,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text('Додати чат на головний екран'),
-                            ],
-                          ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Chat actions',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    icon: Icon(CupertinoIcons.ellipsis_circle, size: 22, color: scheme.onSurface),
+                    onSelected: _handleChatMoreAction,
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'pin_home',
+                        child: Row(
+                          children: [
+                            AppSvgIcons.icon(
+                              AppSvgIcons.pinToHomeSvg,
+                              size: 20,
+                              color: scheme.onSurface,
+                            ),
+                            const SizedBox(width: 12),
+                            const Text('Додати на екран'),
+                          ],
                         ),
-                        PopupMenuItem(
-                          value: 'rename',
-                          child: Row(
-                            children: [
-                              AppSvgIcons.icon(
-                                AppSvgIcons.renameChatSvg,
-                                size: 20,
-                                color: scheme.onSurface,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text('Перейменувати чат'),
-                            ],
-                          ),
+                      ),
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Row(
+                          children: [
+                            AppSvgIcons.icon(
+                              AppSvgIcons.renameChatSvg,
+                              size: 20,
+                              color: scheme.onSurface,
+                            ),
+                            const SizedBox(width: 12),
+                            const Text('Перейменувати'),
+                          ],
                         ),
-                        PopupMenuItem(
-                          value: 'compare',
-                          child: Row(
-                            children: [
-                              const Icon(CupertinoIcons.arrow_right_arrow_left, size: 20),
-                              const SizedBox(width: 12),
-                              const Text('Порівняти дві моделі'),
-                            ],
-                          ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'compare',
+                        child: Row(
+                          children: [
+                            Icon(CupertinoIcons.arrow_right_arrow_left, size: 20),
+                            SizedBox(width: 12),
+                            Text('Порівняти дві моделі'),
+                          ],
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              AppSvgIcons.icon(
-                                AppSvgIcons.deleteChatSvg,
-                                size: 20,
-                                color: scheme.error,
-                              ),
-                              const SizedBox(width: 12),
-                              Text('Видалити чат', style: TextStyle(color: scheme.error)),
-                            ],
-                          ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            AppSvgIcons.icon(
+                              AppSvgIcons.deleteChatSvg,
+                              size: 20,
+                              color: scheme.error,
+                            ),
+                            const SizedBox(width: 12),
+                            Text('Видалити чат', style: TextStyle(color: scheme.error)),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
                 ],
                 if (widget.mode != AppMode.chat) ...[
                   IconButton(
@@ -1945,6 +1936,11 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     const modes = <AppMode>[AppMode.alexander, AppMode.code, AppMode.test];
     return _DrawerExpandableMenu(
+      customIcon: AppSvgIcons.icon(
+        AppSvgIcons.workspaceSvg,
+        size: 20,
+        color: modes.contains(currentMode) ? scheme.primary : scheme.onSurfaceVariant,
+      ),
       icon: CupertinoIcons.square_stack_3d_up,
       label: "Oleksandr's",
       active: modes.contains(currentMode),
