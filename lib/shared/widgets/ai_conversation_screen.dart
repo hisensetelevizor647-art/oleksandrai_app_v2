@@ -179,9 +179,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   int observedVoicePanelRequestCounter = 0;
   int observedScreenshotRequestCounter = 0;
 
+  late final int _sessionGreetingIndex;
+
   @override
   void initState() {
     super.initState();
+    _sessionGreetingIndex = DateTime.now().millisecondsSinceEpoch;
     appLifecycleListener = AppLifecycleListener(
       onResume: _consumePendingAssistantIntent,
     );
@@ -431,6 +434,16 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         .map((message) => message.content.trim())
         .firstWhere((content) => content.isNotEmpty, orElse: () => '');
 
+    final isUltraModel = modelId == 'ultra-4' || safeModelId == 'ultra-4';
+    final isTempChat = _isTemporarySession(sessionMode);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final composerBg = isTempChat
+        ? (isDark ? Colors.white : const Color(0xFF18181B))
+        : scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.82);
+    final composerBorder = isTempChat
+        ? (isDark ? Colors.white70 : Colors.black87)
+        : scheme.outlineVariant.withValues(alpha: isMobile ? 0.12 : 0.88);
+
     Widget buildComposerSection() {
       return SafeArea(
         left: false,
@@ -453,15 +466,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLowest.withValues(
-                      alpha: isMobile ? 0.98 : 0.82,
-                    ),
+                    color: composerBg,
                     borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(
-                        alpha: isMobile ? 0.12 : 0.88,
-                      ),
-                    ),
+                    border: Border.all(color: composerBorder),
                   ),
                   child: _ComposerPanel(
                     compactMode: compactMode,
@@ -498,11 +505,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                     activeConnectorName: activeConnector?.name,
                     onClearActiveConnector: () =>
                         setActiveMcpConnector(ref, null),
-                    ultraPowerLevel: ref.watch(selectedUltraPowerProvider),
-                    onSelectUltraPowerLevel: (level) {
-                      ref.read(selectedUltraPowerProvider.notifier).state = level;
-                      ref.read(parityStorageProvider).setUltraPowerLevel(level);
-                    },
+                    ultraPowerLevel: isUltraModel ? ref.watch(selectedUltraPowerProvider) : null,
+                    onSelectUltraPowerLevel: isUltraModel
+                        ? (level) {
+                            ref.read(selectedUltraPowerProvider.notifier).state = level;
+                            ref.read(parityStorageProvider).setUltraPowerLevel(level);
+                          }
+                        : null,
                     searchModeEnabled: searchModeEnabled,
                     onToggleSearchMode: () => setState(() => searchModeEnabled = !searchModeEnabled),
                   ),
@@ -575,9 +584,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             templates: templates,
             onTemplateTap: _applyTemplate,
             sending: sending,
-            onToggleTemporary: widget.enableTemporaryChat
-                ? () => _toggleSessionMode(sessionMode)
-                : null,
+            greetingIndex: _sessionGreetingIndex,
           ),
         );
       }
@@ -1179,14 +1186,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             children: [
               ListTile(
                 leading: const Icon(CupertinoIcons.doc_text_search),
-                title: const Text('Розумний аналіз файлів & PDF'),
+                title: const Text('Розумний аналіз файлів та PDF'),
                 subtitle: const Text('Витягти текст, резюме, тези та код з документів'),
                 onTap: () => Navigator.of(context).pop('doc_analysis'),
               ),
               ListTile(
                 leading: const Icon(CupertinoIcons.camera),
-                title: const Text('Камера (Live Vision)'),
-                subtitle: const Text('Фото для мультимодального аналізу 4.0'),
+                title: const Text('Камера'),
+                subtitle: const Text('Фото для мультимодального аналізу'),
                 onTap: () => Navigator.of(context).pop('camera'),
               ),
               ListTile(
@@ -1215,7 +1222,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 ),
               ListTile(
                 leading: const Icon(CupertinoIcons.link),
-                title: const Text('Аналіз посилання (Smart Link Digest)'),
+                title: const Text('Аналіз посилання'),
                 subtitle: const Text('Отримати вижимку та тези з будь-якого сайту'),
                 onTap: () => Navigator.of(context).pop('add_link'),
               ),
@@ -1227,8 +1234,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 ),
                 title: Text(
                   searchModeEnabled
-                      ? 'Вимкнути пошуковий рушій Olewser'
-                      : 'Пошук в інтернеті (Olewser Search)',
+                      ? 'Вимкнути пошук'
+                      : 'Пошук в інтернеті',
                 ),
                 subtitle: const Text('Миттєві факти та свіжі посилання з мережі'),
                 onTap: () => Navigator.of(context).pop('toggle_search_mode'),
@@ -1236,7 +1243,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               if (widget.enableLearnShortcut)
                 ListTile(
                   leading: const Icon(CupertinoIcons.book),
-                  title: const Text('Open Learn mode'),
+                  title: const Text('Режим навчання'),
                   onTap: () => Navigator.of(context).pop('open_learn'),
                 ),
             ],
@@ -3243,15 +3250,6 @@ class _ComposerPanel extends StatelessWidget {
                 onPressed: sending ? null : onPickAttachments,
                 icon: const Icon(CupertinoIcons.plus),
               ),
-              if (onToggleSearchMode != null)
-                IconButton(
-                  tooltip: searchModeEnabled ? 'Вимкнути пошук' : 'Увімкнути веб-пошук (Olewser)',
-                  onPressed: onToggleSearchMode,
-                  icon: Icon(
-                    searchModeEnabled ? CupertinoIcons.search_circle_fill : CupertinoIcons.search,
-                    color: searchModeEnabled ? Theme.of(context).colorScheme.primary : null,
-                  ),
-                ),
               if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
                 PopupMenuButton<String>(
                   tooltip: 'Рівень думання / потужності',
@@ -3267,7 +3265,11 @@ class _ComposerPanel extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Chip(
                       visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.psychology_rounded, size: 16),
+                      avatar: AppSvgIcons.icon(
+                        AppSvgIcons.ultraThinkingSvg,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       label: Text(
                         ultraPowerLevel!.toUpperCase(),
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
@@ -3399,21 +3401,6 @@ class _ComposerPanel extends StatelessWidget {
                 ),
                 icon: const Icon(CupertinoIcons.plus, size: 31),
               ),
-              if (onToggleSearchMode != null)
-                IconButton(
-                  tooltip: searchModeEnabled ? 'Вимкнути пошук' : 'Веб-пошук (Olewser)',
-                  onPressed: onToggleSearchMode,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 36,
-                    height: 44,
-                  ),
-                  icon: Icon(
-                    searchModeEnabled ? CupertinoIcons.search_circle_fill : CupertinoIcons.search,
-                    color: searchModeEnabled ? scheme.primary : null,
-                    size: 22,
-                  ),
-                ),
               if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
                 PopupMenuButton<String>(
                   tooltip: 'Думання',
@@ -3427,9 +3414,9 @@ class _ComposerPanel extends StatelessWidget {
                   ],
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 10, right: 4),
-                    child: Icon(
-                      Icons.psychology_rounded,
-                      size: 22,
+                    child: AppSvgIcons.icon(
+                      AppSvgIcons.ultraThinkingSvg,
+                      size: 24,
                       color: ultraPowerLevel == 'ultra' || ultraPowerLevel == 'high' ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                   ),
@@ -4475,7 +4462,7 @@ class _GeminiEmptyState extends StatelessWidget {
     this.templates = const <String>[],
     this.onTemplateTap,
     this.sending = false,
-    this.onToggleTemporary,
+    this.greetingIndex,
   });
 
   final String name;
@@ -4485,14 +4472,19 @@ class _GeminiEmptyState extends StatelessWidget {
   final List<String> templates;
   final ValueChanged<String>? onTemplateTap;
   final bool sending;
-  final VoidCallback? onToggleTemporary;
+  final int? greetingIndex;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = width < 390 ? 26.0 : 30.0;
-    final greeting = _greetingFor(name, temporary: temporary, appLanguage: appLanguage);
+    final greeting = _greetingFor(
+      name,
+      temporary: temporary,
+      appLanguage: appLanguage,
+      seedIndex: greetingIndex,
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -4535,30 +4527,7 @@ class _GeminiEmptyState extends StatelessWidget {
                     ),
               ),
             ],
-            if (onToggleTemporary != null) ...[
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                onPressed: sending ? null : onToggleTemporary,
-                icon: AppSvgIcons.icon(
-                  AppSvgIcons.temporaryChatSvg,
-                  size: 20,
-                  color: temporary ? scheme.primary : scheme.onSurface,
-                ),
-                label: Text(
-                  temporary
-                      ? (appLanguage == 'uk' ? 'Тимчасовий чат увімкнено' : 'Temporary chat is ON')
-                      : (appLanguage == 'uk' ? 'Увімкнути тимчасовий чат' : 'Enable temporary chat'),
-                ),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: temporary
-                      ? scheme.primaryContainer.withValues(alpha: 0.35)
-                      : null,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-              ),
-            ],
+
             if (templates.isNotEmpty) ...[
               const SizedBox(height: 22),
               Wrap(
@@ -4579,7 +4548,12 @@ class _GeminiEmptyState extends StatelessWidget {
     );
   }
 
-  static String _greetingFor(String name, {required bool temporary, required String appLanguage}) {
+  static String _greetingFor(
+    String name, {
+    required bool temporary,
+    required String appLanguage,
+    int? seedIndex,
+  }) {
     final isUk = appLanguage == 'uk';
     final items = temporary
         ? (isUk
@@ -4608,7 +4582,8 @@ class _GeminiEmptyState extends StatelessWidget {
                 'Ready when you are, $name',
                 'Ask OleksandrAi, $name',
               ]);
-    final index = DateTime.now().millisecondsSinceEpoch % items.length;
+    final rawSeed = seedIndex ?? DateTime.now().millisecondsSinceEpoch;
+    final index = rawSeed % items.length;
     return items[index];
   }
 }

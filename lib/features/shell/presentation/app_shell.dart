@@ -387,46 +387,87 @@ class _AppShellState extends ConsumerState<AppShell> {
       actions: [
         if (widget.mode == AppMode.chat) ...[
           IconButton(
-            tooltip: 'Widgets',
-            onPressed: () => context.go(AppMode.widgets.route),
-            icon: const Icon(CupertinoIcons.square_grid_2x2, size: 25),
-          ),
-          IconButton(
             tooltip: 'New chat',
             onPressed: () => _handleNewChat(context),
             icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 24),
           ),
+          if (!activeChatHasMessages)
+            IconButton(
+              tooltip: 'Widgets',
+              onPressed: () => context.go(AppMode.widgets.route),
+              icon: AppSvgIcons.icon(AppSvgIcons.widgetsGridSvg, size: 22),
+            ),
           if (activeChatHasMessages)
             PopupMenuButton<String>(
               tooltip: 'Chat actions',
               icon: const Icon(CupertinoIcons.ellipsis_circle, size: 26),
               onSelected: _handleChatMoreAction,
-              itemBuilder: (context) => const [
+              itemBuilder: (context) => [
                 PopupMenuItem(
                   value: 'pin_home',
-                  child: Text('Pin active chat to home'),
+                  child: Row(
+                    children: [
+                      AppSvgIcons.icon(
+                        AppSvgIcons.pinToHomeSvg,
+                        size: 20,
+                        color: scheme.onSurface,
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Додати чат на головний екран'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'rename',
+                  child: Row(
+                    children: [
+                      AppSvgIcons.icon(
+                        AppSvgIcons.renameChatSvg,
+                        size: 20,
+                        color: scheme.onSurface,
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Перейменувати чат'),
+                    ],
+                  ),
                 ),
                 PopupMenuItem(
                   value: 'compare',
-                  child: Text('Compare two models'),
+                  child: Row(
+                    children: [
+                      const Icon(CupertinoIcons.arrow_right_arrow_left, size: 20),
+                      const SizedBox(width: 12),
+                      const Text('Порівняти дві моделі'),
+                    ],
+                  ),
                 ),
                 PopupMenuItem(
-                  value: 'jump',
-                  child: Text('Jump to saved point'),
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      AppSvgIcons.icon(
+                        AppSvgIcons.deleteChatSvg,
+                        size: 20,
+                        color: scheme.error,
+                      ),
+                      const SizedBox(width: 12),
+                      Text('Видалити чат', style: TextStyle(color: scheme.error)),
+                    ],
+                  ),
                 ),
               ],
             ),
         ],
         if (widget.mode != AppMode.chat) ...[
           IconButton(
-            tooltip: 'Back to chat',
-            onPressed: () => context.go(AppMode.chat.route),
-            icon: const Icon(CupertinoIcons.chat_bubble, size: 25),
-          ),
-          IconButton(
             tooltip: 'New chat',
             onPressed: () => _handleNewChat(context),
             icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 24),
+          ),
+          IconButton(
+            tooltip: 'Back to chat',
+            onPressed: () => context.go(AppMode.chat.route),
+            icon: AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 24),
           ),
         ],
         if (widget.mode == AppMode.learn)
@@ -438,10 +479,16 @@ class _AppShellState extends ConsumerState<AppShell> {
                 context.go(AppMode.chat.route);
               }
             },
-            itemBuilder: (context) => const [
+            itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'chat',
-                child: Text('Повернутись до звичайного чату'),
+                child: Row(
+                  children: [
+                    AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 20),
+                    const SizedBox(width: 10),
+                    const Text('Повернутись до звичайного чату'),
+                  ],
+                ),
               ),
             ],
           ),
@@ -710,6 +757,66 @@ class _AppShellState extends ConsumerState<AppShell> {
   Future<void> _handleChatMoreAction(String value) async {
     if (value == 'pin_home') {
       await _pinActiveChatToHome();
+      return;
+    }
+    if (value == 'rename') {
+      final state = ref.read(chatThreadsProvider).value ?? ChatThreadsState.empty;
+      final thread = state.activeThread;
+      if (thread != null) {
+        final ctrl = TextEditingController(text: thread.title);
+        final newTitle = await showDialog<String>(
+          context: context,
+          builder: (dialogCtx) => AlertDialog(
+            title: const Text('Перейменувати чат'),
+            content: TextField(
+              controller: ctrl,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Введіть назву чату'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('Скасувати'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(ctrl.text.trim()),
+                child: const Text('Зберегти'),
+              ),
+            ],
+          ),
+        );
+        if (newTitle != null && newTitle.isNotEmpty) {
+          await ref.read(chatThreadsProvider.notifier).renameThread(thread.id, newTitle);
+        }
+      }
+      return;
+    }
+    if (value == 'delete') {
+      final state = ref.read(chatThreadsProvider).value ?? ChatThreadsState.empty;
+      final thread = state.activeThread;
+      if (thread != null) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogCtx) => AlertDialog(
+            title: const Text('Видалити чат?'),
+            content: Text('Ви впевнені, що хочете видалити "${thread.title}"?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
+                child: const Text('Скасувати'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+                onPressed: () => Navigator.of(dialogCtx).pop(true),
+                child: const Text('Видалити'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true) {
+          await ref.read(chatThreadsProvider.notifier).deleteThread(thread.id);
+        }
+      }
       return;
     }
     if (value == 'compare') {

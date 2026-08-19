@@ -415,32 +415,104 @@ Generated at: ${DateTime.now().toIso8601String()}
     }
   }
 
-  Future<void> _openModelPicker() async {
+  Future<void> _openModelPicker({String? subSection}) async {
+    final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
-    final current = ref.read(selectedModelProvider);
+
+    final models4 = profiles.where((p) => p.id.endsWith('-4') || p.id == 'design-1-3').toList();
+    final models3 = profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules' || p.id == 'design-1-2').toList();
+    final legacyModels = profiles.where((p) => !models4.contains(p) && !models3.contains(p)).toList();
+
+    List<Widget> items;
+    if (subSection == '3.0') {
+      items = [
+        ListTile(
+          leading: const Icon(CupertinoIcons.arrow_left),
+          title: const Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.bold)),
+          onTap: () => Navigator.of(context).pop('__back__'),
+        ),
+        const Divider(),
+        ...models3.map(
+          (profile) => ListTile(
+            leading: Icon(
+              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+            ),
+            title: Text(profile.displayName),
+            onTap: () => Navigator.of(context).pop(profile.id),
+          ),
+        ),
+      ];
+    } else if (subSection == 'old') {
+      items = [
+        ListTile(
+          leading: const Icon(CupertinoIcons.arrow_left),
+          title: const Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.bold)),
+          onTap: () => Navigator.of(context).pop('__back__'),
+        ),
+        const Divider(),
+        ...legacyModels.map(
+          (profile) => ListTile(
+            leading: Icon(
+              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+            ),
+            title: Text(profile.displayName),
+            onTap: () => Navigator.of(context).pop(profile.id),
+          ),
+        ),
+      ];
+    } else {
+      items = [
+        ...models4.map(
+          (profile) => ListTile(
+            leading: Icon(
+              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+            ),
+            title: Text(profile.displayName),
+            onTap: () => Navigator.of(context).pop(profile.id),
+          ),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(CupertinoIcons.folder),
+          title: const Text('Old 3.0 models'),
+          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+          onTap: () => Navigator.of(context).pop('__section_3.0__'),
+        ),
+        ListTile(
+          leading: const Icon(CupertinoIcons.archivebox),
+          title: const Text('Older models (Pro, Flash, Thinking)'),
+          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+          onTap: () => Navigator.of(context).pop('__section_old__'),
+        ),
+      ];
+    }
+
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: profiles
-              .map(
-                (profile) => ListTile(
-                  leading: Icon(
-                    profile.id == current
-                        ? CupertinoIcons.checkmark_circle_fill
-                        : CupertinoIcons.circle,
-                  ),
-                  title: Text(profile.displayName),
-                  onTap: () => Navigator.of(context).pop(profile.id),
-                ),
-              )
-              .toList(growable: false),
-        ),
+        child: ListView(shrinkWrap: true, children: items),
       ),
     );
     if (picked == null) {
+      return;
+    }
+    if (picked == '__back__') {
+      if (mounted) {
+        await _openModelPicker();
+      }
+      return;
+    }
+    if (picked == '__section_3.0__') {
+      if (mounted) {
+        await _openModelPicker(subSection: '3.0');
+      }
+      return;
+    }
+    if (picked == '__section_old__') {
+      if (mounted) {
+        await _openModelPicker(subSection: 'old');
+      }
       return;
     }
     ref.read(selectedModelProvider.notifier).state = picked;
