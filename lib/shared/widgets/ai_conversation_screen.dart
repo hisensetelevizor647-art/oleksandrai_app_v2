@@ -3750,23 +3750,45 @@ class _ChatVoicePanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
+              IconButton(
                 tooltip: listening ? 'Stop mic' : 'Mic',
                 onPressed: onMicTap,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStatePropertyAll(
+                    listening
+                        ? scheme.error
+                        : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                  ),
+                  shape: const WidgetStatePropertyAll(CircleBorder()),
+                  elevation: const WidgetStatePropertyAll(0),
+                ),
                 icon: AppSvgIcons.icon(
                   listening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
                   size: 18,
-                  color: Theme.of(context).colorScheme.onPrimary,
+                  color: listening
+                      ? Colors.white
+                      : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
+              IconButton(
                 tooltip: 'Send',
                 onPressed: onSendTap,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStatePropertyAll(
+                    Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+                  ),
+                  shape: const WidgetStatePropertyAll(CircleBorder()),
+                  elevation: const WidgetStatePropertyAll(0),
+                ),
                 icon: AppSvgIcons.icon(
                   AppSvgIcons.arrowUpSendSvg,
                   size: 18,
-                  color: Theme.of(context).colorScheme.onPrimary,
+                  color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                 ),
               ),
             ],
