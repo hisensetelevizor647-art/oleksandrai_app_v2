@@ -518,37 +518,33 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 ),
               ),
             ),
-            if (!isMobile)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                child: Center(
-                  child: Text.rich(
-                    TextSpan(
-                      style: Theme.of(context).textTheme.labelSmall,
-                      children: [
-                        const TextSpan(
-                          text:
-                              '\u0428\u0406 \u043c\u043e\u0436\u0435 \u043f\u043e\u043c\u0438\u043b\u044f\u0442\u0438\u0441\u044c. ',
-                        ),
-                        TextSpan(
-                          text:
-                              '\u041f\u043e\u043b\u0456\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0456\u0434\u0435\u043d\u0446\u0456\u0439\u043d\u043e\u0441\u0442\u0456.',
-                          style: TextStyle(color: scheme.primary),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () {
-                              _showPrivacyPolicyDialog(
-                                requireAcceptance: false,
-                                appLanguage: appLanguage,
-                              );
-                            },
-                        ),
-                      ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: Center(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    _showPrivacyPolicyDialog(
+                      requireAcceptance: false,
+                      appLanguage: appLanguage,
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    child: Text(
+                      'ШІ може помилятись. Політика конфіденційності',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                        decoration: TextDecoration.underline,
+                        decorationColor: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                      ),
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
+            ),
           ],
         ),
       );
@@ -772,6 +768,41 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                       child: const Text('Close'),
                     ),
                   ],
+                ),
+              ),
+            ),
+          if (activeMessages.isEmpty && templates.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+              child: SizedBox(
+                height: 38,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: templates.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final template = templates[index];
+                    return ActionChip(
+                      elevation: 0,
+                      pressElevation: 1,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.65),
+                      label: Text(
+                        template,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      onPressed: sending ? null : () => _applyTemplate(template),
+                    );
+                  },
                 ),
               ),
             ),
@@ -2784,30 +2815,21 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   String _privacyPolicyText(String language) {
     switch (language) {
       case 'uk':
-        return 'Політика конфіденційності OleksandrAi\n\n'
-            '1. Компанія не несе відповідальності за контент, який був згенерований штучним інтелектом, '
-            'а також за його використання у шкідливих або шантажних цілях.\n\n'
-            '2. Компанія не зберігає особисті дані користувача, окрім профілю авторизації.\n\n'
-            '3. Усі чати зберігаються локально на пристрої. Доступ до них має лише користувач.\n\n'
-            '4. Користувач може ділитися чатами лише самостійно, зокрема через QR між власними пристроями.\n\n'
-            '5. Використовуючи додаток, ви підтверджуєте, що перевіряєте важливу інформацію самостійно.';
+        return 'Ця Політика конфіденційності регулює правила обробки та захисту даних у додатку OleksandrAi від компанії OleksandrCorp.\n\n'
+            '1. Відповідальність за контент: Компанія OleksandrCorp не несе відповідальності за контент, згенерований штучним інтелектом під час сесій користувача, а також за його неправомірне використання у незаконних цілях чи шантажі. Уся відповідальність за поставлені запитання та використання відповідей лежить виключно на користувачеві.\n\n'
+            '2. Особисті дані: Сервіс не збирає і не зберігає жодних приватних даних користувачів на віддалених серверах, окрім базової інформації профілю для авторизації.\n\n'
+            '3. Локальне сховище та QR-синхронізація: Усі чати, історія листування та прикріплені файли зберігаються виключно локально на вашому пристрої. Передача або синхронізація між вашими пристроями здійснюється лише за вашим запитом за допомогою безпечного одноразового QR-коду.';
       case 'sk':
-        return 'Zasady ochrany sukromia OleksandrAi\n\n'
-            '1. Spolocnost nenesie zodpovednost za obsah vygenerovany umelou inteligenciou '
-            'ani za jeho zneuzitie na skodlive alebo vydieracske ucely.\n\n'
-            '2. Spolocnost neuklada osobne data pouzivatela okrem profilu prihlasenia.\n\n'
-            '3. Vsetky chaty sa ukladaju lokalne v zariadeni. Pristup k nim ma iba pouzivatel.\n\n'
-            '4. Pouzivatel moze chaty zdielat iba samostatne, napriklad cez QR medzi vlastnymi zariadeniami.\n\n'
-            '5. Pouzivanim aplikacie potvrdzujete, ze dolezite informacie si overujete samostatne.';
+        return 'Tieto Zásady ochrany osobných údajov upravujú pravidlá spracovania a ochrany údajov v aplikácii OleksandrAi od spoločnosti OleksandrCorp.\n\n'
+            '1. Zodpovednosť za obsah: Spoločnosť OleksandrCorp nenesie zodpovednosť za obsah vygenerovaný umelou inteligenciou počas relácií používateľa, ani za jeho zneužitie na nezákonné účely či vydieranie. Všetka zodpovednosť za položené otázky a použitie odpovedí leží výhradne na používateľovi.\n\n'
+            '2. Osobné údaje: Služba nezhromažďuje a neukladá žiadne súkromné údaje používateľov na vzdialených serveroch okrem základných informácií o profile pre autorizáciu.\n\n'
+            '3. Lokálne úložisko a QR synchronizácia: Všetky chaty, história konverzácií a priložené súbory sa ukladajú výlučne lokálne vo vašom zariadení. Prenos alebo synchronizácia medzi vašimi zariadeniami sa uskutočňuje iba na vašu žiadosť prostredníctvom bezpečného jednorazového QR kódu.';
       case 'en':
       default:
-        return 'OleksandrAi Privacy Policy\n\n'
-            '1. The company is not responsible for content generated by AI, '
-            'including any harmful or blackmail-related misuse.\n\n'
-            '2. The company does not store user personal data except the auth profile.\n\n'
-            '3. All chats are stored locally on the device and are accessible only to the user.\n\n'
-            '4. Chats can be shared only by the user, including QR transfer between personal devices.\n\n'
-            '5. By using the app, you agree to independently verify important information.';
+        return 'This Privacy Policy governs the rules of data processing and protection in the OleksandrAi application by OleksandrCorp.\n\n'
+            '1. Content Responsibility: OleksandrCorp is not responsible for content generated by artificial intelligence during user sessions, nor for its misuse for illegal purposes or extortion. All responsibility for asked questions and the use of answers lies solely with the user.\n\n'
+            '2. Personal Data: The service does not collect or store any private user data on remote servers other than basic profile information for authorization.\n\n'
+            '3. Local Storage and QR Synchronization: All chats, conversation history, and attached files are stored exclusively locally on your device. Transfer or synchronization between your devices is carried out only at your request via a secure one-time QR code.';
     }
   }
 
@@ -3116,9 +3138,10 @@ class _ComposerPanel extends StatelessWidget {
         .floor()
         .clamp(1, compactMode ? 18 : 22)
         .toInt();
-    final desiredLines = 1 + (textLength ~/ 64);
-    final maxLines = null;
-    final showExpandButton = textLength >= 300;
+    final wordCount = inputController.text.trim().isEmpty
+        ? 0
+        : inputController.text.trim().split(RegExp(r'\s+')).length;
+    final showExpandButton = wordCount >= 220 || textLength >= 1100;
     final isMobile = MediaQuery.sizeOf(context).width < 740;
 
     if (isMobile) {
@@ -3142,7 +3165,11 @@ class _ComposerPanel extends StatelessWidget {
                   const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: onExpandEditor,
-                    icon: const Icon(CupertinoIcons.fullscreen, size: 16),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.expandPromptSvg,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     label: const Text(
                       'На весь екран',
                       style: TextStyle(fontSize: 12),
@@ -3248,7 +3275,11 @@ class _ComposerPanel extends StatelessWidget {
               IconButton(
                 tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
                 onPressed: sending ? null : onPickAttachments,
-                icon: const Icon(CupertinoIcons.plus),
+                icon: AppSvgIcons.icon(
+                  AppSvgIcons.plusIconSvg,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
                 PopupMenuButton<String>(
@@ -3302,11 +3333,13 @@ class _ComposerPanel extends StatelessWidget {
                 IconButton(
                   tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
                   onPressed: sending ? null : onMicPressed,
-                  icon: Icon(
-                    inlineMicListening
-                        ? CupertinoIcons.stop_circle
-                        : CupertinoIcons.mic,
-                  ),
+                  icon: inlineMicListening
+                      ? Icon(CupertinoIcons.stop_circle, color: Theme.of(context).colorScheme.error)
+                      : AppSvgIcons.icon(
+                          AppSvgIcons.microphoneSvg,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                 ),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
@@ -3322,6 +3355,51 @@ class _ComposerPanel extends StatelessWidget {
     required bool showExpandButton,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final hasThinking = ultraPowerLevel != null && onSelectUltraPowerLevel != null;
+    final isMultiline = inputController.text.contains('\n') || textLength > 28;
+
+    final thinkingButton = hasThinking
+        ? PopupMenuButton<String>(
+            tooltip: 'Думання',
+            initialValue: ultraPowerLevel,
+            onSelected: onSelectUltraPowerLevel,
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'ultra', child: Text('Думання: Ultra')),
+              PopupMenuItem(value: 'high', child: Text('Думання: High')),
+              PopupMenuItem(value: 'medium', child: Text('Думання: Medium')),
+              PopupMenuItem(value: 'low', child: Text('Думання: Low')),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: AppSvgIcons.icon(
+                AppSvgIcons.ultraThinkingSvg,
+                size: 24,
+                color: ultraPowerLevel == 'ultra' || ultraPowerLevel == 'high'
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        : null;
+
+    final micButton = showVoiceShortcut
+        ? IconButton(
+            tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
+            onPressed: sending ? null : onMicPressed,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(
+              width: 42,
+              height: 44,
+            ),
+            icon: inlineMicListening
+                ? Icon(CupertinoIcons.stop_circle, color: scheme.error, size: 24)
+                : AppSvgIcons.icon(
+                    AppSvgIcons.microphoneSvg,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
+          )
+        : null;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
@@ -3336,7 +3414,11 @@ class _ComposerPanel extends StatelessWidget {
                   const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: onExpandEditor,
-                    icon: const Icon(CupertinoIcons.fullscreen, size: 16),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.expandPromptSvg,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     label: const Text(
                       'На весь екран',
                       style: TextStyle(fontSize: 12),
@@ -3388,102 +3470,141 @@ class _ComposerPanel extends StatelessWidget {
             ),
             const SizedBox(height: 4),
           ],
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
-                onPressed: sending ? null : onPickAttachments,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 44,
-                  height: 44,
-                ),
-                icon: const Icon(CupertinoIcons.plus, size: 31),
-              ),
-              if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
-                PopupMenuButton<String>(
-                  tooltip: 'Думання',
-                  initialValue: ultraPowerLevel,
-                  onSelected: onSelectUltraPowerLevel,
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'ultra', child: Text('Думання: Ultra')),
-                    PopupMenuItem(value: 'high', child: Text('Думання: High')),
-                    PopupMenuItem(value: 'medium', child: Text('Думання: Medium')),
-                    PopupMenuItem(value: 'low', child: Text('Думання: Low')),
-                  ],
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 10, right: 4),
-                    child: AppSvgIcons.icon(
-                      AppSvgIcons.ultraThinkingSvg,
-                      size: 24,
-                      color: ultraPowerLevel == 'ultra' || ultraPowerLevel == 'high' ? scheme.primary : scheme.onSurfaceVariant,
-                    ),
+
+          if (hasThinking || isMultiline) ...[
+            // 2-row layout: TextField on top, all action buttons on bottom
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Scrollbar(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.4,
                   ),
-                ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Scrollbar(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                      ),
-                      child: TextField(
-                        controller: inputController,
-                        focusNode: inputFocusNode,
-                        minLines: 1,
-                        maxLines: null,
-                        style: TextStyle(
-                          color: scheme.onSurface,
-                          fontSize: 18,
-                          height: 1.25,
-                        ),
-                        decoration: InputDecoration.collapsed(
-                          hintText: 'Ask OleksandrAi',
-                          hintStyle: TextStyle(
-                            color: scheme.onSurfaceVariant.withValues(alpha: .72),
-                            fontSize: 18,
-                          ),
-                        ),
-                        onSubmitted: (_) => onActionPressed(),
+                  child: TextField(
+                    controller: inputController,
+                    focusNode: inputFocusNode,
+                    minLines: isMultiline ? 2 : 1,
+                    maxLines: null,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 18,
+                      height: 1.25,
+                    ),
+                    decoration: InputDecoration.collapsed(
+                      hintText: 'Ask OleksandrAi',
+                      hintStyle: TextStyle(
+                        color: scheme.onSurfaceVariant.withValues(alpha: .72),
+                        fontSize: 18,
                       ),
                     ),
+                    onSubmitted: (_) => onActionPressed(),
                   ),
                 ),
               ),
-              if (inlineMicListening) ...[
-                const SizedBox(width: 4),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Text(
-                    _formatDuration(inlineMicSeconds),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelMedium?.copyWith(color: scheme.error),
-                  ),
-                ),
-              ],
-              if (showVoiceShortcut)
+            ),
+            Row(
+              children: [
                 IconButton(
-                  tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
-                  onPressed: sending ? null : onMicPressed,
+                  tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
+                  onPressed: sending ? null : onPickAttachments,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
-                    width: 42,
+                    width: 44,
                     height: 44,
                   ),
-                  icon: Icon(
-                    inlineMicListening
-                        ? CupertinoIcons.stop_circle
-                        : CupertinoIcons.mic,
+                  icon: AppSvgIcons.icon(
+                    AppSvgIcons.plusIconSvg,
                     size: 24,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-              _ActionButton(state: actionState, onPressed: onActionPressed),
-            ],
-          ),
+                const Spacer(),
+                if (thinkingButton != null) thinkingButton,
+                if (inlineMicListening) ...[
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: Text(
+                      _formatDuration(inlineMicSeconds),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(color: scheme.error),
+                    ),
+                  ),
+                ],
+                if (micButton != null) micButton,
+                const SizedBox(width: 4),
+                _ActionButton(state: actionState, onPressed: onActionPressed),
+              ],
+            ),
+          ] else ...[
+            // 1-row compact layout for short prompt without Ultra thinking
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
+                  onPressed: sending ? null : onPickAttachments,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  icon: AppSvgIcons.icon(
+                    AppSvgIcons.plusIconSvg,
+                    size: 24,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Scrollbar(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+                        ),
+                        child: TextField(
+                          controller: inputController,
+                          focusNode: inputFocusNode,
+                          minLines: 1,
+                          maxLines: null,
+                          style: TextStyle(
+                            color: scheme.onSurface,
+                            fontSize: 18,
+                            height: 1.25,
+                          ),
+                          decoration: InputDecoration.collapsed(
+                            hintText: 'Ask OleksandrAi',
+                            hintStyle: TextStyle(
+                              color: scheme.onSurfaceVariant.withValues(alpha: .72),
+                              fontSize: 18,
+                            ),
+                          ),
+                          onSubmitted: (_) => onActionPressed(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (inlineMicListening) ...[
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Text(
+                      _formatDuration(inlineMicSeconds),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(color: scheme.error),
+                    ),
+                  ),
+                ],
+                if (micButton != null) micButton,
+                _ActionButton(state: actionState, onPressed: onActionPressed),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -3632,15 +3753,21 @@ class _ChatVoicePanel extends StatelessWidget {
               IconButton.filled(
                 tooltip: listening ? 'Stop mic' : 'Mic',
                 onPressed: onMicTap,
-                icon: Icon(
-                  listening ? CupertinoIcons.stop_fill : CupertinoIcons.mic,
+                icon: AppSvgIcons.icon(
+                  listening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.filled(
                 tooltip: 'Send',
                 onPressed: onSendTap,
-                icon: const Icon(CupertinoIcons.arrow_up_circle_fill),
+                icon: AppSvgIcons.icon(
+                  AppSvgIcons.arrowUpSendSvg,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
               ),
             ],
           ),
@@ -3747,24 +3874,37 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData icon;
+    final scheme = Theme.of(context).colorScheme;
+    final isMobile = MediaQuery.sizeOf(context).width < 740;
+    final isMic = state == PromptActionState.mic;
+    final isStop = state == PromptActionState.stop;
+
+    Widget iconWidget;
     switch (state) {
       case PromptActionState.mic:
-        icon = CupertinoIcons.waveform_circle_fill;
+        iconWidget = AppSvgIcons.icon(
+          AppSvgIcons.voiceWaveBarSvg,
+          size: 22,
+          color: scheme.onSurface,
+        );
         break;
       case PromptActionState.send:
-        icon = CupertinoIcons.arrow_up;
+        iconWidget = AppSvgIcons.icon(
+          AppSvgIcons.arrowUpSendSvg,
+          size: 20,
+          color: scheme.surface,
+        );
         break;
       case PromptActionState.stop:
-        icon = CupertinoIcons.stop_fill;
+        iconWidget = AppSvgIcons.icon(
+          AppSvgIcons.stopSquareSvg,
+          size: 18,
+          color: scheme.surface,
+        );
         break;
     }
 
-    final isMobile = MediaQuery.sizeOf(context).width < 740;
     if (isMobile) {
-      final scheme = Theme.of(context).colorScheme;
-      final isMic = state == PromptActionState.mic;
-      final isStop = state == PromptActionState.stop;
       return IconButton(
         onPressed: () {
           onPressed();
@@ -3782,7 +3922,7 @@ class _ActionButton extends StatelessWidget {
           ),
           shape: const WidgetStatePropertyAll(CircleBorder()),
         ),
-        icon: Icon(icon, size: isMic ? 26 : 21),
+        icon: iconWidget,
       );
     }
 
@@ -3790,7 +3930,7 @@ class _ActionButton extends StatelessWidget {
       onPressed: () {
         onPressed();
       },
-      icon: Icon(icon),
+      icon: iconWidget,
     );
   }
 }
@@ -4517,32 +4657,6 @@ class _GeminiEmptyState extends StatelessWidget {
                 height: 1.18,
               ),
             ),
-            if ((hint ?? '').trim().isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                hint!.trim(),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
-
-            if (templates.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final template in templates.take(4))
-                    ActionChip(
-                      label: Text(template),
-                      onPressed: sending ? null : () => onTemplateTap?.call(template),
-                    ),
-                ],
-              ),
-            ],
           ],
         ),
     );

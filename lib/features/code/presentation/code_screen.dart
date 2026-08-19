@@ -716,6 +716,18 @@ Generated at: ${DateTime.now().toIso8601String()}
                 'Code Studio',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Share code as interactive web page',
+                  onPressed: () => _shareAsInteractiveHtml(context),
+                  icon: AppSvgIcons.icon(
+                    AppSvgIcons.share2Svg,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -1003,16 +1015,22 @@ class _CodePromptPanel extends StatelessWidget {
                   IconButton(
                     tooltip: 'Add',
                     onPressed: sending ? null : onAddTap,
-                    icon: const Icon(CupertinoIcons.plus),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.plusIconSvg,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   IconButton(
                     tooltip: micListening ? 'Stop mic' : 'Mic',
                     onPressed: sending ? null : onMic,
-                    icon: Icon(
-                      micListening
-                          ? CupertinoIcons.stop_circle
-                          : CupertinoIcons.mic,
-                    ),
+                    icon: micListening
+                        ? Icon(CupertinoIcons.stop_circle, color: scheme.error)
+                        : AppSvgIcons.icon(
+                            AppSvgIcons.microphoneSvg,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
                   ),
                   if (micListening)
                     Padding(
@@ -1022,10 +1040,10 @@ class _CodePromptPanel extends StatelessWidget {
                   IconButton.filled(
                     tooltip: sending ? 'Stop' : 'Send',
                     onPressed: sending ? onStop : onSend,
-                    icon: Icon(
-                      sending
-                          ? CupertinoIcons.stop_fill
-                          : CupertinoIcons.paperplane_fill,
+                    icon: AppSvgIcons.icon(
+                      sending ? AppSvgIcons.stopSquareSvg : AppSvgIcons.arrowUpSendSvg,
+                      size: 18,
+                      color: scheme.onPrimary,
                     ),
                   ),
                 ],

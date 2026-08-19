@@ -865,6 +865,12 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                 children: [
                   _BrandPill(),
                   const Spacer(),
+                  _RoundIconButton(
+                    tooltip: 'Share test',
+                    customIcon: AppSvgIcons.icon(AppSvgIcons.share2Svg, size: 18, color: scheme.onSurface),
+                    onPressed: () => _shareAsInteractiveHtml(context),
+                  ),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onDoubleTap: _openSavedTests,
                     child: _RoundIconButton(
@@ -979,12 +985,14 @@ class _BrandPill extends StatelessWidget {
 class _RoundIconButton extends StatelessWidget {
   const _RoundIconButton({
     required this.tooltip,
-    required this.icon,
+    this.icon,
+    this.customIcon,
     required this.onPressed,
   });
 
   final String tooltip;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? customIcon;
   final void Function() onPressed;
 
   @override
@@ -992,7 +1000,7 @@ class _RoundIconButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(icon),
+      icon: customIcon ?? Icon(icon ?? CupertinoIcons.circle),
       style: ButtonStyle(
         backgroundColor: WidgetStatePropertyAll(
           Theme.of(context).colorScheme.surfaceContainerLowest,
@@ -1097,15 +1105,16 @@ class _TestPromptPanel extends StatelessWidget {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          TextButton.icon(
+                          IconButton(
+                            tooltip: 'Формат тесту',
                             onPressed: onToolsTap,
-                            icon: const Icon(
-                              CupertinoIcons.slider_horizontal_3,
-                              size: 18,
+                            icon: AppSvgIcons.icon(
+                              AppSvgIcons.testFormatSwitchSvg,
+                              size: 20,
+                              color: scheme.onSurfaceVariant,
                             ),
-                            label: const Text('Інструменти'),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 4),
                           TextButton(
                             onPressed: onModelTap,
                             child: Row(
@@ -1127,11 +1136,13 @@ class _TestPromptPanel extends StatelessWidget {
                   IconButton(
                     tooltip: micListening ? 'Stop mic' : 'Mic',
                     onPressed: generating ? null : onMic,
-                    icon: Icon(
-                      micListening
-                          ? CupertinoIcons.stop_circle
-                          : CupertinoIcons.mic,
-                    ),
+                    icon: micListening
+                        ? Icon(CupertinoIcons.stop_circle, color: scheme.error)
+                        : AppSvgIcons.icon(
+                            AppSvgIcons.microphoneSvg,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
                   ),
                   if (micListening)
                     Padding(

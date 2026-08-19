@@ -1043,16 +1043,22 @@ class _ImagePromptPanel extends StatelessWidget {
                   IconButton(
                     tooltip: 'Attach',
                     onPressed: loading ? null : onAttach,
-                    icon: const Icon(CupertinoIcons.plus),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.plusIconSvg,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   IconButton(
                     tooltip: micListening ? 'Stop mic' : 'Mic',
                     onPressed: loading ? null : onMic,
-                    icon: Icon(
-                      micListening
-                          ? CupertinoIcons.stop_circle
-                          : CupertinoIcons.mic,
-                    ),
+                    icon: micListening
+                        ? Icon(CupertinoIcons.stop_circle, color: scheme.error)
+                        : AppSvgIcons.icon(
+                            AppSvgIcons.microphoneSvg,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
                   ),
                   if (micListening)
                     Padding(
@@ -1063,10 +1069,10 @@ class _ImagePromptPanel extends StatelessWidget {
                   IconButton.filled(
                     tooltip: loading ? 'Stop' : 'Generate',
                     onPressed: loading ? onStop : onGenerate,
-                    icon: Icon(
-                      loading
-                          ? CupertinoIcons.stop_fill
-                          : CupertinoIcons.paperplane_fill,
+                    icon: AppSvgIcons.icon(
+                      loading ? AppSvgIcons.stopSquareSvg : AppSvgIcons.arrowUpSendSvg,
+                      size: 18,
+                      color: scheme.onPrimary,
                     ),
                   ),
                 ],

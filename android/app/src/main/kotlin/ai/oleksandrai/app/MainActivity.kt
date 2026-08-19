@@ -640,8 +640,13 @@ class MainActivity : FlutterFragmentActivity() {
       requestOverlayPermission()
       return false
     }
+    val intent = Intent(this, OverlayPromptService::class.java)
     return try {
-      startService(Intent(this, OverlayPromptService::class.java))
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        startForegroundService(intent)
+      } else {
+        startService(intent)
+      }
       true
     } catch (_: Throwable) {
       false
