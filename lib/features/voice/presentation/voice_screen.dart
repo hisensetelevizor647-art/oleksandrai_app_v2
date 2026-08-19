@@ -646,7 +646,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                     ),
                     const SizedBox(height: 16),
                     if (loading) ...[
-                      const UkrainianDualCubeSpinner(size: 32),
+                      UkrainianDualCubeSpinner(size: 32),
                       const SizedBox(height: 8),
                       Text(
                         '4.0 Fast думає...',

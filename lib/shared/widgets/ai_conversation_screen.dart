@@ -33,6 +33,7 @@ import '../../shared/providers/message_store_provider.dart';
 import '../../shared/providers/chat_timeline_provider.dart';
 import '../../shared/providers/chat_threads_provider.dart';
 import 'chat_extension_sheets.dart';
+import 'neural_spark_icon.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
   const AiConversationScreen({
@@ -3989,7 +3990,7 @@ class _MessageCardState extends State<_MessageCard> {
         if (widget.isThinkingIndicator)
           Row(
             children: [
-              const UkrainianDualCubeSpinner(size: 26),
+              UkrainianDualCubeSpinner(size: 26),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
