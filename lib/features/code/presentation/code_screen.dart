@@ -720,7 +720,7 @@ Generated at: ${DateTime.now().toIso8601String()}
                 alignment: Alignment.centerRight,
                 child: IconButton(
                   tooltip: 'Share code as interactive web page',
-                  onPressed: () => _shareAsInteractiveHtml(context),
+                  onPressed: () => _shareAsInteractiveHtml(state.generatedCode),
                   icon: AppSvgIcons.icon(
                     AppSvgIcons.share2Svg,
                     size: 20,

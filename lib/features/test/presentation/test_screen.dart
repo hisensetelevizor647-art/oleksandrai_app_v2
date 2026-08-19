@@ -15,6 +15,7 @@ import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/neural_spark_icon.dart';
 import 'saved_tests_screen.dart';
 
 class TestScreen extends ConsumerStatefulWidget {
@@ -567,6 +568,60 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     );
     if (picked != null) {
       setState(() => testType = picked);
+    }
+  }
+
+  Future<void> _shareAsInteractiveHtml(BuildContext context) async {
+    if (questions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Спочатку згенеруйте тест!')),
+      );
+      return;
+    }
+    final buffer = StringBuffer();
+    buffer.writeln('<!DOCTYPE html>');
+    buffer.writeln('<html lang="uk">');
+    buffer.writeln('<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>');
+    buffer.writeln('<title>OleksandrAi Інтерактивний тест</title>');
+    buffer.writeln('<style>');
+    buffer.writeln('body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }');
+    buffer.writeln('.card { background: #1e293b; border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }');
+    buffer.writeln('.btn { background: #6366f1; color: white; border: none; padding: 10px 18px; border-radius: 10px; cursor: pointer; font-size: 15px; margin-top: 12px; }');
+    buffer.writeln('.option { display: block; margin: 8px 0; padding: 10px 14px; background: #334155; border-radius: 8px; cursor: pointer; }');
+    buffer.writeln('</style></head><body>');
+    buffer.writeln('<h1>📝 Інтерактивний тест OleksandrAi</h1>');
+    buffer.writeln('<p>Формат: $testType | Запитань: ${questions.length}</p>');
+    for (int i = 0; i < questions.length; i++) {
+      final q = questions[i];
+      buffer.writeln('<div class="card">');
+      buffer.writeln('<h3>${i + 1}. ${q.prompt}</h3>');
+      for (final opt in q.options) {
+        buffer.writeln('<label class="option"><input type="radio" name="q$i" value="$opt"> $opt</label>');
+      }
+      buffer.writeln('</div>');
+    }
+    buffer.writeln('<div style="margin-top: 32px; padding: 16px; background: rgba(99,102,241,0.15); border-radius: 14px; border: 1px solid rgba(99,102,241,0.3); text-align: center;">');
+    buffer.writeln('<p style="margin: 0; font-size: 15px;">⚡ Спробувати сервіс: <a href="https://oleksandrai.netlify.app" target="_blank" style="color: #818cf8; font-weight: bold; text-decoration: none;">oleksandrai.netlify.app</a></p>');
+    buffer.writeln('</div></body></html>');
+
+    final html = buffer.toString();
+    final bytes = utf8.encode(html);
+    final filePath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Поділитися / Зберегти інтерактивний тест HTML',
+      fileName: 'oleksandrai_test_preview.html',
+      type: FileType.custom,
+      allowedExtensions: ['html'],
+      bytes: (Platform.isAndroid || Platform.isIOS) ? Uint8List.fromList(bytes) : null,
+    );
+    if (filePath != null) {
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(filePath).writeAsString(html);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Інтерактивний HTML тест збережено!')),
+        );
+      }
     }
   }
 
