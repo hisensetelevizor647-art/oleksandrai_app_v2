@@ -92,6 +92,73 @@ class ModeRouter {
     final profiles = manifest.modelProfiles;
     final profile = profiles[normalized] ?? profiles['pro-3'];
 
+    if (normalized == 'ultra-4') {
+      return ChatRoute(
+        provider: RouteProvider.gemini,
+        endpointKey: 'geminiGenerateContent',
+        providerKey: 'gemini',
+        model: profile?.model.isNotEmpty == true
+            ? profile!.model
+            : 'gemini-3.7-flash',
+        temperature: profile?.temperature ?? 0.7,
+        maxTokens: profile?.maxTokens ?? 16384,
+        reasoningEffort: context.ultraPowerLevel,
+      );
+    }
+
+    if (normalized == 'pro-4') {
+      return ChatRoute(
+        provider: RouteProvider.openrouter,
+        endpointKey: 'openRouterChat',
+        providerKey: 'openrouter',
+        model: profile?.model.isNotEmpty == true
+            ? profile!.model
+            : 'cohere/north-mini-code:free',
+        temperature: profile?.temperature ?? 0.6,
+        maxTokens: profile?.maxTokens ?? 8192,
+      );
+    }
+
+    if (normalized == 'fast-4' || normalized == 'jules-4') {
+      return ChatRoute(
+        provider: RouteProvider.openrouter,
+        endpointKey: 'openRouterChat',
+        providerKey: 'openrouter',
+        model: profile?.model.isNotEmpty == true
+            ? profile!.model
+            : 'liquid/lfm-2.5-2.6b:free',
+        temperature: profile?.temperature ?? 0.6,
+        maxTokens: profile?.maxTokens ?? 8192,
+      );
+    }
+
+    if (normalized == 'thinking-4') {
+      return ChatRoute(
+        provider: RouteProvider.openrouter,
+        endpointKey: 'openRouterChat',
+        providerKey: 'openrouter',
+        model: profile?.model.isNotEmpty == true
+            ? profile!.model
+            : 'liquid/lfm-2.5-2.6b:free',
+        temperature: profile?.temperature ?? 1.0,
+        maxTokens: profile?.maxTokens ?? 16384,
+        reasoningEffort: context.ultraPowerLevel,
+      );
+    }
+
+    if (normalized == 'design-1-3') {
+      return ChatRoute(
+        provider: RouteProvider.openrouter,
+        endpointKey: 'openRouterChat',
+        providerKey: 'openrouter',
+        model: profile?.model.isNotEmpty == true
+            ? profile!.model
+            : 'cohere/north-mini-code:free',
+        temperature: 0.6,
+        maxTokens: 8192,
+      );
+    }
+
     if (normalized == 'ultra-3') {
       final selectedPower =
           manifest.modeRouting.openRouterPower.containsKey(

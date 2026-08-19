@@ -497,6 +497,13 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                     activeConnectorName: activeConnector?.name,
                     onClearActiveConnector: () =>
                         setActiveMcpConnector(ref, null),
+                    ultraPowerLevel: ref.watch(selectedUltraPowerProvider),
+                    onSelectUltraPowerLevel: (level) {
+                      ref.read(selectedUltraPowerProvider.notifier).state = level;
+                      ref.read(parityStorageProvider).setUltraPowerLevel(level);
+                    },
+                    searchModeEnabled: searchModeEnabled,
+                    onToggleSearchMode: () => setState(() => searchModeEnabled = !searchModeEnabled),
                   ),
                 ),
               ),
@@ -1170,18 +1177,25 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
+                leading: const Icon(CupertinoIcons.doc_text_search),
+                title: const Text('Розумний аналіз файлів & PDF'),
+                subtitle: const Text('Витягти текст, резюме, тези та код з документів'),
+                onTap: () => Navigator.of(context).pop('doc_analysis'),
+              ),
+              ListTile(
                 leading: const Icon(CupertinoIcons.camera),
-                title: const Text('Camera'),
+                title: const Text('Камера (Live Vision)'),
+                subtitle: const Text('Фото для мультимодального аналізу 4.0'),
                 onTap: () => Navigator.of(context).pop('camera'),
               ),
               ListTile(
                 leading: const Icon(CupertinoIcons.photo_on_rectangle),
-                title: const Text('Gallery'),
+                title: const Text('Галерея'),
                 onTap: () => Navigator.of(context).pop('gallery'),
               ),
               ListTile(
                 leading: const Icon(CupertinoIcons.folder),
-                title: const Text('Files'),
+                title: const Text('Файли'),
                 onTap: () => Navigator.of(context).pop('files'),
               ),
               if (widget.allowImageGenerationInChat)
@@ -1193,14 +1207,15 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   ),
                   title: Text(
                     imageModeEnabled
-                        ? 'Disable image generation mode'
-                        : 'Enable image generation mode',
+                        ? 'Вимкнути генерацію зображень'
+                        : 'Увімкнути генерацію зображень',
                   ),
                   onTap: () => Navigator.of(context).pop('toggle_image_mode'),
                 ),
               ListTile(
                 leading: const Icon(CupertinoIcons.link),
-                title: const Text('Add link for analysis'),
+                title: const Text('Аналіз посилання (Smart Link Digest)'),
+                subtitle: const Text('Отримати вижимку та тези з будь-якого сайту'),
                 onTap: () => Navigator.of(context).pop('add_link'),
               ),
               ListTile(
@@ -1211,10 +1226,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 ),
                 title: Text(
                   searchModeEnabled
-                      ? 'Disable search mode'
-                      : 'Enable search mode',
+                      ? 'Вимкнути пошуковий рушій Olewser'
+                      : 'Пошук в інтернеті (Olewser Search)',
                 ),
-                subtitle: const Text('Use web facts and source links'),
+                subtitle: const Text('Миттєві факти та свіжі посилання з мережі'),
                 onTap: () => Navigator.of(context).pop('toggle_search_mode'),
               ),
               if (widget.enableLearnShortcut)
@@ -1233,6 +1248,16 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
+    if (action == 'doc_analysis') {
+      await _pickFile();
+      if (inputController.text.trim().isEmpty) {
+        inputController.text = 'Проаналізуй цей документ, зроби короткий зміст (TL;DR), виділи 5 головних тез та практичні висновки:';
+        inputController.selection = TextSelection.collapsed(
+          offset: inputController.text.length,
+        );
+      }
+      return;
+    }
     if (action == 'camera') {
       await _pickImageFromCamera();
       return;
@@ -1783,15 +1808,22 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       if (bytes == null || bytes.isEmpty) {
         continue;
       }
+      final ext = file.extension?.toLowerCase() ?? '';
+      final isImage = ext == 'png' || ext == 'jpg' || ext == 'jpeg' || ext == 'webp';
+      String? textContent;
+      if (!isImage) {
+        try {
+          textContent = utf8.decode(bytes, allowMalformed: true);
+        } catch (_) {
+          textContent = null;
+        }
+      }
       selected.add(
         _PickedAttachment(
           name: file.name,
           bytesBase64: base64Encode(bytes),
-          isImage:
-              file.extension?.toLowerCase() == 'png' ||
-              file.extension?.toLowerCase() == 'jpg' ||
-              file.extension?.toLowerCase() == 'jpeg' ||
-              file.extension?.toLowerCase() == 'webp',
+          isImage: isImage,
+          textContent: textContent,
         ),
       );
     }
@@ -2202,9 +2234,14 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
     }
 
+    final attachmentTextBlocks = attachments
+        .where((item) => !item.isImage && item.textContent != null && item.textContent!.isNotEmpty)
+        .map((item) => '--- [File: ${item.name}] ---\n${item.textContent}\n--- [End of ${item.name}] ---')
+        .join('\n\n');
     final attachmentSummary = attachments.isEmpty
         ? ''
-        : '\n\n[attachments]\n${attachments.map((item) => item.name).join('\n')}';
+        : '\n\n[attachments]\n${attachments.map((item) => item.name).join('\n')}'
+          '${attachmentTextBlocks.isNotEmpty ? '\n\n$attachmentTextBlocks' : ''}';
     final imageAttachments = attachments.where((item) => item.isImage);
     final firstImage = imageAttachments.isEmpty ? null : imageAttachments.first;
     var mergedPrompt = '$text$attachmentSummary';
@@ -2295,7 +2332,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       }
     }
     final searchSystemInstruction = searchModeEnabled
-        ? 'Search mode is active. Answer with factual wording, cite source URLs from the provided web results, and say when a fact needs verification.'
+        ? 'Ти — розумний інтернет-дослідник OleksandrAi від OleksandrCorp, який використовує веб-пошуковий рушій olewser.\n'
+          'Тобі надано результати пошуку в реальному часі.\n'
+          'Твоє завдання — проаналізувати ці джерела, надати вичерпну, структуровану й точну відповідь на запит користувача українською мовою та обов\'язково вказати посилання на першоджерела.'
         : '';
     final effectiveSystemPromptWithConnector = [
       effectiveSystemPrompt,
@@ -3030,6 +3069,10 @@ class _ComposerPanel extends StatelessWidget {
     required this.showVoiceShortcut,
     required this.activeConnectorName,
     required this.onClearActiveConnector,
+    this.ultraPowerLevel,
+    this.onSelectUltraPowerLevel,
+    this.searchModeEnabled = false,
+    this.onToggleSearchMode,
   });
 
   final bool compactMode;
@@ -3053,6 +3096,10 @@ class _ComposerPanel extends StatelessWidget {
   final bool showVoiceShortcut;
   final String? activeConnectorName;
   final Future<void> Function()? onClearActiveConnector;
+  final String? ultraPowerLevel;
+  final ValueChanged<String>? onSelectUltraPowerLevel;
+  final bool searchModeEnabled;
+  final VoidCallback? onToggleSearchMode;
 
   @override
   Widget build(BuildContext context) {
@@ -3149,8 +3196,8 @@ class _ComposerPanel extends StatelessWidget {
             ),
           Scrollbar(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxHeight: 120.0,
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.5,
               ),
               child: TextField(
                 controller: inputController,
@@ -3195,6 +3242,38 @@ class _ComposerPanel extends StatelessWidget {
                 onPressed: sending ? null : onPickAttachments,
                 icon: const Icon(CupertinoIcons.plus),
               ),
+              if (onToggleSearchMode != null)
+                IconButton(
+                  tooltip: searchModeEnabled ? 'Вимкнути пошук' : 'Увімкнути веб-пошук (Olewser)',
+                  onPressed: onToggleSearchMode,
+                  icon: Icon(
+                    searchModeEnabled ? CupertinoIcons.search_circle_fill : CupertinoIcons.search,
+                    color: searchModeEnabled ? Theme.of(context).colorScheme.primary : null,
+                  ),
+                ),
+              if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
+                PopupMenuButton<String>(
+                  tooltip: 'Рівень думання / потужності',
+                  initialValue: ultraPowerLevel,
+                  onSelected: onSelectUltraPowerLevel,
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'ultra', child: Text('Думання: Ultra')),
+                    PopupMenuItem(value: 'high', child: Text('Думання: High')),
+                    PopupMenuItem(value: 'medium', child: Text('Думання: Medium')),
+                    PopupMenuItem(value: 'low', child: Text('Думання: Low')),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: const Icon(Icons.psychology_rounded, size: 16),
+                      label: Text(
+                        ultraPowerLevel!.toUpperCase(),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ),
               const Spacer(),
               if (inlineMicListening) ...[
                 const SizedBox(width: 4),
@@ -3319,14 +3398,49 @@ class _ComposerPanel extends StatelessWidget {
                 ),
                 icon: const Icon(CupertinoIcons.plus, size: 31),
               ),
-              const SizedBox(width: 6),
+              if (onToggleSearchMode != null)
+                IconButton(
+                  tooltip: searchModeEnabled ? 'Вимкнути пошук' : 'Веб-пошук (Olewser)',
+                  onPressed: onToggleSearchMode,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 44,
+                  ),
+                  icon: Icon(
+                    searchModeEnabled ? CupertinoIcons.search_circle_fill : CupertinoIcons.search,
+                    color: searchModeEnabled ? scheme.primary : null,
+                    size: 22,
+                  ),
+                ),
+              if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
+                PopupMenuButton<String>(
+                  tooltip: 'Думання',
+                  initialValue: ultraPowerLevel,
+                  onSelected: onSelectUltraPowerLevel,
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'ultra', child: Text('Думання: Ultra')),
+                    PopupMenuItem(value: 'high', child: Text('Думання: High')),
+                    PopupMenuItem(value: 'medium', child: Text('Думання: Medium')),
+                    PopupMenuItem(value: 'low', child: Text('Думання: Low')),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10, right: 4),
+                    child: Icon(
+                      Icons.psychology_rounded,
+                      size: 22,
+                      color: ultraPowerLevel == 'ultra' || ultraPowerLevel == 'high' ? scheme.primary : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 4),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Scrollbar(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxHeight: 120.0,
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
                       ),
                       child: TextField(
                         controller: inputController,
@@ -3875,13 +3989,14 @@ class _MessageCardState extends State<_MessageCard> {
         if (widget.isThinkingIndicator)
           Row(
             children: [
-              const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(strokeWidth: 2),
+              const UkrainianDualCubeSpinner(size: 26),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  widget.message.content,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
-              const SizedBox(width: 10),
-              Expanded(child: Text(widget.message.content)),
             ],
           )
         else
@@ -3916,20 +4031,35 @@ class _MessageCardState extends State<_MessageCard> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (widget.onDownloadImage != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        await widget.onDownloadImage?.call(imageUrl);
-                      },
-                      icon: const Icon(
-                        CupertinoIcons.arrow_down_circle,
-                        size: 18,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      if (widget.onDownloadImage != null)
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await widget.onDownloadImage?.call(imageUrl);
+                          },
+                          icon: const Icon(
+                            CupertinoIcons.arrow_down_circle,
+                            size: 18,
+                          ),
+                          label: const Text('Зберегти фото'),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await _shareImageCard(context, imageUrl);
+                        },
+                        icon: const Icon(
+                          CupertinoIcons.share,
+                          size: 18,
+                        ),
+                        label: const Text('Поділитися (Social Card)'),
                       ),
-                      label: const Text('Download image'),
-                    ),
+                    ],
                   ),
+                ),
               ],
               if (parsed.thinking != null) ...[
                 Container(
@@ -4194,6 +4324,93 @@ class _MessageCardState extends State<_MessageCard> {
     );
   }
 
+  static Future<void> _shareImageCard(BuildContext context, String imageUrl) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '🎨 Картка зображення OleksandrAi',
+                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Theme.of(sheetContext).colorScheme.primary, width: 2),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    _buildImageWidget(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context) => const SizedBox(
+                        height: 120,
+                        child: Center(child: Icon(CupertinoIcons.photo)),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      color: Theme.of(sheetContext).colorScheme.surfaceContainerHighest,
+                      child: Row(
+                        children: [
+                          const Text('⚡ Згенеровано в OleksandrAi', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                          const Spacer(),
+                          Text('oleksandrai.netlify.app', style: TextStyle(color: Theme.of(sheetContext).colorScheme.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: '$imageUrl\n\nЗгенеровано за допомогою OleksandrAi: https://oleksandrai.netlify.app'));
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Посилання на соц-картку скопійовано!')),
+                          );
+                        }
+                      },
+                      icon: const Icon(CupertinoIcons.doc_on_doc, size: 16),
+                      label: const Text('Скопіювати'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        await openExternalLink(imageUrl);
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
+                      },
+                      icon: const Icon(CupertinoIcons.share, size: 16),
+                      label: const Text('Відкрити картку'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   static Future<void> _openImagePreview(
     BuildContext context,
     String url,
@@ -4232,11 +4449,13 @@ class _PickedAttachment {
     required this.name,
     required this.bytesBase64,
     required this.isImage,
+    this.textContent,
   });
 
   final String name;
   final String bytesBase64;
   final bool isImage;
+  final String? textContent;
 }
 
 class _DataImagePayload {
@@ -4313,6 +4532,30 @@ class _GeminiEmptyState extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
+              ),
+            ],
+            if (onToggleTemporary != null) ...[
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: sending ? null : onToggleTemporary,
+                icon: AppSvgIcons.icon(
+                  AppSvgIcons.temporaryChatSvg,
+                  size: 20,
+                  color: temporary ? scheme.primary : scheme.onSurface,
+                ),
+                label: Text(
+                  temporary
+                      ? (appLanguage == 'uk' ? 'Тимчасовий чат увімкнено' : 'Temporary chat is ON')
+                      : (appLanguage == 'uk' ? 'Увімкнути тимчасовий чат' : 'Enable temporary chat'),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: temporary
+                      ? scheme.primaryContainer.withValues(alpha: 0.35)
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
               ),
             ],
             if (templates.isNotEmpty) ...[
@@ -4536,7 +4779,7 @@ class _InlineAppCameraSheetState extends State<_InlineAppCameraSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final height = MediaQuery.sizeOf(context).height * 0.72;
+    final height = MediaQuery.sizeOf(context).height * 0.5;
     return SizedBox(
       height: height,
       child: Padding(

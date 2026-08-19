@@ -33,6 +33,58 @@ class AiModelProfile {
 
   static const fallbackProfiles = <AiModelProfile>[
     AiModelProfile(
+      id: 'ultra-4',
+      displayName: '4.0 Ultra',
+      provider: AiProvider.gemini,
+      modelName: 'gemini-3.7-flash',
+      temperature: 0.7,
+      maxTokens: 16384,
+      reasoningEffort: 'medium',
+    ),
+    AiModelProfile(
+      id: 'pro-4',
+      displayName: '4.0 Pro',
+      provider: AiProvider.openrouter,
+      modelName: 'cohere/north-mini-code:free',
+      temperature: 0.6,
+      maxTokens: 8192,
+      reasoningEffort: 'default',
+    ),
+    AiModelProfile(
+      id: 'fast-4',
+      displayName: '4.0 Fast',
+      provider: AiProvider.openrouter,
+      modelName: 'liquid/lfm-2.5-2.6b:free',
+      temperature: 0.6,
+      maxTokens: 8192,
+    ),
+    AiModelProfile(
+      id: 'thinking-4',
+      displayName: '4.0 Thinking',
+      provider: AiProvider.openrouter,
+      modelName: 'liquid/lfm-2.5-2.6b:free',
+      temperature: 1,
+      maxTokens: 16384,
+      reasoningEffort: 'medium',
+    ),
+    AiModelProfile(
+      id: 'jules-4',
+      displayName: '4.0 Agent',
+      provider: AiProvider.openrouter,
+      modelName: 'liquid/lfm-2.5-2.6b:free',
+      temperature: 0.6,
+      maxTokens: 8192,
+      reasoningEffort: 'default',
+    ),
+    AiModelProfile(
+      id: 'design-1-3',
+      displayName: 'Design 1.3',
+      provider: AiProvider.openrouter,
+      modelName: 'cohere/north-mini-code:free',
+      temperature: 0.6,
+      maxTokens: 8192,
+    ),
+    AiModelProfile(
       id: 'pro-3',
       displayName: '3.0 Pro',
       provider: AiProvider.groq,
@@ -127,7 +179,7 @@ class AiModelProfile {
             modelName: source.model,
             temperature: source.temperature,
             maxTokens: source.maxTokens,
-            reasoningEffort: id == 'thinking-3' ? 'medium' : null,
+            reasoningEffort: id.contains('thinking') ? 'medium' : null,
           );
         })
         .toList(growable: false);
@@ -143,25 +195,44 @@ class AiModelProfile {
 
   static AiProvider _providerForMode(String mode) {
     switch (mode) {
+      case 'ultra-4':
+        return AiProvider.gemini;
+      case 'pro-4':
+      case 'fast-4':
+      case 'thinking-4':
+      case 'jules-4':
+      case 'design-1-3':
+      case 'ultra-3':
+      case 'design-1-2':
+        return AiProvider.openrouter;
       case 'pro-3':
       case 'fast-3':
       case 'thinking-3':
       case 'jules':
         return AiProvider.groq;
-      case 'ultra-3':
-      case 'design-1-2':
-        return AiProvider.openrouter;
       case 'pro':
       case 'flash':
       case 'thinking':
         return AiProvider.pollinations;
       default:
-        return AiProvider.groq;
+        return AiProvider.openrouter;
     }
   }
 
   static String _displayName(String mode) {
     switch (mode) {
+      case 'ultra-4':
+        return '4.0 Ultra';
+      case 'pro-4':
+        return '4.0 Pro';
+      case 'fast-4':
+        return '4.0 Fast';
+      case 'thinking-4':
+        return '4.0 Thinking';
+      case 'jules-4':
+        return '4.0 Agent';
+      case 'design-1-3':
+        return 'Design 1.3';
       case 'pro-3':
         return '3.0 Pro';
       case 'fast-3':
@@ -187,6 +258,12 @@ class AiModelProfile {
 
   static int _modeOrder(String mode) {
     const ordered = <String>[
+      'ultra-4',
+      'pro-4',
+      'fast-4',
+      'thinking-4',
+      'jules-4',
+      'design-1-3',
       'pro-3',
       'fast-3',
       'thinking-3',

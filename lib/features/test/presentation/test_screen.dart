@@ -206,12 +206,120 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     ).showSnackBar(const SnackBar(content: Text('Test saved.')));
   }
 
+  Future<void> _exportTestAsInteractiveHtml() async {
+    if (questions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Спочатку згенеруйте або відкрийте тест.')),
+      );
+      return;
+    }
+
+    final questionsJson = jsonEncode(questions.map((q) => q.toJson()).toList());
+    final htmlDoc = '''<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Інтерактивний Тест - OleksandrAi</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; margin: 0; }
+    .container { max-width: 680px; margin: 0 auto; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    h1 { font-size: 22px; color: #38bdf8; margin-top: 0; }
+    .card { background: #334155; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .question { font-weight: 600; margin-bottom: 12px; font-size: 16px; }
+    .option-btn { display: block; width: 100%; text-align: left; background: #1e293b; border: 1px solid #475569; color: white; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; font-size: 14px; }
+    .option-btn:hover { background: #005BBA; }
+    .option-btn.correct { background: #16a34a !important; border-color: #22c55e; }
+    .option-btn.wrong { background: #dc2626 !important; border-color: #ef4444; }
+    .footer { margin-top: 30px; padding: 16px; border-top: 1px solid #475569; display: flex; align-items: center; justify-content: space-between; background: #0f172a; border-radius: 12px; }
+    .btn-brand { background: #005BBA; color: white; text-decoration: none; padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📝 Тест від OleksandrAi</h1>
+    <div id="test-body"></div>
+    <div class="footer">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#005BBA,#FED500);display:flex;align-items:center;justify-content:center;font-weight:bold;">O</div>
+        <span style="font-size:14px;font-weight:600;">Створено в OleksandrAi</span>
+      </div>
+      <a class="btn-brand" href="https://oleksandrai.netlify.app" target="_blank">Спробувати сервіс</a>
+    </div>
+  </div>
+  <script>
+    const data = $questionsJson;
+    const container = document.getElementById('test-body');
+    data.forEach((q, idx) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="question">\${idx + 1}. \${q.question}</div>`;
+      q.options.forEach((opt, optIdx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.innerText = opt;
+        btn.onclick = () => {
+          if (optIdx === q.correctIndex) {
+            btn.classList.add('correct');
+          } else {
+            btn.classList.add('wrong');
+          }
+        };
+        card.appendChild(btn);
+      });
+      container.appendChild(card);
+    });
+  </script>
+</body>
+</html>''';
+
+    final bytes = utf8.encode(htmlDoc);
+    final filePath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Експортувати інтерактивний тест HTML',
+      fileName: 'oleksandrai_interactive_test.html',
+      type: FileType.custom,
+      allowedExtensions: ['html'],
+      bytes: (Platform.isAndroid || Platform.isIOS) ? Uint8List.fromList(bytes) : null,
+    );
+    if (filePath != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Інтерактивний HTML тест збережено з логотипом та посиланням на oleksandrai.netlify.app!')),
+      );
+    }
+  }
+
   Future<void> _handleSaveTap() async {
     if (questions.isEmpty) {
       await _openSavedTests();
       return;
     }
-    await _saveCurrentTest();
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(CupertinoIcons.bookmark),
+              title: const Text('Зберегти в історії додатку'),
+              onTap: () => Navigator.of(context).pop('save_local'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.share),
+              title: const Text('Поділитись як інтерактивний HTML'),
+              subtitle: const Text('З логотипом та посиланням на oleksandrai.netlify.app'),
+              onTap: () => Navigator.of(context).pop('share_html'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == 'save_local') {
+      await _saveCurrentTest();
+    } else if (choice == 'share_html') {
+      await _exportTestAsInteractiveHtml();
+    }
   }
 
   Future<void> _openSavedTests() async {

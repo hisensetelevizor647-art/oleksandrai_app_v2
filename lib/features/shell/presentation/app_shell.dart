@@ -15,6 +15,7 @@ import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
+import '../../../shared/widgets/neural_spark_icon.dart';
 
 const _folderIconOptions = <String, IconData>{
   'folder': CupertinoIcons.folder,
@@ -240,10 +241,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                     tooltip: railExtended ? 'Collapse' : 'Expand',
                     onPressed: () =>
                         setState(() => railExtended = !railExtended),
-                    icon: Icon(
+                    icon: AppSvgIcons.icon(
                       railExtended
-                          ? CupertinoIcons.sidebar_left
-                          : CupertinoIcons.sidebar_right,
+                          ? AppSvgIcons.sidebarCloseSvg
+                          : AppSvgIcons.sidebarOpenSvg,
+                      size: 22,
                     ),
                   ),
                 ],
@@ -327,7 +329,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         builder: (barContext) => IconButton(
           tooltip: 'Menu',
           onPressed: () => Scaffold.of(barContext).openDrawer(),
-          icon: const Icon(CupertinoIcons.line_horizontal_3, size: 29),
+          icon: AppSvgIcons.icon(AppSvgIcons.sidebarOpenSvg, size: 24),
         ),
       ),
       title: InkWell(
@@ -392,7 +394,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           IconButton(
             tooltip: 'New chat',
             onPressed: () => _handleNewChat(context),
-            icon: const Icon(CupertinoIcons.square_pencil, size: 27),
+            icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 24),
           ),
           if (activeChatHasMessages)
             PopupMenuButton<String>(
@@ -424,7 +426,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           IconButton(
             tooltip: 'New chat',
             onPressed: () => _handleNewChat(context),
-            icon: const Icon(CupertinoIcons.square_pencil, size: 27),
+            icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 24),
           ),
         ],
         if (widget.mode == AppMode.learn)
@@ -788,35 +790,148 @@ class _AppShellState extends ConsumerState<AppShell> {
     return _selectedModelLabel();
   }
 
-  Future<void> _openModelPickerMenu(BuildContext context) async {
+  Future<void> _openModelPickerMenu(BuildContext context, {String? subSection}) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
+    final models4 = profiles.where((p) => p.id.endsWith('-4') || p.id == 'design-1-3').toList();
+    final models3 = profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules' || p.id == 'design-1-2').toList();
+    final legacyModels = profiles.where((p) => !models4.contains(p) && !models3.contains(p)).toList();
+
+    List<PopupMenuEntry<String>> menuEntries;
+
+    if (subSection == '3.0') {
+      menuEntries = [
+        PopupMenuItem<String>(
+          value: '__back__',
+          child: Row(
+            children: const [
+              Icon(CupertinoIcons.arrow_left, size: 16),
+              SizedBox(width: 8),
+              Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        ...models3.map(
+          (profile) => PopupMenuItem<String>(
+            value: profile.id,
+            child: Row(
+              children: [
+                Icon(
+                  profile.id == selectedId
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.circle,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Flexible(child: Text(profile.displayName)),
+              ],
+            ),
+          ),
+        ),
+      ];
+    } else if (subSection == 'old') {
+      menuEntries = [
+        PopupMenuItem<String>(
+          value: '__back__',
+          child: Row(
+            children: const [
+              Icon(CupertinoIcons.arrow_left, size: 16),
+              SizedBox(width: 8),
+              Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        ...legacyModels.map(
+          (profile) => PopupMenuItem<String>(
+            value: profile.id,
+            child: Row(
+              children: [
+                Icon(
+                  profile.id == selectedId
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.circle,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Flexible(child: Text(profile.displayName)),
+              ],
+            ),
+          ),
+        ),
+      ];
+    } else {
+      menuEntries = [
+        ...models4.map(
+          (profile) => PopupMenuItem<String>(
+            value: profile.id,
+            child: Row(
+              children: [
+                Icon(
+                  profile.id == selectedId
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.circle,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Flexible(child: Text(profile.displayName)),
+              ],
+            ),
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: '__section_3.0__',
+          child: Row(
+            children: const [
+              Icon(CupertinoIcons.folder, size: 18),
+              SizedBox(width: 10),
+              Expanded(child: Text('Old 3.0 models')),
+              Icon(CupertinoIcons.chevron_right, size: 14),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: '__section_old__',
+          child: Row(
+            children: const [
+              Icon(CupertinoIcons.archivebox, size: 18),
+              SizedBox(width: 10),
+              Expanded(child: Text('Older models (Pro, Flash, Thinking)')),
+              Icon(CupertinoIcons.chevron_right, size: 14),
+            ],
+          ),
+        ),
+      ];
+    }
+
     final picked = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(14, top, 14, 14),
-      items: profiles
-          .map(
-            (profile) => PopupMenuItem<String>(
-              value: profile.id,
-              child: Row(
-                children: [
-                  Icon(
-                    profile.id == selectedId
-                        ? CupertinoIcons.checkmark_circle_fill
-                        : CupertinoIcons.circle,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(child: Text(profile.displayName)),
-                ],
-              ),
-            ),
-          )
-          .toList(growable: false),
+      items: menuEntries,
     );
     if (picked == null || picked.trim().isEmpty) {
+      return;
+    }
+    if (picked == '__back__') {
+      if (context.mounted) {
+        await _openModelPickerMenu(context);
+      }
+      return;
+    }
+    if (picked == '__section_3.0__') {
+      if (context.mounted) {
+        await _openModelPickerMenu(context, subSection: '3.0');
+      }
+      return;
+    }
+    if (picked == '__section_old__') {
+      if (context.mounted) {
+        await _openModelPickerMenu(context, subSection: 'old');
+      }
       return;
     }
     ref.read(selectedModelProvider.notifier).state = picked;
@@ -1049,7 +1164,7 @@ class _MobileModeDrawer extends StatelessWidget {
                         IconButton(
                           tooltip: 'Close panel',
                           onPressed: onClose,
-                          icon: const Icon(CupertinoIcons.xmark, size: 26),
+                          icon: AppSvgIcons.icon(AppSvgIcons.sidebarCloseSvg, size: 24),
                         ),
                       ],
                     ),
@@ -1077,9 +1192,9 @@ class _MobileModeDrawer extends StatelessWidget {
                             flex: 8,
                             child: TextButton.icon(
                               onPressed: onNewChat,
-                              icon: const Icon(
-                                CupertinoIcons.square_pencil,
-                                size: 22,
+                              icon: AppSvgIcons.icon(
+                                AppSvgIcons.newChatSvg,
+                                size: 20,
                               ),
                               label: Text(t('sidebar_new_chat')),
                             ),
@@ -1950,14 +2065,10 @@ class _TemporaryChatGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _TemporaryChatGlyphPainter(
-          active ? scheme.primary : scheme.onSurfaceVariant,
-        ),
-      ),
+    return AppSvgIcons.icon(
+      AppSvgIcons.temporaryChatSvg,
+      size: size,
+      color: active ? scheme.primary : scheme.onSurfaceVariant,
     );
   }
 }

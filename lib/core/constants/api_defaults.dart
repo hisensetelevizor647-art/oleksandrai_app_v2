@@ -32,15 +32,16 @@ class ApiDefaults {
   };
 
   static const keys = {
-    'gemini': 'AIzaSyD2p4kcS3pK5B7WEi7S5hyWjmHidoG3gQk',
+    'gemini': 'AQ.Ab8RN6Ka8JO9liMrUqtnlThj883uhgf_N1LUB-_WlvJV7dsDOg',
     'openai': '',
     'groq': '',
-    'openrouter': '',
+    'openrouter': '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',
     'pollinations': '',
     'siliconflow': '',
     'hypereal': '',
     'heygen': '',
     'searchapi': '',
+    'firecrawl': 'fc-e96cf03868624431845b3bf3a6518f2b',
     'nvidia': '',
     'json2video': '',
     'murf': 'ap2_822f56d9-0f3e-417f-bb85-1889d5c253c0',

@@ -30,7 +30,7 @@ class _WeatherCoordinates {
 
 class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   static const _widgetsChannel = MethodChannel('ai.oleksandrai.app/widgets');
-  static const _widgetIds = <String>['weather', 'reminders', 'health', 'news'];
+  static const _widgetIds = <String>['quick_actions', 'weather', 'reminders', 'health', 'news'];
 
   final cityController = TextEditingController(text: 'Kyiv');
   final reminderController = TextEditingController();
@@ -525,6 +525,21 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     final canMoveDown = index >= 0 && index < widgetOrder.length - 1;
 
     switch (id) {
+      case 'quick_actions':
+        return _MovableWidgetCard(
+          icon: CupertinoIcons.sparkles,
+          title: 'ШІ Віджети швидкого доступу',
+          subtitle: 'Голосовий режим, панель промпта, голосове введення',
+          decoration: _sectionDecoration(
+            Colors.indigo.shade100,
+            Colors.blue.shade50,
+          ),
+          canMoveUp: canMoveUp,
+          canMoveDown: canMoveDown,
+          onMoveUp: () => _moveWidgetCard(id, -1),
+          onMoveDown: () => _moveWidgetCard(id, 1),
+          child: _buildQuickActionsCard(),
+        );
       case 'weather':
         return _MovableWidgetCard(
           icon: CupertinoIcons.cloud_sun_fill,
@@ -591,6 +606,49 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           child: _buildNewsCard(),
         );
     }
+  }
+
+  Widget _buildQuickActionsCard() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Швидкі дії на головному екрані:',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickActionTile(
+                icon: CupertinoIcons.waveform_circle_fill,
+                color: Colors.blue.shade600,
+                label: 'Голосовий\nрежим',
+                onTap: () => context.go('/voice'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickActionTile(
+                icon: CupertinoIcons.textbox,
+                color: Colors.indigo.shade600,
+                label: 'Панель\nпромпта',
+                onTap: () => context.go('/chat'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickActionTile(
+                icon: CupertinoIcons.mic_fill,
+                color: Colors.teal.shade600,
+                label: 'Голосовий\nввід',
+                onTap: () => context.go('/voice'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   Widget _buildWeatherCard() {
@@ -1169,6 +1227,58 @@ class _MetricPill extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.8),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 22, color: color),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

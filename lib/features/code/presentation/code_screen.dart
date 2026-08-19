@@ -359,7 +359,7 @@ Generated at: ${DateTime.now().toIso8601String()}
     }
     try {
       final url = Uri.dataFromString(
-        code,
+        _wrapWithBrandingFooter(code),
         mimeType: 'text/html',
         encoding: utf8,
       ).toString();
@@ -371,6 +371,47 @@ Generated at: ${DateTime.now().toIso8601String()}
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Open in Chrome failed: $error')));
+    }
+  }
+
+  String _wrapWithBrandingFooter(String htmlContent) {
+    const badgeHtml = '''
+<!-- OleksandrAi Interactive Shared App Footer -->
+<div style="margin-top: 40px; padding: 18px 24px; border-top: 1px solid rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: space-between; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: rgba(245,247,250,0.85); border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+  <div style="display: flex; align-items: center; gap: 10px;">
+    <div style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #005BBA, #FED500); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px;">O</div>
+    <span style="font-weight: 600; color: #1e293b; font-size: 14px;">Згенеровано в OleksandrAi Studio</span>
+  </div>
+  <a href="https://oleksandrai.netlify.app" target="_blank" style="display: inline-block; padding: 8px 16px; background: #005BBA; color: white; text-decoration: none; border-radius: 20px; font-size: 13px; font-weight: 600; transition: background 0.2s;">Спробувати сервіс</a>
+</div>
+''';
+    if (htmlContent.toLowerCase().contains('</body>')) {
+      return htmlContent.replaceFirst(RegExp(r'</body>', caseSensitive: false), '$badgeHtml\n</body>');
+    }
+    return '$htmlContent\n$badgeHtml';
+  }
+
+  Future<void> _shareAsInteractiveHtml(String code) async {
+    if (code.trim().isEmpty) return;
+    final branded = _wrapWithBrandingFooter(code);
+    final extension = _extensionForLanguage(state.language);
+    final bytes = utf8.encode(branded);
+    final filePath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Поділитися / Зберегти інтерактивний додаток HTML',
+      fileName: 'oleksandrai_app_preview.html',
+      type: FileType.custom,
+      allowedExtensions: ['html'],
+      bytes: (Platform.isAndroid || Platform.isIOS) ? Uint8List.fromList(bytes) : null,
+    );
+    if (filePath != null) {
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(filePath).writeAsString(branded);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Інтерактивний HTML з посиланням на oleksandrai.netlify.app збережено!')),
+        );
+      }
     }
   }
 

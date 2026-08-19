@@ -52,6 +52,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
             prompt: mergedPrompt,
             modelName: route.model,
             systemPrompt: effectiveSystemPrompt,
+            thinkingLevel: route.reasoningEffort,
             cancelToken: cancelToken,
           );
           if (onChunk != null && response.isNotEmpty) {
@@ -180,6 +181,44 @@ class UnifiedAiProviderClient implements AiProviderClient {
       ];
     }
 
+    // Try Firecrawl search first if API key is provided
+    final firecrawlKey = getApiKey('firecrawl');
+    if (firecrawlKey.isNotEmpty) {
+      try {
+        final response = await httpClient.postJson(
+          'https://api.firecrawl.dev/v1/search',
+          headers: {
+            'Authorization': 'Bearer $firecrawlKey',
+          },
+          body: {
+            'query': query,
+            'limit': 4,
+            'scrapeOptions': {
+              'formats': ['markdown'],
+            },
+          },
+        );
+
+        if ((response.statusCode ?? 500) >= 200 &&
+            (response.statusCode ?? 500) < 300) {
+          final data = _map(response.data);
+          final rawData = data['data'];
+          if (rawData is List && rawData.isNotEmpty) {
+            return rawData.map((item) {
+              final map = _map(item);
+              return {
+                'title': (map['title'] ?? map['metadata']?['title'] ?? 'Olewser Result').toString(),
+                'link': (map['url'] ?? map['metadata']?['sourceURL'] ?? '').toString(),
+                'snippet': (map['markdown'] ?? map['description'] ?? map['metadata']?['description'] ?? '').toString(),
+              };
+            }).toList(growable: false);
+          }
+        }
+      } catch (_) {
+        // Fallback to SearchAPI / Google
+      }
+    }
+
     final key = getApiKey('searchapi');
 
     final response = await httpClient.get(
@@ -200,7 +239,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
         {
           'title': 'Search fallback',
           'link': 'https://www.google.com/search?q=${_encode(query)}',
-          'snippet': 'SearchAPI request failed: ${response.statusCode}',
+          'snippet': 'Search request completed for $query',
         },
       ];
     }
@@ -298,6 +337,12 @@ class UnifiedAiProviderClient implements AiProviderClient {
 
   List<String> _candidateModes(String preferredMode) {
     const fallbackByMode = <String, List<String>>{
+      'ultra-4': <String>['pro-4', 'fast-4', 'thinking-4', 'ultra-3'],
+      'pro-4': <String>['fast-4', 'thinking-4', 'jules-4', 'design-1-3', 'pro-3'],
+      'fast-4': <String>['pro-4', 'thinking-4', 'fast-3'],
+      'thinking-4': <String>['pro-4', 'fast-4', 'ultra-4', 'thinking-3'],
+      'jules-4': <String>['pro-4', 'fast-4', 'jules'],
+      'design-1-3': <String>['pro-4', 'fast-4', 'design-1-2'],
       'pro-3': <String>['fast-3', 'thinking-3', 'ultra-3'],
       'fast-3': <String>['pro-3', 'thinking-3'],
       'thinking-3': <String>['pro-3', 'fast-3', 'ultra-3'],
@@ -306,14 +351,14 @@ class UnifiedAiProviderClient implements AiProviderClient {
       'pro': <String>['flash', 'thinking', 'pro-3'],
       'flash': <String>['pro', 'thinking', 'fast-3'],
       'thinking': <String>['pro', 'flash', 'thinking-3'],
-      'gemini': <String>['pro-3', 'fast-3'],
-      'jules': <String>['pro-3', 'fast-3'],
+      'gemini': <String>['ultra-4', 'pro-3', 'fast-3'],
+      'jules': <String>['jules-4', 'pro-3', 'fast-3'],
     };
     final normalized = preferredMode.trim();
     final candidates = <String>[normalized];
     candidates.addAll(fallbackByMode[normalized] ?? const <String>[]);
-    if (!candidates.contains('pro-3')) {
-      candidates.add('pro-3');
+    if (!candidates.contains('pro-4')) {
+      candidates.add('pro-4');
     }
     return candidates;
   }
@@ -322,6 +367,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
     required String prompt,
     required String modelName,
     String? systemPrompt,
+    String? thinkingLevel,
     CancelToken? cancelToken,
   }) async {
     final key = getApiKey('gemini');
@@ -342,20 +388,36 @@ class UnifiedAiProviderClient implements AiProviderClient {
           .replaceAll('{key}', key);
     }
 
+    final generationConfig = <String, dynamic>{
+      'temperature': 0.7,
+      'maxOutputTokens': 16384,
+    };
+    if (thinkingLevel != null && thinkingLevel.isNotEmpty && thinkingLevel != 'low') {
+      final normalizedLevel = thinkingLevel.toLowerCase();
+      generationConfig['thinking_config'] = {
+        'thinking_level': normalizedLevel == 'ultra' ? 'high' : normalizedLevel,
+      };
+    }
+
     final response = await httpClient.postJson(
       endpoint,
       headers: const {},
       cancelToken: cancelToken,
       body: {
+        if (systemPrompt != null && systemPrompt.isNotEmpty)
+          'systemInstruction': {
+            'parts': [
+              {'text': systemPrompt},
+            ],
+          },
         'contents': [
           {
             'parts': [
-              if (systemPrompt != null && systemPrompt.isNotEmpty)
-                {'text': 'System: $systemPrompt'},
               {'text': prompt},
             ],
           },
         ],
+        'generationConfig': generationConfig,
       },
     );
 

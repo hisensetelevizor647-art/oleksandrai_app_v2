@@ -14,6 +14,7 @@ import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/neural_spark_icon.dart';
 
 class VoiceScreen extends ConsumerStatefulWidget {
   const VoiceScreen({super.key});
@@ -404,7 +405,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
 
     try {
       final model = AiModelProfile.byId(
-        ref.read(selectedModelProvider),
+        'fast-4',
         profiles: ref.read(modelProfilesProvider),
       );
       final imagePayload = screenshotImageBase64 ?? cameraImageBase64;
@@ -419,10 +420,10 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             history: const [],
             prompt: prompt,
             profile: model,
-            ultraPowerLevel: ref.read(selectedUltraPowerProvider),
+            ultraPowerLevel: 'fast',
             systemPrompt: CompanyPrompts.compose(
               basePrompt:
-                  'Keep responses concise and conversational in voice mode.',
+                  'Keep responses concise, natural, and conversational in voice mode.',
               userInstruction: custom,
             ),
             imageBase64: imagePayload,
@@ -624,68 +625,129 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         if (showTextPanel) _buildTextPromptPanel(),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Center pulsing voice bubble
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      listening ? 'Listening...' : 'Voice mode ready',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    _VoiceBubbleWidget(
+                      listening: listening,
+                      loading: loading,
+                      speaking: !muted && response.isNotEmpty && !loading,
+                      onTap: loading
+                          ? () {
+                              tts.stop();
+                              setState(() => loading = false);
+                            }
+                          : _toggleMic,
                     ),
-                    const SizedBox(height: 8),
-                    if (subtitlesEnabled)
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                transcript.isEmpty
-                                    ? 'Tap mic and speak. Subtitles will appear here.'
-                                    : transcript,
-                                style: const TextStyle(fontWeight: FontWeight.w500),
+                    const SizedBox(height: 16),
+                    if (loading) ...[
+                      const UkrainianDualCubeSpinner(size: 32),
+                      const SizedBox(height: 8),
+                      Text(
+                        '4.0 Fast думає...',
+                        style: TextStyle(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ] else ...[
+                      Text(
+                        listening
+                            ? 'Слухаю вас...'
+                            : (response.isNotEmpty ? 'Відповідь готова' : 'Натисніть для розмови'),
+                        style: TextStyle(
+                          color: listening ? scheme.primary : scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                    if (subtitlesEnabled && (transcript.isNotEmpty || response.isNotEmpty))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 90),
+                          child: SingleChildScrollView(
+                            child: Text(
+                              transcript.isNotEmpty ? transcript : response,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: scheme.onSurface,
+                                fontSize: 13,
+                                fontStyle: transcript.isNotEmpty ? FontStyle.italic : FontStyle.normal,
                               ),
-                              const SizedBox(height: 12),
-                              if (loading)
-                                const LinearProgressIndicator()
-                              else
-                                SelectableText(
-                                  response,
-                                  style: TextStyle(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    if (cameraAttached)
-                      const ListTile(
-                        leading: Icon(Icons.photo_camera_rounded),
-                        title: Text('Camera photo attached for analysis'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    if (screenshotAttached)
-                      ListTile(
-                        leading: const Icon(Icons.screenshot_monitor_rounded),
-                        title: const Text('Screenshot attached for analysis'),
-                        subtitle: screenshotPath == null
-                            ? null
-                            : Text(
-                                screenshotPath!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
                   ],
                 ),
-              ),
+                // Mini Camera preview overlay when camera is attached
+                if (cameraAttached && cameraImageBase64 != null)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 84,
+                          height: 112,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: scheme.primary, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Image.memory(
+                            base64Decode(cameraImageBase64!),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () => setState(() {
+                              cameraAttached = false;
+                              cameraImageBase64 = null;
+                            }),
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: Colors.black87,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 4,
+                          left: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text('ШІ бачить', style: TextStyle(color: Colors.white, fontSize: 9)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -696,25 +758,31 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             child: Row(
               children: [
                 IconButton.filledTonal(
-                  tooltip: 'Add attachment',
+                  tooltip: 'Додати (Скріншот / Камера)',
                   onPressed: _showAttachmentMenu,
                   icon: const Icon(CupertinoIcons.plus),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Close voice',
+                  tooltip: cameraAttached ? 'Вимкнути камеру' : 'Увімкнути камеру',
+                  onPressed: _toggleCamera,
+                  icon: Icon(cameraAttached ? Icons.videocam_off_rounded : Icons.videocam_rounded),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Закрити голосовий режим',
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close_rounded),
                 ),
                 const Spacer(),
                 IconButton.filled(
                   tooltip: loading
-                      ? 'Stop generation'
+                      ? 'Зупинити генерацію'
                       : (listening
-                          ? 'Stop mic'
+                          ? 'Зупинити мікрофон'
                           : (promptController.text.trim().isNotEmpty
-                              ? 'Send prompt'
-                              : 'Mic')),
+                              ? 'Надіслати'
+                              : 'Мікрофон')),
                   onPressed: loading
                       ? () {
                           tts.stop();
@@ -794,4 +862,113 @@ int _promptMaxLines(BuildContext context, String value) {
     return maxAllowed;
   }
   return calculated;
+}
+
+class _VoiceBubbleWidget extends StatefulWidget {
+  const _VoiceBubbleWidget({
+    required this.listening,
+    required this.loading,
+    required this.speaking,
+    required this.onTap,
+  });
+
+  final bool listening;
+  final bool loading;
+  final bool speaking;
+  final VoidCallback onTap;
+
+  @override
+  State<_VoiceBubbleWidget> createState() => _VoiceBubbleWidgetState();
+}
+
+class _VoiceBubbleWidgetState extends State<_VoiceBubbleWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+    _pulseAnimation = Tween<double>(begin: 0.92, end: 1.15).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOutSine),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isSpecialActive = widget.listening || widget.speaking || widget.loading;
+
+    return AnimatedBuilder(
+      animation: _pulseAnimation,
+      builder: (context, child) {
+        final scale = isSpecialActive ? _pulseAnimation.value : 1.0;
+        final glowColor = widget.listening
+            ? scheme.primary
+            : (widget.speaking
+                ? Colors.cyanAccent
+                : (widget.loading ? const Color(0xFFFED500) : scheme.primary));
+
+        return GestureDetector(
+          onTap: widget.onTap,
+          child: Transform.scale(
+            scale: scale,
+            child: Container(
+              width: 86,
+              height: 86,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    glowColor.withValues(alpha: 0.9),
+                    glowColor.withValues(alpha: 0.45),
+                    glowColor.withValues(alpha: 0.1),
+                  ],
+                  stops: const [0.35, 0.7, 1.0],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: glowColor.withValues(alpha: isSpecialActive ? 0.6 : 0.2),
+                    blurRadius: isSpecialActive ? 24 : 8,
+                    spreadRadius: isSpecialActive ? 8 : 2,
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Icon(
+                      widget.loading
+                          ? Icons.auto_awesome
+                          : (widget.listening
+                              ? Icons.mic_rounded
+                              : (widget.speaking ? Icons.volume_up_rounded : Icons.graphic_eq_rounded)),
+                      size: 26,
+                      color: glowColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
