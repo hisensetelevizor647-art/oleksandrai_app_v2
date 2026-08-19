@@ -594,7 +594,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     for (int i = 0; i < questions.length; i++) {
       final q = questions[i];
       buffer.writeln('<div class="card">');
-      buffer.writeln('<h3>${i + 1}. ${q.prompt}</h3>');
+      buffer.writeln('<h3>${i + 1}. ${q.question}</h3>');
       for (final opt in q.options) {
         buffer.writeln('<label class="option"><input type="radio" name="q$i" value="$opt"> $opt</label>');
       }

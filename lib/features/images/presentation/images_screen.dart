@@ -16,6 +16,7 @@ import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../shared/models/image_history_record.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/neural_spark_icon.dart';
 
 class ImagesScreen extends ConsumerStatefulWidget {
   const ImagesScreen({super.key});
