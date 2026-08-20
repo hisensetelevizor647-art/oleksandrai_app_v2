@@ -1189,25 +1189,25 @@ class _TestPromptPanel extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: micListening ? 'Stop mic' : 'Mic',
+                    tooltip: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
                     onPressed: generating ? null : onMic,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(
                         micListening
                             ? scheme.error
-                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                            : scheme.primaryContainer,
                       ),
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: AppSvgIcons.icon(
-                      micListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
-                      size: 18,
+                    icon: Icon(
+                      micListening ? Icons.stop_rounded : Icons.mic_rounded,
+                      size: 22,
                       color: micListening
                           ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                          : scheme.onPrimaryContainer,
                     ),
                   ),
                   if (micListening)
@@ -1216,32 +1216,30 @@ class _TestPromptPanel extends StatelessWidget {
                       child: Text('${micSeconds}s'),
                     ),
                   IconButton(
-                    tooltip: 'Generate',
+                    tooltip: 'Згенерувати',
                     onPressed: generating ? null : onGenerate,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(
-                        generating
-                            ? scheme.error
-                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                        generating ? scheme.error : scheme.primary,
                       ),
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
                     icon: generating
-                        ? SizedBox(
-                            width: 17,
-                            height: 17,
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                              color: Colors.white,
                             ),
                           )
-                        : AppSvgIcons.icon(
-                            AppSvgIcons.arrowUpSendSvg,
-                            size: 18,
-                            color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                        : Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 22,
+                            color: scheme.onPrimary,
                           ),
                   ),
                 ],

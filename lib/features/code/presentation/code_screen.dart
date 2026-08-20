@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
@@ -1014,34 +1013,36 @@ class _CodePromptPanel extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    tooltip: 'Add',
+                    tooltip: 'Додати',
                     onPressed: sending ? null : onAddTap,
-                    icon: AppSvgIcons.icon(
-                      AppSvgIcons.plusIconSvg,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                    icon: Icon(
+                      Icons.add_rounded,
+                      size: 24,
+                      color: scheme.primary,
                     ),
                   ),
                   IconButton(
-                    tooltip: micListening ? 'Stop mic' : 'Mic',
+                    tooltip: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
                     onPressed: sending ? null : onMic,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(
                         micListening
                             ? scheme.error
-                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                            : scheme.primaryContainer,
                       ),
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: AppSvgIcons.icon(
-                      micListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
-                      size: 18,
+                    icon: Icon(
+                      micListening ? Icons.stop_rounded : Icons.mic_rounded,
+                      size: 22,
                       color: micListening
                           ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                          : scheme.onPrimaryContainer,
                     ),
                   ),
                   if (micListening)
@@ -1050,25 +1051,21 @@ class _CodePromptPanel extends StatelessWidget {
                       child: Text('${micSeconds}s'),
                     ),
                   IconButton(
-                    tooltip: sending ? 'Stop' : 'Send',
+                    tooltip: sending ? 'Зупинити' : 'Надіслати',
                     onPressed: sending ? onStop : onSend,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(
-                        sending
-                            ? scheme.error
-                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                        sending ? scheme.error : scheme.primary,
                       ),
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: AppSvgIcons.icon(
-                      sending ? AppSvgIcons.stopSquareSvg : AppSvgIcons.arrowUpSendSvg,
-                      size: 18,
-                      color: sending
-                          ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                    icon: Icon(
+                      sending ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                      size: 22,
+                      color: sending ? Colors.white : scheme.onPrimary,
                     ),
                   ),
                 ],

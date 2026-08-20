@@ -1042,34 +1042,36 @@ class _ImagePromptPanel extends StatelessWidget {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Attach',
+                    tooltip: 'Прикріпити',
                     onPressed: loading ? null : onAttach,
-                    icon: AppSvgIcons.icon(
-                      AppSvgIcons.plusIconSvg,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                    icon: Icon(
+                      Icons.add_rounded,
+                      size: 24,
+                      color: scheme.primary,
                     ),
                   ),
                   IconButton(
-                    tooltip: micListening ? 'Stop mic' : 'Mic',
+                    tooltip: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
                     onPressed: loading ? null : onMic,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(
                         micListening
                             ? scheme.error
-                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                            : scheme.primaryContainer,
                       ),
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: AppSvgIcons.icon(
-                      micListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
-                      size: 18,
+                    icon: Icon(
+                      micListening ? Icons.stop_rounded : Icons.mic_rounded,
+                      size: 22,
                       color: micListening
                           ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                          : scheme.onPrimaryContainer,
                     ),
                   ),
                   if (micListening)
@@ -1079,25 +1081,21 @@ class _ImagePromptPanel extends StatelessWidget {
                     ),
                   const Spacer(),
                   IconButton(
-                    tooltip: loading ? 'Stop' : 'Generate',
+                    tooltip: loading ? 'Зупинити' : 'Згенерувати',
                     onPressed: loading ? onStop : onGenerate,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(
-                        loading
-                            ? scheme.error
-                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                        loading ? scheme.error : scheme.primary,
                       ),
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: AppSvgIcons.icon(
-                      loading ? AppSvgIcons.stopSquareSvg : AppSvgIcons.arrowUpSendSvg,
-                      size: 18,
-                      color: loading
-                          ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                    icon: Icon(
+                      loading ? Icons.stop_rounded : Icons.auto_awesome_rounded,
+                      size: 22,
+                      color: loading ? Colors.white : scheme.onPrimary,
                     ),
                   ),
                 ],

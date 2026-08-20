@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
@@ -1207,77 +1208,141 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
+    final scheme = Theme.of(context).colorScheme;
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      backgroundColor: scheme.surface,
       builder: (context) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(CupertinoIcons.doc_text_search),
-                title: const Text('Розумний аналіз файлів та PDF'),
-                subtitle: const Text('Витягти текст, резюме, тези та код з документів'),
-                onTap: () => Navigator.of(context).pop('doc_analysis'),
-              ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.camera),
-                title: const Text('Камера'),
-                subtitle: const Text('Фото для мультимодального аналізу'),
-                onTap: () => Navigator.of(context).pop('camera'),
-              ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.photo_on_rectangle),
-                title: const Text('Галерея'),
-                onTap: () => Navigator.of(context).pop('gallery'),
-              ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.folder),
-                title: const Text('Файли'),
-                onTap: () => Navigator.of(context).pop('files'),
-              ),
-              if (widget.allowImageGenerationInChat)
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 ListTile(
-                  leading: Icon(
-                    imageModeEnabled
-                        ? CupertinoIcons.photo_fill
-                        : CupertinoIcons.photo,
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.7),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.description_outlined, color: scheme.primary, size: 22),
+                  ),
+                  title: const Text('Розумний аналіз файлів та PDF'),
+                  subtitle: const Text('Витягти текст, резюме, тези та код з документів'),
+                  onTap: () => Navigator.of(context).pop('doc_analysis'),
+                ),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.7),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.camera_alt_outlined, color: scheme.primary, size: 22),
+                  ),
+                  title: const Text('Камера'),
+                  subtitle: const Text('Фото для мультимодального аналізу'),
+                  onTap: () => Navigator.of(context).pop('camera'),
+                ),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.7),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.photo_library_outlined, color: scheme.primary, size: 22),
+                  ),
+                  title: const Text('Галерея'),
+                  subtitle: const Text('Вибір фотографій та зображень'),
+                  onTap: () => Navigator.of(context).pop('gallery'),
+                ),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.7),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.folder_open_outlined, color: scheme.primary, size: 22),
+                  ),
+                  title: const Text('Файли'),
+                  subtitle: const Text('Завантажити документи чи архіви'),
+                  onTap: () => Navigator.of(context).pop('files'),
+                ),
+                if (widget.allowImageGenerationInChat)
+                  ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: (imageModeEnabled ? scheme.primary : scheme.surfaceContainerHighest),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        imageModeEnabled ? Icons.image_rounded : Icons.image_outlined,
+                        color: imageModeEnabled ? scheme.onPrimary : scheme.onSurfaceVariant,
+                        size: 22,
+                      ),
+                    ),
+                    title: Text(
+                      imageModeEnabled
+                          ? 'Вимкнути генерацію зображень'
+                          : 'Увімкнути генерацію зображень',
+                    ),
+                    subtitle: const Text('Створення зображень через ШІ прямо в чаті'),
+                    onTap: () => Navigator.of(context).pop('toggle_image_mode'),
+                  ),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.7),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.link_rounded, color: scheme.primary, size: 22),
+                  ),
+                  title: const Text('Аналіз посилання'),
+                  subtitle: const Text('Отримати вижимку та тези з будь-якого сайту'),
+                  onTap: () => Navigator.of(context).pop('add_link'),
+                ),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: (searchModeEnabled ? scheme.primary : scheme.surfaceContainerHighest),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      searchModeEnabled ? Icons.travel_explore_rounded : Icons.travel_explore_outlined,
+                      color: searchModeEnabled ? scheme.onPrimary : scheme.onSurfaceVariant,
+                      size: 22,
+                    ),
                   ),
                   title: Text(
-                    imageModeEnabled
-                        ? 'Вимкнути генерацію зображень'
-                        : 'Увімкнути генерацію зображень',
+                    searchModeEnabled
+                        ? 'Вимкнути пошук'
+                        : 'Пошук в інтернеті',
                   ),
-                  onTap: () => Navigator.of(context).pop('toggle_image_mode'),
+                  subtitle: const Text('Миттєві факти та свіжі посилання з мережі'),
+                  onTap: () => Navigator.of(context).pop('toggle_search_mode'),
                 ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.link),
-                title: const Text('Аналіз посилання'),
-                subtitle: const Text('Отримати вижимку та тези з будь-якого сайту'),
-                onTap: () => Navigator.of(context).pop('add_link'),
-              ),
-              ListTile(
-                leading: Icon(
-                  searchModeEnabled
-                      ? CupertinoIcons.search_circle_fill
-                      : CupertinoIcons.search,
-                ),
-                title: Text(
-                  searchModeEnabled
-                      ? 'Вимкнути пошук'
-                      : 'Пошук в інтернеті',
-                ),
-                subtitle: const Text('Миттєві факти та свіжі посилання з мережі'),
-                onTap: () => Navigator.of(context).pop('toggle_search_mode'),
-              ),
-              if (widget.enableLearnShortcut)
-                ListTile(
-                  leading: const Icon(CupertinoIcons.book),
-                  title: const Text('Режим навчання'),
-                  onTap: () => Navigator.of(context).pop('open_learn'),
-                ),
-            ],
+                if (widget.enableLearnShortcut)
+                  ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer.withValues(alpha: 0.7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.school_outlined, color: scheme.primary, size: 22),
+                    ),
+                    title: const Text('Режим навчання'),
+                    subtitle: const Text('Навчальні картки та конспекти'),
+                    onTap: () => Navigator.of(context).pop('open_learn'),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -3275,10 +3340,12 @@ class _ComposerPanel extends StatelessWidget {
               IconButton(
                 tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
                 onPressed: sending ? null : onPickAttachments,
-                icon: AppSvgIcons.icon(
-                  AppSvgIcons.plusIconSvg,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                icon: Icon(
+                  Icons.add_rounded,
+                  size: 24,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
               if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
@@ -3296,8 +3363,8 @@ class _ComposerPanel extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Chip(
                       visualDensity: VisualDensity.compact,
-                      avatar: AppSvgIcons.icon(
-                        AppSvgIcons.ultraThinkingSvg,
+                      avatar: Icon(
+                        Icons.auto_awesome_rounded,
                         size: 16,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -3329,7 +3396,7 @@ class _ComposerPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              if (showVoiceShortcut)
+              if (showVoiceShortcut && (actionState != PromptActionState.mic || inlineMicListening))
                 IconButton(
                   tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
                   onPressed: sending ? null : onMicPressed,
@@ -3339,19 +3406,20 @@ class _ComposerPanel extends StatelessWidget {
                     backgroundColor: WidgetStatePropertyAll(
                       inlineMicListening
                           ? Theme.of(context).colorScheme.error
-                          : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                          : Theme.of(context).colorScheme.surfaceContainerHighest,
                     ),
                     shape: const WidgetStatePropertyAll(CircleBorder()),
                     elevation: const WidgetStatePropertyAll(0),
                   ),
-                  icon: AppSvgIcons.icon(
-                    inlineMicListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
-                    size: 18,
+                  icon: Icon(
+                    inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
+                    size: 20,
                     color: inlineMicListening
                         ? Colors.white
-                        : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                        : Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
+              const SizedBox(width: 4),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
           ),
@@ -3382,8 +3450,8 @@ class _ComposerPanel extends StatelessWidget {
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: AppSvgIcons.icon(
-                AppSvgIcons.ultraThinkingSvg,
+              child: Icon(
+                Icons.auto_awesome_rounded,
                 size: 24,
                 color: ultraPowerLevel == 'ultra' || ultraPowerLevel == 'high'
                     ? scheme.primary
@@ -3393,30 +3461,31 @@ class _ComposerPanel extends StatelessWidget {
           )
         : null;
 
-    final micButton = showVoiceShortcut
+    final showMicBesideAction = showVoiceShortcut && (actionState != PromptActionState.mic || inlineMicListening);
+    final micButton = showMicBesideAction
         ? IconButton(
             tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
             onPressed: sending ? null : onMicPressed,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(
               width: 42,
-              height: 44,
+              height: 42,
             ),
             style: ButtonStyle(
               backgroundColor: WidgetStatePropertyAll(
                 inlineMicListening
                     ? scheme.error
-                    : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                    : scheme.surfaceContainerHighest,
               ),
               shape: const WidgetStatePropertyAll(CircleBorder()),
               elevation: const WidgetStatePropertyAll(0),
             ),
-            icon: AppSvgIcons.icon(
-              inlineMicListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
-              size: 18,
+            icon: Icon(
+              inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
+              size: 20,
               color: inlineMicListening
                   ? Colors.white
-                  : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                  : scheme.onSurface,
             ),
           )
         : null;
@@ -3434,9 +3503,9 @@ class _ComposerPanel extends StatelessWidget {
                   const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: onExpandEditor,
-                    icon: AppSvgIcons.icon(
-                      AppSvgIcons.expandPromptSvg,
-                      size: 16,
+                    icon: Icon(
+                      Icons.fullscreen_rounded,
+                      size: 18,
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     label: const Text(
@@ -3532,10 +3601,10 @@ class _ComposerPanel extends StatelessWidget {
                     width: 44,
                     height: 44,
                   ),
-                  icon: AppSvgIcons.icon(
-                    AppSvgIcons.plusIconSvg,
-                    size: 24,
-                    color: scheme.onSurfaceVariant,
+                  icon: Icon(
+                    Icons.add_rounded,
+                    size: 26,
+                    color: scheme.primary,
                   ),
                 ),
                 const Spacer(),
@@ -3570,10 +3639,10 @@ class _ComposerPanel extends StatelessWidget {
                     width: 44,
                     height: 44,
                   ),
-                  icon: AppSvgIcons.icon(
-                    AppSvgIcons.plusIconSvg,
-                    size: 24,
-                    color: scheme.onSurfaceVariant,
+                  icon: Icon(
+                    Icons.add_rounded,
+                    size: 26,
+                    color: scheme.primary,
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -3621,6 +3690,7 @@ class _ComposerPanel extends StatelessWidget {
                   ),
                 ],
                 if (micButton != null) micButton,
+                const SizedBox(width: 4),
                 _ActionButton(state: actionState, onPressed: onActionPressed),
               ],
             ),
@@ -3774,22 +3844,22 @@ class _ChatVoicePanel extends StatelessWidget {
                 tooltip: listening ? 'Stop mic' : 'Mic',
                 onPressed: onMicTap,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 style: ButtonStyle(
                   backgroundColor: WidgetStatePropertyAll(
                     listening
                         ? scheme.error
-                        : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                        : scheme.primaryContainer,
                   ),
                   shape: const WidgetStatePropertyAll(CircleBorder()),
                   elevation: const WidgetStatePropertyAll(0),
                 ),
-                icon: AppSvgIcons.icon(
-                  listening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
-                  size: 18,
+                icon: Icon(
+                  listening ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 22,
                   color: listening
                       ? Colors.white
-                      : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                      : scheme.onPrimaryContainer,
                 ),
               ),
               const SizedBox(width: 8),
@@ -3797,18 +3867,16 @@ class _ChatVoicePanel extends StatelessWidget {
                 tooltip: 'Send',
                 onPressed: onSendTap,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 style: ButtonStyle(
-                  backgroundColor: WidgetStatePropertyAll(
-                    Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                  ),
+                  backgroundColor: WidgetStatePropertyAll(scheme.primary),
                   shape: const WidgetStatePropertyAll(CircleBorder()),
                   elevation: const WidgetStatePropertyAll(0),
                 ),
-                icon: AppSvgIcons.icon(
-                  AppSvgIcons.arrowUpSendSvg,
-                  size: 18,
-                  color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                icon: Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 22,
+                  color: scheme.onPrimary,
                 ),
               ),
             ],
@@ -3917,48 +3985,42 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isMic = state == PromptActionState.mic;
     final isStop = state == PromptActionState.stop;
-    final circleBg = isStop
-        ? scheme.error
-        : (isDark ? Colors.white : Colors.black);
-    final iconColor = isStop
-        ? Colors.white
-        : (isDark ? Colors.black : Colors.white);
 
-    Widget iconWidget;
+    final Color circleBg;
+    final Color iconColor;
+    final Widget iconWidget;
+    final String tooltip;
+
     switch (state) {
       case PromptActionState.mic:
-        iconWidget = AppSvgIcons.icon(
-          AppSvgIcons.voiceWaveBarSvg,
-          size: 20,
-          color: iconColor,
-        );
+        circleBg = scheme.primary;
+        iconColor = scheme.onPrimary;
+        iconWidget = Icon(Icons.mic_rounded, size: 22, color: iconColor);
+        tooltip = 'Голосовий ввід';
         break;
       case PromptActionState.send:
-        iconWidget = AppSvgIcons.icon(
-          AppSvgIcons.arrowUpSendSvg,
-          size: 20,
-          color: iconColor,
-        );
+        circleBg = scheme.primary;
+        iconColor = scheme.onPrimary;
+        iconWidget = Icon(Icons.arrow_upward_rounded, size: 22, color: iconColor);
+        tooltip = 'Надіслати';
         break;
       case PromptActionState.stop:
-        iconWidget = AppSvgIcons.icon(
-          AppSvgIcons.stopSquareSvg,
-          size: 18,
-          color: iconColor,
-        );
+        circleBg = scheme.error;
+        iconColor = Colors.white;
+        iconWidget = Icon(Icons.stop_rounded, size: 22, color: iconColor);
+        tooltip = 'Зупинити';
         break;
     }
 
     return IconButton(
-      tooltip: isMic ? 'Voice mode' : (isStop ? 'Stop' : 'Send'),
+      tooltip: tooltip,
       onPressed: () {
         onPressed();
       },
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
       style: ButtonStyle(
         backgroundColor: WidgetStatePropertyAll(circleBg),
         foregroundColor: WidgetStatePropertyAll(iconColor),

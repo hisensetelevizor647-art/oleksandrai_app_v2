@@ -343,7 +343,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 tooltip: 'Menu',
                 padding: EdgeInsets.zero,
                 onPressed: () => Scaffold.of(barContext).openDrawer(),
-                icon: AppSvgIcons.icon(AppSvgIcons.sidebarOpenSvg, size: 22, color: scheme.onSurface),
+                icon: Icon(Icons.menu_rounded, size: 24, color: scheme.onSurface),
               ),
             ),
           ),
@@ -425,28 +425,29 @@ class _AppShellState extends ConsumerState<AppShell> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     onPressed: () => _handleNewChat(context),
-                    icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 20, color: scheme.onSurface),
+                    icon: Icon(Icons.edit_square, size: 20, color: scheme.onSurface),
                   ),
                   IconButton(
                     tooltip: 'Widgets',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     onPressed: () => context.go(AppMode.widgets.route),
-                    icon: AppSvgIcons.icon(AppSvgIcons.widgetsGridSvg, size: 20, color: scheme.onSurface),
+                    icon: Icon(Icons.widgets_outlined, size: 20, color: scheme.onSurface),
                   ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Chat actions',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    icon: Icon(CupertinoIcons.ellipsis_circle, size: 22, color: scheme.onSurface),
-                    onSelected: _handleChatMoreAction,
-                    itemBuilder: (context) => [
+                  if (activeChatHasMessages)
+                    PopupMenuButton<String>(
+                      tooltip: 'Chat actions',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                      icon: Icon(CupertinoIcons.ellipsis_circle, size: 22, color: scheme.onSurface),
+                      onSelected: _handleChatMoreAction,
+                      itemBuilder: (context) => [
                       PopupMenuItem(
                         value: 'pin_home',
                         child: Row(
                           children: [
-                            AppSvgIcons.icon(
-                              AppSvgIcons.pinToHomeSvg,
+                            Icon(
+                              Icons.push_pin_outlined,
                               size: 20,
                               color: scheme.onSurface,
                             ),
@@ -459,8 +460,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                         value: 'rename',
                         child: Row(
                           children: [
-                            AppSvgIcons.icon(
-                              AppSvgIcons.renameChatSvg,
+                            Icon(
+                              Icons.drive_file_rename_outline_rounded,
                               size: 20,
                               color: scheme.onSurface,
                             ),
@@ -483,8 +484,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                         value: 'delete',
                         child: Row(
                           children: [
-                            AppSvgIcons.icon(
-                              AppSvgIcons.deleteChatSvg,
+                            Icon(
+                              Icons.delete_outline_rounded,
                               size: 20,
                               color: scheme.error,
                             ),
@@ -502,14 +503,14 @@ class _AppShellState extends ConsumerState<AppShell> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     onPressed: () => _handleNewChat(context),
-                    icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 22, color: scheme.onSurface),
+                    icon: Icon(Icons.edit_square, size: 20, color: scheme.onSurface),
                   ),
                   IconButton(
                     tooltip: 'Back to chat',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     onPressed: () => context.go(AppMode.chat.route),
-                    icon: AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 22, color: scheme.onSurface),
+                    icon: Icon(Icons.chat_bubble_outline_rounded, size: 20, color: scheme.onSurface),
                   ),
                 ],
                 if (widget.mode == AppMode.learn)
@@ -1318,7 +1319,7 @@ class _MobileModeDrawer extends StatelessWidget {
                         IconButton(
                           tooltip: 'Close panel',
                           onPressed: onClose,
-                          icon: AppSvgIcons.icon(AppSvgIcons.sidebarCloseSvg, size: 24),
+                          icon: const Icon(Icons.close_rounded, size: 24),
                         ),
                       ],
                     ),
@@ -1346,9 +1347,9 @@ class _MobileModeDrawer extends StatelessWidget {
                             flex: 8,
                             child: TextButton.icon(
                               onPressed: onNewChat,
-                              icon: AppSvgIcons.icon(
-                                AppSvgIcons.newChatSvg,
-                                size: 20,
+                              icon: const Icon(
+                                Icons.edit_square,
+                                size: 18,
                               ),
                               label: Text(t('sidebar_new_chat')),
                             ),
