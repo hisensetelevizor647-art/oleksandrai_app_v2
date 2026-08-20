@@ -3333,13 +3333,24 @@ class _ComposerPanel extends StatelessWidget {
                 IconButton(
                   tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
                   onPressed: sending ? null : onMicPressed,
-                  icon: inlineMicListening
-                      ? Icon(CupertinoIcons.stop_circle, color: Theme.of(context).colorScheme.error)
-                      : AppSvgIcons.icon(
-                          AppSvgIcons.microphoneSvg,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                  style: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(
+                      inlineMicListening
+                          ? Theme.of(context).colorScheme.error
+                          : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                    ),
+                    shape: const WidgetStatePropertyAll(CircleBorder()),
+                    elevation: const WidgetStatePropertyAll(0),
+                  ),
+                  icon: AppSvgIcons.icon(
+                    inlineMicListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
+                    size: 18,
+                    color: inlineMicListening
+                        ? Colors.white
+                        : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                  ),
                 ),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
@@ -3391,13 +3402,22 @@ class _ComposerPanel extends StatelessWidget {
               width: 42,
               height: 44,
             ),
-            icon: inlineMicListening
-                ? Icon(CupertinoIcons.stop_circle, color: scheme.error, size: 24)
-                : AppSvgIcons.icon(
-                    AppSvgIcons.microphoneSvg,
-                    size: 22,
-                    color: scheme.onSurfaceVariant,
-                  ),
+            style: ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(
+                inlineMicListening
+                    ? scheme.error
+                    : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+              ),
+              shape: const WidgetStatePropertyAll(CircleBorder()),
+              elevation: const WidgetStatePropertyAll(0),
+            ),
+            icon: AppSvgIcons.icon(
+              inlineMicListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
+              size: 18,
+              color: inlineMicListening
+                  ? Colors.white
+                  : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+            ),
           )
         : null;
 

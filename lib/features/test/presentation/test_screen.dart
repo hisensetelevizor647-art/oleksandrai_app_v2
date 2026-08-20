@@ -1191,13 +1191,24 @@ class _TestPromptPanel extends StatelessWidget {
                   IconButton(
                     tooltip: micListening ? 'Stop mic' : 'Mic',
                     onPressed: generating ? null : onMic,
-                    icon: micListening
-                        ? Icon(CupertinoIcons.stop_circle, color: scheme.error)
-                        : AppSvgIcons.icon(
-                            AppSvgIcons.microphoneSvg,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
-                          ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        micListening
+                            ? scheme.error
+                            : (Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+                      ),
+                      shape: const WidgetStatePropertyAll(CircleBorder()),
+                      elevation: const WidgetStatePropertyAll(0),
+                    ),
+                    icon: AppSvgIcons.icon(
+                      micListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
+                      size: 18,
+                      color: micListening
+                          ? Colors.white
+                          : (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                    ),
                   ),
                   if (micListening)
                     Padding(
