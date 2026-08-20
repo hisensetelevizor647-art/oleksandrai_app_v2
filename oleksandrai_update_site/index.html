@@ -155,6 +155,7 @@
             const currentIndex = langs.indexOf(currentLang);
             currentLang = langs[(currentIndex + 1) % langs.length];
             updateLanguage();
+            loadVersionInfo();
         }
 
         function updateLanguage() {

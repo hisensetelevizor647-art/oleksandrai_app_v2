@@ -1,29 +1,39 @@
 {
   "version": "1.2.1",
   "versionCode": 26051403,
-  "releaseDate": "28 червня 2026",
+  "buildNumber": 90,
+  "releaseDate": "19 серпня 2026",
   "apkUrl": "apks/app-release.apk",
-  "apkFileName": "oleksandrai_1.2.1.apk",
-  "apkSize": "63 MB",
+  "apkFileName": "oleksandrai_1.2.1_build90.apk",
+  "apkSize": "64 MB",
   "forceUpdate": false,
   "changelog": {
     "uk": [
-      "Виправлено головний екран чату (сірий екран)",
-      "Composer завжди видимий внизу",
-      "Assistant mode — overlay 50% без приховування чату",
-      "Оновлено версію до 1.2.1"
+      "Контрастні кнопки дій (чорний/білий суцільний круг із динамічною інверсією кольору іконок)",
+      "Оновлені векторні SVG-іконки: новий чат, надсилання, голосовий режим, стоп, мікрофон та Oleksandr's Workspace",
+      "Адаптивна 2-рядкова панель промпта для великих текстів та режиму мислення Ultra",
+      "Розширення промпта у повноекранний редактор після 220 слів",
+      "Покращене меню дій чату (3 крапки) та стабільний оверлейний асистент Android",
+      "Оновлена політика конфіденційності OleksandrCorp (UK, SK, EN)",
+      "Інтерактивний експорт та шерінг тестів та коду з фірмовим брендуванням"
     ],
     "en": [
-      "Fixed main chat home screen gray screen bug",
-      "Composer always visible at the bottom",
-      "Assistant mode is a 50% overlay without hiding chat",
-      "Version bumped to 1.2.1"
+      "High-contrast action buttons (solid black/white circle with dynamic inverted icons)",
+      "Updated vector SVG icons: new chat, send, voice wave, stop, mic, and Oleksandr's Workspace",
+      "Adaptive 2-row prompt composer for multiline text and Ultra thinking mode",
+      "Full-screen prompt editor trigger at 220+ words",
+      "Improved 3-dots chat actions popup menu and stable Android assistant overlay",
+      "Updated OleksandrCorp Privacy Policy (UK, SK, EN)",
+      "Interactive HTML sharing for Code Studio and Oleksandr Test with branding footer"
     ],
     "sk": [
-      "Opravená domovská obrazovka chatu (sivá obrazovka)",
-      "Composer je vždy viditeľný dole",
-      "Režim asistenta je 50% overlay bez skrytia chatu",
-      "Verzia aktualizovaná na 1.2.1"
+      "Vysokokontrastné akčné tlačidlá (čierny/biely plný kruh s dynamickou inverziou ikon)",
+      "Aktualizované vektorové SVG ikony: nový čet, odoslať, hlasový režim, stop, mikrofón a Oleksandr's Workspace",
+      "Adaptívny 2-riadkový panel promptu pre dlhšie texty a režim myslenia Ultra",
+      "Otvorenie celoobrazovkového editora promptu po 220+ slovách",
+      "Vylepšené menu akcií četu (3 bodky) a stabilný overlay asistent pre Android",
+      "Aktualizované Zásady ochrany osobných údajov OleksandrCorp (UK, SK, EN)",
+      "Interaktívny HTML export a zdieľanie testov a kódu s brandingom"
     ]
   }
 }

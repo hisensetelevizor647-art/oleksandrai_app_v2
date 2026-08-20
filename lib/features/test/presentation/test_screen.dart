@@ -1165,8 +1165,8 @@ class _TestPromptPanel extends StatelessWidget {
                             onPressed: onToolsTap,
                             icon: AppSvgIcons.icon(
                               AppSvgIcons.testFormatSwitchSvg,
-                              size: 20,
-                              color: scheme.onSurfaceVariant,
+                              size: 22,
+                              color: scheme.onSurface,
                             ),
                           ),
                           const SizedBox(width: 4),

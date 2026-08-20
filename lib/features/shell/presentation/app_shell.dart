@@ -427,6 +427,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                     onPressed: () => _handleNewChat(context),
                     icon: AppSvgIcons.icon(AppSvgIcons.newChatSvg, size: 20, color: scheme.onSurface),
                   ),
+                  IconButton(
+                    tooltip: 'Widgets',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    onPressed: () => context.go(AppMode.widgets.route),
+                    icon: AppSvgIcons.icon(AppSvgIcons.widgetsGridSvg, size: 20, color: scheme.onSurface),
+                  ),
                   PopupMenuButton<String>(
                     tooltip: 'Chat actions',
                     padding: EdgeInsets.zero,
@@ -1616,14 +1623,17 @@ class _ThreadTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tileColor = active
-        ? scheme.primaryContainer.withValues(alpha: 0.85)
-        : scheme.surfaceContainerHigh.withValues(alpha: 0.65);
+        ? scheme.primaryContainer.withValues(alpha: 0.95)
+        : (isDark
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.9)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.85));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
       child: ListTile(
         dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+        contentPadding: const EdgeInsets.only(left: 12, right: 6),
         leading: pinned
             ? Icon(
                 CupertinoIcons.pin_fill,
@@ -1633,7 +1643,7 @@ class _ThreadTile extends StatelessWidget {
             : AppSvgIcons.icon(
                 AppSvgIcons.sidebarMessageCircleSvg,
                 size: 18,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
+                color: active ? scheme.primary : scheme.onSurface,
               ),
         title: Text(
           thread.title,
@@ -1641,7 +1651,7 @@ class _ThreadTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: scheme.onSurface,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.bold,
             fontSize: 14,
           ),
         ),
@@ -1650,7 +1660,7 @@ class _ThreadTile extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: active ? scheme.onSurfaceVariant : scheme.onSurfaceVariant.withValues(alpha: 0.8),
+            color: active ? scheme.onSurfaceVariant : scheme.onSurfaceVariant.withValues(alpha: 0.9),
             fontSize: 12,
           ),
         ),
@@ -1658,7 +1668,7 @@ class _ThreadTile extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: active ? scheme.primary.withValues(alpha: 0.35) : scheme.outlineVariant.withValues(alpha: 0.3),
+            color: active ? scheme.primary.withValues(alpha: 0.5) : scheme.outlineVariant.withValues(alpha: 0.4),
             width: 1,
           ),
         ),
