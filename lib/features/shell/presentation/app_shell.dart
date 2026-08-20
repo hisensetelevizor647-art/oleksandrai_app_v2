@@ -438,64 +438,66 @@ class _AppShellState extends ConsumerState<AppShell> {
                     PopupMenuButton<String>(
                       tooltip: 'Chat actions',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                       icon: Icon(CupertinoIcons.ellipsis_circle, size: 22, color: scheme.onSurface),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      color: scheme.surfaceContainerHigh,
+                      elevation: 6,
                       onSelected: _handleChatMoreAction,
                       itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'pin_home',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.push_pin_outlined,
-                              size: 20,
-                              color: scheme.onSurface,
-                            ),
-                            const SizedBox(width: 12),
-                            const Text('Додати на екран'),
-                          ],
+                        PopupMenuItem(
+                          value: 'pin_home',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.push_pin_outlined,
+                                size: 20,
+                                color: scheme.onSurface,
+                              ),
+                              const SizedBox(width: 12),
+                              const Text('Додати на екран'),
+                            ],
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'rename',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 20,
-                              color: scheme.onSurface,
-                            ),
-                            const SizedBox(width: 12),
-                            const Text('Перейменувати'),
-                          ],
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.drive_file_rename_outline_rounded,
+                                size: 20,
+                                color: scheme.onSurface,
+                              ),
+                              const SizedBox(width: 12),
+                              const Text('Перейменувати'),
+                            ],
+                          ),
                         ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'compare',
-                        child: Row(
-                          children: [
-                            Icon(CupertinoIcons.arrow_right_arrow_left, size: 20),
-                            SizedBox(width: 12),
-                            Text('Порівняти дві моделі'),
-                          ],
+                        const PopupMenuItem(
+                          value: 'compare',
+                          child: Row(
+                            children: [
+                              Icon(CupertinoIcons.arrow_right_arrow_left, size: 20),
+                              SizedBox(width: 12),
+                              Text('Порівняти дві моделі'),
+                            ],
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline_rounded,
-                              size: 20,
-                              color: scheme.error,
-                            ),
-                            const SizedBox(width: 12),
-                            Text('Видалити чат', style: TextStyle(color: scheme.error)),
-                          ],
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                                color: scheme.error,
+                              ),
+                              const SizedBox(width: 12),
+                              Text('Видалити чат', style: TextStyle(color: scheme.error)),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
                 if (widget.mode != AppMode.chat) ...[
                   IconButton(
@@ -517,7 +519,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                   PopupMenuButton<String>(
                     tooltip: 'Learn actions',
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    color: scheme.surfaceContainerHigh,
+                    elevation: 6,
                     icon: Icon(CupertinoIcons.ellipsis_circle, size: 23, color: scheme.onSurface),
                     onSelected: (value) {
                       if (value == 'chat') {
@@ -529,7 +533,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                         value: 'chat',
                         child: Row(
                           children: [
-                            AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 20),
+                            Icon(Icons.chat_bubble_outline_rounded, size: 20, color: scheme.onSurface),
                             const SizedBox(width: 10),
                             const Text('Повернутись до звичайного чату'),
                           ],
