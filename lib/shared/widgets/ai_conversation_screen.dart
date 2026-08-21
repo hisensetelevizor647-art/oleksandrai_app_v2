@@ -3176,7 +3176,7 @@ class _ComposerPanel extends StatelessWidget {
   final void Function() onCancelEdit;
   final Future<void> Function() onActionPressed;
   final Future<void> Function() onMicPressed;
-  final Future<void> Function()? onVoiceModePressed;
+  final VoidCallback? onVoiceModePressed;
   final bool inlineMicListening;
   final int inlineMicSeconds;
   final List<String> templates;
