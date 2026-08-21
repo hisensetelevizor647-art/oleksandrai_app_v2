@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -3437,14 +3437,14 @@ class _ComposerPanel extends StatelessWidget {
 
     final thinkingButton = hasThinking
         ? PopupMenuButton<String>(
-            tooltip: 'Думання',
+            tooltip: 'Ð”ÑƒÐ¼Ð°Ð½Ð½Ñ',
             initialValue: ultraPowerLevel,
             onSelected: onSelectUltraPowerLevel,
             itemBuilder: (context) => const [
-              PopupMenuItem(value: 'ultra', child: Text('Думання: Ultra')),
-              PopupMenuItem(value: 'high', child: Text('Думання: High')),
-              PopupMenuItem(value: 'medium', child: Text('Думання: Medium')),
-              PopupMenuItem(value: 'low', child: Text('Думання: Low')),
+              PopupMenuItem(value: 'ultra', child: Text('Ð”ÑƒÐ¼Ð°Ð½Ð½Ñ: Ultra')),
+              PopupMenuItem(value: 'high', child: Text('Ð”ÑƒÐ¼Ð°Ð½Ð½Ñ: High')),
+              PopupMenuItem(value: 'medium', child: Text('Ð”ÑƒÐ¼Ð°Ð½Ð½Ñ: Medium')),
+              PopupMenuItem(value: 'low', child: Text('Ð”ÑƒÐ¼Ð°Ð½Ð½Ñ: Low')),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -3461,7 +3461,7 @@ class _ComposerPanel extends StatelessWidget {
 
     final voiceModeButton = onVoiceModePressed != null
         ? IconButton(
-            tooltip: 'Голосовий асистент',
+            tooltip: 'Ð“Ð¾Ð»Ð¾ÑÐ¾Ð²Ð¸Ð¹ Ð°ÑÐ¸ÑÑ‚ÐµÐ½Ñ‚',
             onPressed: sending ? null : onVoiceModePressed,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -3470,27 +3470,18 @@ class _ComposerPanel extends StatelessWidget {
               shape: const WidgetStatePropertyAll(CircleBorder()),
               elevation: const WidgetStatePropertyAll(0),
             ),
-            icon: Icon(
-              Icons.graphic_eq_rounded,
-              size: 22,
-              color: scheme.primary,
-            ),
+            icon: Icon(Icons.graphic_eq_rounded, size: 22, color: scheme.primary),
           )
         : null;
 
     final micButton = IconButton(
-      tooltip: inlineMicListening ? 'Зупинити мікрофон' : 'Мікрофон',
+      tooltip: inlineMicListening ? 'Ð—ÑƒÐ¿Ð¸Ð½Ð¸Ñ‚Ð¸ Ð¼Ñ–ÐºÑ€Ð¾Ñ„Ð¾Ð½' : 'ÐœÑ–ÐºÑ€Ð¾Ñ„Ð¾Ð½',
       onPressed: sending ? null : onMicPressed,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(
-        width: 44,
-        height: 44,
-      ),
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
       style: ButtonStyle(
         backgroundColor: WidgetStatePropertyAll(
-          inlineMicListening
-              ? scheme.error
-              : scheme.primaryContainer,
+          inlineMicListening ? scheme.error : scheme.primaryContainer,
         ),
         shape: const WidgetStatePropertyAll(CircleBorder()),
         elevation: const WidgetStatePropertyAll(0),
@@ -3498,9 +3489,7 @@ class _ComposerPanel extends StatelessWidget {
       icon: Icon(
         inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
         size: 22,
-        color: inlineMicListening
-            ? Colors.white
-            : scheme.onPrimaryContainer,
+        color: inlineMicListening ? Colors.white : scheme.onPrimaryContainer,
       ),
     );
 
@@ -3517,15 +3506,8 @@ class _ComposerPanel extends StatelessWidget {
                   const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: onExpandEditor,
-                    icon: Icon(
-                      Icons.fullscreen_rounded,
-                      size: 18,
-                      color: scheme.primary,
-                    ),
-                    label: const Text(
-                      'На весь екран',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    icon: Icon(Icons.fullscreen_rounded, size: 18, color: scheme.primary),
+                    label: const Text('ÐÐ° Ð²ÐµÑÑŒ ÐµÐºÑ€Ð°Ð½', style: TextStyle(fontSize: 12)),
                   ),
                 ],
               ),
@@ -3549,7 +3531,6 @@ class _ComposerPanel extends StatelessWidget {
                     },
               color: scheme.primaryContainer.withValues(alpha: 0.36),
             ),
-
           if (attachments.isNotEmpty) ...[
             SizedBox(
               height: 46,
@@ -3561,9 +3542,7 @@ class _ComposerPanel extends StatelessWidget {
                   final item = attachments[index];
                   return InputChip(
                     avatar: Icon(
-                      item.isImage
-                          ? CupertinoIcons.photo
-                          : CupertinoIcons.paperclip,
+                      item.isImage ? CupertinoIcons.photo : CupertinoIcons.paperclip,
                     ),
                     label: Text(item.name, overflow: TextOverflow.ellipsis),
                     onDeleted: () => onRemoveAttachment(index),
@@ -3574,149 +3553,65 @@ class _ComposerPanel extends StatelessWidget {
             const SizedBox(height: 4),
           ],
 
-          if (hasThinking || isMultiline) ...[
-            // 2-row layout: TextField on top, all action buttons on bottom
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              child: Scrollbar(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-                  ),
-                  child: TextField(
-                    controller: inputController,
-                    focusNode: inputFocusNode,
-                    minLines: isMultiline ? 2 : 1,
-                    maxLines: null,
-                    style: TextStyle(
-                      color: scheme.onSurface,
+          // â”€â”€ TextField â€” always its own row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+            child: Scrollbar(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+                ),
+                child: TextField(
+                  controller: inputController,
+                  focusNode: inputFocusNode,
+                  minLines: isMultiline ? 2 : 1,
+                  maxLines: null,
+                  style: TextStyle(color: scheme.onSurface, fontSize: 18, height: 1.25),
+                  decoration: InputDecoration.collapsed(
+                    hintText: 'Ask OleksandrAi',
+                    hintStyle: TextStyle(
+                      color: scheme.onSurfaceVariant.withValues(alpha: .72),
                       fontSize: 18,
-                      height: 1.25,
                     ),
-                    decoration: InputDecoration.collapsed(
-                      hintText: 'Ask OleksandrAi',
-                      hintStyle: TextStyle(
-                        color: scheme.onSurfaceVariant.withValues(alpha: .72),
-                        fontSize: 18,
-                      ),
-                    ),
-                    onSubmitted: (_) => onActionPressed(),
                   ),
+                  onSubmitted: (_) => onActionPressed(),
                 ),
               ),
             ),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
-                  onPressed: sending ? null : onPickAttachments,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 44,
-                    height: 44,
-                  ),
-                  icon: Icon(
-                    Icons.add_rounded,
-                    size: 26,
-                    color: scheme.primary,
+          ),
+
+          // â”€â”€ Buttons â€” always their own row, guaranteed visible â”€â”€â”€â”€â”€â”€
+          Row(
+            children: [
+              IconButton(
+                tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
+                onPressed: sending ? null : onPickAttachments,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                icon: Icon(Icons.add_rounded, size: 26, color: scheme.primary),
+              ),
+              if (thinkingButton != null) thinkingButton,
+              const Spacer(),
+              if (inlineMicListening)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    _formatDuration(inlineMicSeconds),
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelMedium
+                        ?.copyWith(color: scheme.error),
                   ),
                 ),
-                if (thinkingButton != null) thinkingButton,
-                const Spacer(),
-                if (inlineMicListening) ...[
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2),
-                    child: Text(
-                      _formatDuration(inlineMicSeconds),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelMedium?.copyWith(color: scheme.error),
-                    ),
-                  ),
-                ],
-                micButton,
-                if (voiceModeButton != null) ...[
-                  const SizedBox(width: 4),
-                  voiceModeButton,
-                ],
-                const SizedBox(width: 4),
-                _ActionButton(state: actionState, onPressed: onActionPressed),
+              micButton,
+              if (voiceModeButton != null) ...[
+                const SizedBox(width: 6),
+                voiceModeButton,
               ],
-            ),
-          ] else ...[
-            // 1-row compact layout for short prompt without Ultra thinking
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
-                  onPressed: sending ? null : onPickAttachments,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 44,
-                    height: 44,
-                  ),
-                  icon: Icon(
-                    Icons.add_rounded,
-                    size: 26,
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Scrollbar(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                        ),
-                        child: TextField(
-                          controller: inputController,
-                          focusNode: inputFocusNode,
-                          minLines: 1,
-                          maxLines: null,
-                          style: TextStyle(
-                            color: scheme.onSurface,
-                            fontSize: 18,
-                            height: 1.25,
-                          ),
-                          decoration: InputDecoration.collapsed(
-                            hintText: 'Ask OleksandrAi',
-                            hintStyle: TextStyle(
-                              color: scheme.onSurfaceVariant.withValues(alpha: .72),
-                              fontSize: 18,
-                            ),
-                          ),
-                          onSubmitted: (_) => onActionPressed(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (inlineMicListening) ...[
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: Text(
-                      _formatDuration(inlineMicSeconds),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelMedium?.copyWith(color: scheme.error),
-                    ),
-                  ),
-                ],
-                micButton,
-                if (voiceModeButton != null) ...[
-                  const SizedBox(width: 4),
-                  voiceModeButton,
-                ],
-                const SizedBox(width: 4),
-                _ActionButton(state: actionState, onPressed: onActionPressed),
-              ],
-            ),
-          ],
+              const SizedBox(width: 6),
+              _ActionButton(state: actionState, onPressed: onActionPressed),
+            ],
+          ),
         ],
       ),
     );
