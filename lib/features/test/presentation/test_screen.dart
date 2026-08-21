@@ -1154,52 +1154,83 @@ class _TestPromptPanel extends StatelessWidget {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Add source',
+                    tooltip: 'Додати джерело',
                     onPressed: generating ? null : onAddSource,
-                    icon: const Icon(CupertinoIcons.plus),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    icon: Icon(CupertinoIcons.plus, size: 20, color: scheme.primary),
                   ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Формат тесту',
-                            onPressed: onToolsTap,
-                            icon: AppSvgIcons.icon(
-                              AppSvgIcons.testFormatSwitchSvg,
-                              size: 22,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          TextButton(
-                            onPressed: onModelTap,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(modelLabel),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  CupertinoIcons.chevron_down,
-                                  size: 15,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                  const SizedBox(width: 2),
+                  IconButton(
+                    tooltip: 'Формат тесту',
+                    onPressed: onToolsTap,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.testFormatSwitchSvg,
+                      size: 18,
+                      color: scheme.onSurface,
                     ),
                   ),
+                  const SizedBox(width: 2),
+                  TextButton(
+                    onPressed: onModelTap,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          modelLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          CupertinoIcons.chevron_down,
+                          size: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  if (micListening)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: (isDark ? const Color(0xFF27272A) : const Color(0xFF18181B))
+                              .withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: isDark ? Colors.white70 : const Color(0xFF18181B),
+                          ),
+                        ),
+                        child: Text(
+                          '${micSeconds}s',
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF18181B),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: micListening
-                          ? const Color(0xFFDC2626)
-                          : (Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF27272A)
-                              : const Color(0xFFE4E4E7)),
+                          ? (isDark ? const Color(0xFF27272A) : const Color(0xFF18181B))
+                          : (isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7)),
                       shape: BoxShape.circle,
                     ),
                     child: Material(
@@ -1212,45 +1243,32 @@ class _TestPromptPanel extends StatelessWidget {
                           child: Center(
                             child: Icon(
                               micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                              size: 22,
+                              size: 19,
                               color: micListening
                                   ? Colors.white
-                                  : (Theme.of(context).brightness == Brightness.dark
-                                      ? Colors.white
-                                      : const Color(0xFF18181B)),
+                                  : (isDark ? Colors.white : const Color(0xFF18181B)),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                  if (micListening)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6, right: 4),
-                      child: Text(
-                        '${micSeconds}s',
-                        style: const TextStyle(
-                          color: Color(0xFFDC2626),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: generating
-                          ? const Color(0xFFDC2626)
-                          : (Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : const Color(0xFF18181B)),
+                          ? (isDark ? const Color(0xFF27272A) : const Color(0xFF18181B))
+                          : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
+                              ? scheme.primary
+                              : (isDark ? Colors.white : const Color(0xFF18181B))),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
+                          color: Colors.black.withValues(alpha: 0.15),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
                         ),
                       ],
                     ),
@@ -1264,12 +1282,12 @@ class _TestPromptPanel extends StatelessWidget {
                           child: Center(
                             child: Icon(
                               generating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                              size: 22,
+                              size: 19,
                               color: generating
                                   ? Colors.white
-                                  : (Theme.of(context).brightness == Brightness.dark
-                                      ? Colors.black
-                                      : Colors.white),
+                                  : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
+                                      ? scheme.onPrimary
+                                      : (isDark ? Colors.black : Colors.white)),
                             ),
                           ),
                         ),

@@ -1057,7 +1057,9 @@ class _ImagePromptPanel extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       color: micListening
-                          ? const Color(0xFFDC2626)
+                          ? (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF27272A)
+                              : const Color(0xFF18181B))
                           : (Theme.of(context).brightness == Brightness.dark
                               ? const Color(0xFF27272A)
                               : const Color(0xFFE4E4E7)),
@@ -1088,11 +1090,29 @@ class _ImagePromptPanel extends StatelessWidget {
                   if (micListening)
                     Padding(
                       padding: const EdgeInsets.only(left: 6, right: 4),
-                      child: Text(
-                        '${micSeconds}s',
-                        style: const TextStyle(
-                          color: Color(0xFFDC2626),
-                          fontWeight: FontWeight.bold,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFF27272A)
+                                  : const Color(0xFF18181B))
+                              .withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white70
+                                : const Color(0xFF18181B),
+                          ),
+                        ),
+                        child: Text(
+                          '${micSeconds}s',
+                          style: TextStyle(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : const Color(0xFF18181B),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -1102,10 +1122,14 @@ class _ImagePromptPanel extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       color: loading
-                          ? const Color(0xFFDC2626)
-                          : (Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : const Color(0xFF18181B)),
+                          ? (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF27272A)
+                              : const Color(0xFF18181B))
+                          : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
+                              ? scheme.primary
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : const Color(0xFF18181B))),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
@@ -1128,9 +1152,11 @@ class _ImagePromptPanel extends StatelessWidget {
                               size: 22,
                               color: loading
                                   ? Colors.white
-                                  : (Theme.of(context).brightness == Brightness.dark
-                                      ? Colors.black
-                                      : Colors.white),
+                                  : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
+                                      ? scheme.onPrimary
+                                      : (Theme.of(context).brightness == Brightness.dark
+                                          ? Colors.black
+                                          : Colors.white)),
                             ),
                           ),
                         ),

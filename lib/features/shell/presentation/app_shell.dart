@@ -317,9 +317,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     final activeChatHasMessages =
         widget.mode == AppMode.chat && !activeChatIsEmpty;
     final canPickModel =
-        widget.mode == AppMode.chat || widget.mode == AppMode.images;
+        widget.mode == AppMode.chat ||
+        widget.mode == AppMode.images ||
+        widget.mode == AppMode.learn;
     final showModelTitle =
-        widget.mode == AppMode.chat || widget.mode == AppMode.images;
+        widget.mode == AppMode.chat ||
+        widget.mode == AppMode.images ||
+        widget.mode == AppMode.learn;
     return AppBar(
       toolbarHeight: 62,
       titleSpacing: 0,
@@ -360,7 +364,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           borderRadius: BorderRadius.circular(999),
           onTap: canPickModel
               ? () {
-                  if (widget.mode == AppMode.chat) {
+                  if (widget.mode == AppMode.chat ||
+                      widget.mode == AppMode.learn) {
                     _openModelPickerMenu(context);
                   } else if (widget.mode == AppMode.images) {
                     _openImageModelPickerMenu(context);
@@ -580,7 +585,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           const SizedBox(width: 10),
           const Text('OleksandrAi v2'),
-          if (widget.mode == AppMode.chat) ...[
+          if (widget.mode == AppMode.chat ||
+              widget.mode == AppMode.learn) ...[
             const SizedBox(width: 12),
             OutlinedButton.icon(
               onPressed: () => _openModelPickerMenu(context),
