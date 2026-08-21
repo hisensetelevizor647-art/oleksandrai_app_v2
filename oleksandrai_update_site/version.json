@@ -9,31 +9,28 @@
   "forceUpdate": false,
   "changelog": {
     "uk": [
-      "Завжди видима панель кнопок у всіх режимах: Головний чат, Режим навчання, Фото-студія, Код-студія та Тести",
-      "Фіксований та зручний порядок дій: [Мікрофон] → [Голосовий режим] → [Надіслати / Стоп]",
-      "Інтерактивний мікрофон: червона квадратна кнопка зупинки та таймер запису в реальному часі",
-      "Кнопка генерації (стрілка вгору) із миттєвим перемиканням на червоний квадрат зупинки генерації",
-      "Оптимізований Режим навчання (Learn): компактна структура з 3 вкладок (Файли, Чат, Студія) із інтегрованим зведенням",
-      "Нова векторна SVG-іконка повернення до чату та стабільне спливаюче меню (3 крапки)",
-      "Підвищена стабільність та виправлення адаптивного відображення на мобільних пристроях"
+      "Кнопка зупинки (квадрат) із солідним чорним фоном у всіх режимах (чат, навчання, фото, код, тести)",
+      "Нова іконка лампочки для налаштування мислення моделі Ultra",
+      "Додано вибір моделі у Режимі навчання (Learn Mode) прямо у верхній шапці",
+      "Оптимізовано та зменшено іконки в Тестах для ідеального відображення на всіх екранах",
+      "Динамічна адаптація кольорів до темної/світлої теми та підтримка обраного акцентного кольору для кнопок і овалу промпта",
+      "Автоматичне відкриття голосового помічника при порожньому рядку промпта"
     ],
     "en": [
-      "Always-visible action buttons across all modes: Main Chat, Learn Mode, Photo Studio, Code Studio, and Tests",
-      "Fixed and intuitive button layout: [Mic] → [Voice Mode] → [Send / Stop]",
-      "Interactive microphone: red square stop button with real-time recording timer",
-      "Send button (arrow up) with instant transition to red square stop button during generation",
-      "Streamlined Learn Mode: 3-tab layout (Files, Chat, Studio) with integrated summary section",
-      "New vector SVG back-to-chat icon and improved 3-dots actions menu",
-      "Improved stability and responsive mobile layout fixes"
+      "Stop button (square) with solid black background in all modes (chat, learn, photo, code, tests)",
+      "New lightbulb icon for Ultra model thinking power settings",
+      "Added model selector in Learn Mode directly in the top app bar",
+      "Optimized and compacted icons in Test Studio for perfect responsive display",
+      "Dynamic theme color adaptation and custom accent color support for composer buttons and outline",
+      "Automatic voice mode toggle when prompt field is empty"
     ],
     "sk": [
-      "Vždy viditeľný panel tlačidiel vo všetkých režimoch: Hlavný čet, Režim učenia, Foto štúdio, Kód štúdio a Testy",
-      "Fixné a prehľadné poradie akcií: [Mikrofón] → [Hlasový režim] → [Odoslať / Stop]",
-      "Interaktívny mikrofón: červené štvorcové tlačidlo zastavenia a časovač nahrávania v reálnom čase",
-      "Tlačidlo odoslania (šípka nahor) s okamžitým prepnutím na červený štvorec zastavenia generovania",
-      "Optimalizovaný Režim učenia (Learn): 3 záložky (Súbory, Čet, Štúdio) s integrovaným súhrnom",
-      "Nová vektorová SVG ikona návratu do četu a vylepšené menu (3 bodky)",
-      "Zvýšená stabilita a opravy responzívneho zobrazenia na mobilných zariadeniach"
+      "Tlačidlo zastavenia (štvorec) s čiernym pozadím vo všetkých režimoch (chat, učenie, foto, kód, testy)",
+      "Nová ikona žiarovky pre nastavenie myslenia modelu Ultra",
+      "Pridaný výber modelu v Režime učenia (Learn Mode) priamo v hornej lište",
+      "Optimalizované a zmenšené ikony v Testoch pre dokonalé zobrazenie na každom displeji",
+      "Dynamické prispôsobenie farieb téme a podpora zvolenej akcentovej farby",
+      "Automatické prepnutie na hlasový režim pri prázdnom riadku"
     ]
   }
 }
