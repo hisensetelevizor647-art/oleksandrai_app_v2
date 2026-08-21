@@ -1,39 +1,39 @@
 {
   "version": "1.2.1",
   "versionCode": 26051403,
-  "buildNumber": 90,
-  "releaseDate": "19 серпня 2026",
+  "buildNumber": 99,
+  "releaseDate": "21 серпня 2026",
   "apkUrl": "apks/app-release.apk",
-  "apkFileName": "oleksandrai_1.2.1_build90.apk",
-  "apkSize": "64 MB",
+  "apkFileName": "oleksandrai_1.2.1_build99.apk",
+  "apkSize": "67 MB",
   "forceUpdate": false,
   "changelog": {
     "uk": [
-      "Контрастні кнопки дій (чорний/білий суцільний круг із динамічною інверсією кольору іконок)",
-      "Оновлені векторні SVG-іконки: новий чат, надсилання, голосовий режим, стоп, мікрофон та Oleksandr's Workspace",
-      "Адаптивна 2-рядкова панель промпта для великих текстів та режиму мислення Ultra",
-      "Розширення промпта у повноекранний редактор після 220 слів",
-      "Покращене меню дій чату (3 крапки) та стабільний оверлейний асистент Android",
-      "Оновлена політика конфіденційності OleksandrCorp (UK, SK, EN)",
-      "Інтерактивний експорт та шерінг тестів та коду з фірмовим брендуванням"
+      "Завжди видима панель кнопок у всіх режимах: Головний чат, Режим навчання, Фото-студія, Код-студія та Тести",
+      "Фіксований та зручний порядок дій: [Мікрофон] → [Голосовий режим] → [Надіслати / Стоп]",
+      "Інтерактивний мікрофон: червона квадратна кнопка зупинки та таймер запису в реальному часі",
+      "Кнопка генерації (стрілка вгору) із миттєвим перемиканням на червоний квадрат зупинки генерації",
+      "Оптимізований Режим навчання (Learn): компактна структура з 3 вкладок (Файли, Чат, Студія) із інтегрованим зведенням",
+      "Нова векторна SVG-іконка повернення до чату та стабільне спливаюче меню (3 крапки)",
+      "Підвищена стабільність та виправлення адаптивного відображення на мобільних пристроях"
     ],
     "en": [
-      "High-contrast action buttons (solid black/white circle with dynamic inverted icons)",
-      "Updated vector SVG icons: new chat, send, voice wave, stop, mic, and Oleksandr's Workspace",
-      "Adaptive 2-row prompt composer for multiline text and Ultra thinking mode",
-      "Full-screen prompt editor trigger at 220+ words",
-      "Improved 3-dots chat actions popup menu and stable Android assistant overlay",
-      "Updated OleksandrCorp Privacy Policy (UK, SK, EN)",
-      "Interactive HTML sharing for Code Studio and Oleksandr Test with branding footer"
+      "Always-visible action buttons across all modes: Main Chat, Learn Mode, Photo Studio, Code Studio, and Tests",
+      "Fixed and intuitive button layout: [Mic] → [Voice Mode] → [Send / Stop]",
+      "Interactive microphone: red square stop button with real-time recording timer",
+      "Send button (arrow up) with instant transition to red square stop button during generation",
+      "Streamlined Learn Mode: 3-tab layout (Files, Chat, Studio) with integrated summary section",
+      "New vector SVG back-to-chat icon and improved 3-dots actions menu",
+      "Improved stability and responsive mobile layout fixes"
     ],
     "sk": [
-      "Vysokokontrastné akčné tlačidlá (čierny/biely plný kruh s dynamickou inverziou ikon)",
-      "Aktualizované vektorové SVG ikony: nový čet, odoslať, hlasový režim, stop, mikrofón a Oleksandr's Workspace",
-      "Adaptívny 2-riadkový panel promptu pre dlhšie texty a režim myslenia Ultra",
-      "Otvorenie celoobrazovkového editora promptu po 220+ slovách",
-      "Vylepšené menu akcií četu (3 bodky) a stabilný overlay asistent pre Android",
-      "Aktualizované Zásady ochrany osobných údajov OleksandrCorp (UK, SK, EN)",
-      "Interaktívny HTML export a zdieľanie testov a kódu s brandingom"
+      "Vždy viditeľný panel tlačidiel vo všetkých režimoch: Hlavný čet, Režim učenia, Foto štúdio, Kód štúdio a Testy",
+      "Fixné a prehľadné poradie akcií: [Mikrofón] → [Hlasový režim] → [Odoslať / Stop]",
+      "Interaktívny mikrofón: červené štvorcové tlačidlo zastavenia a časovač nahrávania v reálnom čase",
+      "Tlačidlo odoslania (šípka nahor) s okamžitým prepnutím na červený štvorec zastavenia generovania",
+      "Optimalizovaný Režim učenia (Learn): 3 záložky (Súbory, Čet, Štúdio) s integrovaným súhrnom",
+      "Nová vektorová SVG ikona návratu do četu a vylepšené menu (3 bodky)",
+      "Zvýšená stabilita a opravy responzívneho zobrazenia na mobilných zariadeniach"
     ]
   }
 }
