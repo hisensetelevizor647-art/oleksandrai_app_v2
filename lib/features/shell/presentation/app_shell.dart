@@ -512,7 +512,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     onPressed: () => context.go(AppMode.chat.route),
-                    icon: Icon(Icons.chat_bubble_outline_rounded, size: 20, color: scheme.onSurface),
+                    icon: AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 20, color: scheme.onSurface),
                   ),
                 ],
                 if (widget.mode == AppMode.learn)
@@ -533,7 +533,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                         value: 'chat',
                         child: Row(
                           children: [
-                            Icon(Icons.chat_bubble_outline_rounded, size: 20, color: scheme.onSurface),
+                            AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 20, color: scheme.onSurface),
                             const SizedBox(width: 10),
                             const Text('Повернутись до звичайного чату'),
                           ],

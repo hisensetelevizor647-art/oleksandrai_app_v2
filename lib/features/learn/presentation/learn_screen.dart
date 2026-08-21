@@ -21,28 +21,6 @@ class _LearnScreenState extends State<LearnScreen> {
   _LearnTab tab = _LearnTab.chat;
   List<PlatformFile> files = const [];
   final imagePicker = ImagePicker();
-  
-  // Sample learning data - in real app this would come from AI analysis
-  List<LearnTopic> sampleTopics = [
-    LearnTopic(
-      name: 'Основи програмування',
-      progress: 0.8,
-      description: 'Змінні, типи даних, оператори',
-      subtopics: ['Змінні', 'Типи даних', 'Оператори'],
-    ),
-    LearnTopic(
-      name: 'Структури даних',
-      progress: 0.5,
-      description: 'Масиви, списки, словники',
-      subtopics: ['Масиви', 'Списки', 'Словники'],
-    ),
-    LearnTopic(
-      name: 'Алгоритми',
-      progress: 0.2,
-      description: 'Сортування, пошук, рекурсія',
-      subtopics: ['Сортування', 'Пошук', 'Рекурсія'],
-    ),
-  ];
 
   Future<void> _pickFiles() async {
     final picked = await FilePicker.platform.pickFiles(allowMultiple: true);
@@ -263,13 +241,11 @@ class _LearnScreenState extends State<LearnScreen> {
           emptyHint:
               'Paste material and ask for explanations, summaries, and quiz cards.',
         ),
-        _LearnTab.summary => _SummaryTab(
-          topics: sampleTopics,
-          onVoiceSummary: _onVoiceSummary,
-        ),
         _LearnTab.studio => _StudioTab(
           files: files,
           onOpenTestStudio: () => context.go('/alexander'),
+          onVoiceSummary: _onVoiceSummary,
+          onPickFiles: _pickSources,
         ),
       },
       bottomNavigationBar: NavigationBar(
@@ -279,24 +255,19 @@ class _LearnScreenState extends State<LearnScreen> {
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.folder_rounded),
+            icon: Icon(Icons.folder_outlined),
             selectedIcon: Icon(Icons.folder_rounded),
-            label: 'Files',
+            label: 'Файли',
           ),
           NavigationDestination(
             icon: Icon(Icons.chat_bubble_outline_rounded),
             selectedIcon: Icon(Icons.chat_bubble_rounded),
-            label: 'Chat',
+            label: 'Чат',
           ),
           NavigationDestination(
-            icon: Icon(Icons.insights_rounded),
-            selectedIcon: Icon(Icons.insights_rounded),
-            label: 'Summary',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.science_rounded),
+            icon: Icon(Icons.science_outlined),
             selectedIcon: Icon(Icons.science_rounded),
-            label: 'Studio',
+            label: 'Студія',
           ),
         ],
       ),
@@ -304,14 +275,13 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   void _onVoiceSummary() {
-    // TODO: Implement voice summary using Murf.ai
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Голосова зводка скоро буде доступна')),
+      const SnackBar(content: Text('Голосове зведення скоро буде доступне')),
     );
   }
 }
 
-enum _LearnTab { files, chat, summary, studio }
+enum _LearnTab { files, chat, studio }
 
 class _FilesTab extends StatelessWidget {
   const _FilesTab({required this.files, required this.onPickFiles});
@@ -321,32 +291,73 @@ class _FilesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       children: [
         Card(
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Learn files'),
-                const SizedBox(height: 8),
-                FilledButton.icon(
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.folder_rounded, color: scheme.primary, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Матеріали для навчання',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          Text(
+                            '${files.length} підключених матеріалів',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                FilledButton.tonalIcon(
                   onPressed: onPickFiles,
                   icon: const Icon(Icons.upload_file_rounded),
-                  label: const Text('Add files'),
+                  label: const Text('Додати матеріали'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 if (files.isEmpty)
-                  const Text('No files selected yet.')
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Файли ще не вибрані. Додайте конспекти, фото або документи для аналізу штучним інтелектом.',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  )
                 else
                   ...files.map(
                     (file) => ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.description_rounded),
-                      title: Text(file.name),
-                      subtitle: Text('${file.size} bytes'),
+                      leading: Icon(Icons.description_rounded, color: scheme.primary),
+                      title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${(file.size / 1024).toStringAsFixed(1)} KB'),
                     ),
                   ),
               ],
@@ -359,103 +370,159 @@ class _FilesTab extends StatelessWidget {
 }
 
 class _StudioTab extends StatelessWidget {
-  const _StudioTab({required this.files, required this.onOpenTestStudio});
+  const _StudioTab({
+    required this.files,
+    required this.onOpenTestStudio,
+    required this.onVoiceSummary,
+    required this.onPickFiles,
+  });
 
   final List<PlatformFile> files;
-  final void Function() onOpenTestStudio;
+  final VoidCallback onOpenTestStudio;
+  final VoidCallback onVoiceSummary;
+  final VoidCallback onPickFiles;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       children: [
+        // 1. Studio Tools Card
         Card(
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Learn Studio'),
-                const SizedBox(height: 8),
-                Text('Files connected: ${files.length}'),
-                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.science_rounded, color: scheme.primary, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Студія навчання',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Створюйте інтерактивні тести та квізи на основі доданих навчальних матеріалів.',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 14),
                 FilledButton.icon(
                   onPressed: onOpenTestStudio,
                   icon: const Icon(Icons.quiz_rounded),
-                  label: const Text('Create tests from files'),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Use this studio to create structured tests and summaries from your selected files.',
+                  label: const Text('Створити тести за матеріалами'),
                 ),
               ],
             ),
           ),
         ),
-      ],
-    );
-  }
-}
+        const SizedBox(height: 14),
 
-class _SummaryTab extends StatelessWidget {
-  const _SummaryTab({
-    required this.topics,
-    required this.onVoiceSummary,
-  });
-
-  final List<LearnTopic> topics;
-  final VoidCallback onVoiceSummary;
-
-  @override
-  Widget build(BuildContext context) {
-    // Calculate overall progress
-    final overallProgress = topics.isEmpty 
-        ? 0.0 
-        : topics.map((t) => t.progress).reduce((a, b) => a + b) / topics.length;
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        LearnSummaryWidget(
-          title: 'Прогрес навчання',
-          topics: topics,
-          progress: overallProgress,
-          onVoiceSummary: onVoiceSummary,
-        ),
+        // 2. Summary Section
         Card(
-          margin: const EdgeInsets.all(12),
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Рекомендації',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(12),
                       ),
+                      child: Icon(Icons.insights_rounded, color: scheme.tertiary, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Зведення та аналіз',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          Text(
+                            files.isEmpty ? 'Немає підключених матеріалів' : 'Підключено: ${files.length} файлів',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                _RecommendationItem(
-                  icon: CupertinoIcons.book_fill,
-                  title: 'Повторіть основи',
-                  description: 'Основи програмування потребують уваги',
-                  priority: RecommendationPriority.high,
-                ),
-                const SizedBox(height: 8),
-                _RecommendationItem(
-                  icon: CupertinoIcons.play_fill,
-                  title: 'Продовжіть вивчення структур',
-                  description: 'Структури даних - наступний крок',
-                  priority: RecommendationPriority.medium,
-                ),
-                const SizedBox(height: 8),
-                _RecommendationItem(
-                  icon: CupertinoIcons.lightbulb_fill,
-                  title: 'Спробуйте практичні завдання',
-                  description: 'Закріпіть знання алгоритмів на практиці',
-                  priority: RecommendationPriority.low,
-                ),
+                const SizedBox(height: 14),
+                if (files.isEmpty) ...[
+                  Text(
+                    'Підключіть файли чи конспекти у вкладці «Файли», щоб отримати персональне аналітичне зведення та ключові тези.',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: onPickFiles,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Додати матеріали'),
+                  ),
+                ] else ...[
+                  Text(
+                    'Зведення за підключеними матеріалами:',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface),
+                  ),
+                  const SizedBox(height: 8),
+                  ...files.take(5).map(
+                    (file) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Icon(Icons.check_circle_outline_rounded, size: 18, color: scheme.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              file.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.tonalIcon(
+                    onPressed: onVoiceSummary,
+                    icon: const Icon(Icons.volume_up_rounded),
+                    label: const Text('Голосове зведення'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -464,113 +531,3 @@ class _SummaryTab extends StatelessWidget {
     );
   }
 }
-
-class _RecommendationItem extends StatelessWidget {
-  const _RecommendationItem({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.priority,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final RecommendationPriority priority;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _getPriorityColor().withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: _getPriorityColor(),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: _getPriorityColor()),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                Text(
-                  description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          _PriorityBadge(priority: priority),
-        ],
-      ),
-    );
-  }
-
-  Color _getPriorityColor() {
-    switch (priority) {
-      case RecommendationPriority.high:
-        return Colors.red;
-      case RecommendationPriority.medium:
-        return Colors.orange;
-      case RecommendationPriority.low:
-        return Colors.blue;
-    }
-  }
-}
-
-class _PriorityBadge extends StatelessWidget {
-  const _PriorityBadge({required this.priority});
-
-  final RecommendationPriority priority;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = switch (priority) {
-      RecommendationPriority.high => 'Високий',
-      RecommendationPriority.medium => 'Середній',
-      RecommendationPriority.low => 'Низький',
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _getBadgeColor(),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Color _getBadgeColor() {
-    switch (priority) {
-      case RecommendationPriority.high:
-        return Colors.red;
-      case RecommendationPriority.medium:
-        return Colors.orange;
-      case RecommendationPriority.low:
-        return Colors.blue;
-    }
-  }
-}
-
-enum RecommendationPriority { high, medium, low }

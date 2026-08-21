@@ -3376,25 +3376,6 @@ class _ComposerPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              if (onVoiceModePressed != null) ...[
-                IconButton(
-                  tooltip: 'Голосовий асистент',
-                  onPressed: sending ? null : onVoiceModePressed,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
-                    shape: const WidgetStatePropertyAll(CircleBorder()),
-                    elevation: const WidgetStatePropertyAll(0),
-                  ),
-                  icon: Icon(
-                    Icons.graphic_eq_rounded,
-                    size: 22,
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
               IconButton(
                 tooltip: inlineMicListening ? 'Зупинити мікрофон' : 'Мікрофон',
                 onPressed: sending ? null : onMicPressed,
@@ -3417,6 +3398,25 @@ class _ComposerPanel extends StatelessWidget {
                       : scheme.onPrimaryContainer,
                 ),
               ),
+              if (onVoiceModePressed != null) ...[
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: 'Голосовий асистент',
+                  onPressed: sending ? null : onVoiceModePressed,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                  style: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
+                    shape: const WidgetStatePropertyAll(CircleBorder()),
+                    elevation: const WidgetStatePropertyAll(0),
+                  ),
+                  icon: Icon(
+                    Icons.graphic_eq_rounded,
+                    size: 22,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
               const SizedBox(width: 6),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
@@ -3635,11 +3635,11 @@ class _ComposerPanel extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (voiceModeButton != null) ...[
-                  voiceModeButton,
-                  const SizedBox(width: 4),
-                ],
                 micButton,
+                if (voiceModeButton != null) ...[
+                  const SizedBox(width: 4),
+                  voiceModeButton,
+                ],
                 const SizedBox(width: 4),
                 _ActionButton(state: actionState, onPressed: onActionPressed),
               ],
@@ -3707,11 +3707,11 @@ class _ComposerPanel extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (voiceModeButton != null) ...[
-                  voiceModeButton,
-                  const SizedBox(width: 4),
-                ],
                 micButton,
+                if (voiceModeButton != null) ...[
+                  const SizedBox(width: 4),
+                  voiceModeButton,
+                ],
                 const SizedBox(width: 4),
                 _ActionButton(state: actionState, onPressed: onActionPressed),
               ],
