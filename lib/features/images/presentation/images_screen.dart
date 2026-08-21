@@ -1052,50 +1052,89 @@ class _ImagePromptPanel extends StatelessWidget {
                       color: scheme.primary,
                     ),
                   ),
-                  IconButton(
-                    tooltip: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
-                    onPressed: loading ? null : onMic,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        micListening
-                            ? scheme.error
-                            : scheme.primaryContainer,
-                      ),
-                      shape: const WidgetStatePropertyAll(CircleBorder()),
-                      elevation: const WidgetStatePropertyAll(0),
-                    ),
-                    icon: Icon(
-                      micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                      size: 22,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
                       color: micListening
-                          ? Colors.white
-                          : scheme.onPrimaryContainer,
+                          ? const Color(0xFFDC2626)
+                          : (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF27272A)
+                              : const Color(0xFFE4E4E7)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: loading ? null : onMic,
+                        child: Tooltip(
+                          message: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
+                          child: Center(
+                            child: Icon(
+                              micListening ? Icons.stop_rounded : Icons.mic_rounded,
+                              size: 22,
+                              color: micListening
+                                  ? Colors.white
+                                  : (Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.white
+                                      : const Color(0xFF18181B)),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (micListening)
                     Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Text('${micSeconds}s'),
+                      padding: const EdgeInsets.only(left: 6, right: 4),
+                      child: Text(
+                        '${micSeconds}s',
+                        style: const TextStyle(
+                          color: Color(0xFFDC2626),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   const Spacer(),
-                  IconButton(
-                    tooltip: loading ? 'Зупинити' : 'Згенерувати',
-                    onPressed: loading ? onStop : onGenerate,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        loading ? scheme.error : scheme.primary,
-                      ),
-                      shape: const WidgetStatePropertyAll(CircleBorder()),
-                      elevation: const WidgetStatePropertyAll(0),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: loading
+                          ? const Color(0xFFDC2626)
+                          : (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : const Color(0xFF18181B)),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    icon: Icon(
-                      loading ? Icons.stop_rounded : Icons.auto_awesome_rounded,
-                      size: 22,
-                      color: loading ? Colors.white : scheme.onPrimary,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: loading ? onStop : onGenerate,
+                        child: Tooltip(
+                          message: loading ? 'Зупинити' : 'Згенерувати',
+                          child: Center(
+                            child: Icon(
+                              loading ? Icons.stop_rounded : Icons.auto_awesome_rounded,
+                              size: 22,
+                              color: loading
+                                  ? Colors.white
+                                  : (Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.black
+                                      : Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],

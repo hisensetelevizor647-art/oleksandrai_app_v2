@@ -1023,49 +1023,89 @@ class _CodePromptPanel extends StatelessWidget {
                       color: scheme.primary,
                     ),
                   ),
-                  IconButton(
-                    tooltip: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
-                    onPressed: sending ? null : onMic,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        micListening
-                            ? scheme.error
-                            : scheme.primaryContainer,
-                      ),
-                      shape: const WidgetStatePropertyAll(CircleBorder()),
-                      elevation: const WidgetStatePropertyAll(0),
-                    ),
-                    icon: Icon(
-                      micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                      size: 22,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
                       color: micListening
-                          ? Colors.white
-                          : scheme.onPrimaryContainer,
+                          ? const Color(0xFFDC2626)
+                          : (Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF27272A)
+                              : const Color(0xFFE4E4E7)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: sending ? null : onMic,
+                        child: Tooltip(
+                          message: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
+                          child: Center(
+                            child: Icon(
+                              micListening ? Icons.stop_rounded : Icons.mic_rounded,
+                              size: 22,
+                              color: micListening
+                                  ? Colors.white
+                                  : (Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.white
+                                      : const Color(0xFF18181B)),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (micListening)
                     Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Text('${micSeconds}s'),
-                    ),
-                  IconButton(
-                    tooltip: sending ? 'Зупинити' : 'Надіслати',
-                    onPressed: sending ? onStop : onSend,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        sending ? scheme.error : scheme.primary,
+                      padding: const EdgeInsets.only(left: 6, right: 4),
+                      child: Text(
+                        '${micSeconds}s',
+                        style: const TextStyle(
+                          color: Color(0xFFDC2626),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      shape: const WidgetStatePropertyAll(CircleBorder()),
-                      elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: Icon(
-                      sending ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                      size: 22,
-                      color: sending ? Colors.white : scheme.onPrimary,
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: sending
+                          ? const Color(0xFFDC2626)
+                          : (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : const Color(0xFF18181B)),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: sending ? onStop : onSend,
+                        child: Tooltip(
+                          message: sending ? 'Зупинити' : 'Надіслати',
+                          child: Center(
+                            child: Icon(
+                              sending ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                              size: 22,
+                              color: sending
+                                  ? Colors.white
+                                  : (Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.black
+                                      : Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
