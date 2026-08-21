@@ -997,6 +997,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                 onExpandPrompt: _openPromptEditor,
                 onMic: _togglePromptMic,
                 onGenerate: _generate,
+                onStop: () => setState(() => generating = false),
               ),
             ),
           ],
@@ -1082,6 +1083,7 @@ class _TestPromptPanel extends StatelessWidget {
     required this.onExpandPrompt,
     required this.onMic,
     required this.onGenerate,
+    this.onStop,
   });
 
   final TextEditingController controller;
@@ -1095,6 +1097,7 @@ class _TestPromptPanel extends StatelessWidget {
   final Future<void> Function() onExpandPrompt;
   final Future<void> Function() onMic;
   final Future<void> Function() onGenerate;
+  final VoidCallback? onStop;
 
   @override
   Widget build(BuildContext context) {
@@ -1216,8 +1219,8 @@ class _TestPromptPanel extends StatelessWidget {
                       child: Text('${micSeconds}s'),
                     ),
                   IconButton(
-                    tooltip: 'Згенерувати',
-                    onPressed: generating ? null : onGenerate,
+                    tooltip: generating ? 'Зупинити' : 'Згенерувати',
+                    onPressed: generating ? onStop : onGenerate,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     style: ButtonStyle(
@@ -1227,20 +1230,11 @@ class _TestPromptPanel extends StatelessWidget {
                       shape: const WidgetStatePropertyAll(CircleBorder()),
                       elevation: const WidgetStatePropertyAll(0),
                     ),
-                    icon: generating
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Icon(
-                            Icons.arrow_upward_rounded,
-                            size: 22,
-                            color: scheme.onPrimary,
-                          ),
+                    icon: Icon(
+                      generating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                      size: 22,
+                      color: generating ? Colors.white : scheme.onPrimary,
+                    ),
                   ),
                 ],
               ),

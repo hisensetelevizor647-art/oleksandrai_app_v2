@@ -486,16 +486,12 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                       inputController.clear();
                     },
                     onActionPressed: () {
-                      if (actionState == PromptActionState.mic) {
-                        setState(() => voicePanelOpen = true);
-                        if (!inlineMicListening) {
-                          return _toggleInlineMic();
-                        }
-                        return Future<void>.value();
-                      }
                       return _handlePrimaryAction(actionState);
                     },
                     onMicPressed: _toggleInlineMic,
+                    onVoiceModePressed: () {
+                      setState(() => voicePanelOpen = true);
+                    },
                     enableLearnShortcut: widget.enableLearnShortcut,
                     inlineMicListening: inlineMicListening,
                     inlineMicSeconds: inlineMicSeconds,
@@ -1022,11 +1018,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     if (sending || inlineMicListening) {
       return PromptActionState.stop;
     }
-    final hasText = inputController.text.trim().isNotEmpty;
-    if (hasText || attachments.isNotEmpty) {
-      return PromptActionState.send;
-    }
-    return PromptActionState.mic;
+    return PromptActionState.send;
   }
 
   bool _isTemporarySession(ChatSessionMode mode) {
@@ -3156,6 +3148,7 @@ class _ComposerPanel extends StatelessWidget {
     required this.onCancelEdit,
     required this.onActionPressed,
     required this.onMicPressed,
+    this.onVoiceModePressed,
     required this.inlineMicListening,
     required this.inlineMicSeconds,
     required this.templates,
@@ -3183,6 +3176,7 @@ class _ComposerPanel extends StatelessWidget {
   final void Function() onCancelEdit;
   final Future<void> Function() onActionPressed;
   final Future<void> Function() onMicPressed;
+  final Future<void> Function()? onVoiceModePressed;
   final bool inlineMicListening;
   final int inlineMicSeconds;
   final List<String> templates;
@@ -3208,6 +3202,7 @@ class _ComposerPanel extends StatelessWidget {
         : inputController.text.trim().split(RegExp(r'\s+')).length;
     final showExpandButton = wordCount >= 220 || textLength >= 1100;
     final isMobile = MediaQuery.sizeOf(context).width < 740;
+    final scheme = Theme.of(context).colorScheme;
 
     if (isMobile) {
       return _buildMobileComposer(
@@ -3230,9 +3225,9 @@ class _ComposerPanel extends StatelessWidget {
                   const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: onExpandEditor,
-                    icon: AppSvgIcons.icon(
-                      AppSvgIcons.expandPromptSvg,
-                      size: 16,
+                    icon: Icon(
+                      Icons.fullscreen_rounded,
+                      size: 18,
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     label: const Text(
@@ -3244,37 +3239,24 @@ class _ComposerPanel extends StatelessWidget {
               ),
             ),
           if (editingMessageId != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                color: Theme.of(
-                  context,
-                ).colorScheme.secondaryContainer.withValues(alpha: 0.35),
-              ),
-              child: Row(
-                children: [
-                  const Expanded(child: Text('Editing user message')),
-                  TextButton(
-                    onPressed: onCancelEdit,
-                    child: const Text('Cancel'),
-                  ),
-                ],
-              ),
+            _ComposerStatusPill(
+              label: 'Editing user message',
+              actionLabel: 'Cancel',
+              onAction: onCancelEdit,
+              color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.36),
             ),
           if (activeConnectorName != null && activeConnectorName!.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                color: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withValues(alpha: 0.42),
+                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
+                  const Icon(CupertinoIcons.link, size: 16),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Connector: $activeConnectorName',
@@ -3341,11 +3323,11 @@ class _ComposerPanel extends StatelessWidget {
                 tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
                 onPressed: sending ? null : onPickAttachments,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 icon: Icon(
                   Icons.add_rounded,
                   size: 24,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: scheme.primary,
                 ),
               ),
               if (ultraPowerLevel != null && onSelectUltraPowerLevel != null)
@@ -3366,7 +3348,7 @@ class _ComposerPanel extends StatelessWidget {
                       avatar: Icon(
                         Icons.auto_awesome_rounded,
                         size: 16,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: scheme.primary,
                       ),
                       label: Text(
                         ultraPowerLevel!.toUpperCase(),
@@ -3384,42 +3366,58 @@ class _ComposerPanel extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.errorContainer.withValues(alpha: 0.5),
+                    color: scheme.errorContainer.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     _formatDuration(inlineMicSeconds),
-                    style: Theme.of(context).textTheme.labelMedium,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.error),
                   ),
                 ),
                 const SizedBox(width: 8),
               ],
-              if (showVoiceShortcut && (actionState != PromptActionState.mic || inlineMicListening))
+              if (onVoiceModePressed != null) ...[
                 IconButton(
-                  tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
-                  onPressed: sending ? null : onMicPressed,
+                  tooltip: 'Голосовий асистент',
+                  onPressed: sending ? null : onVoiceModePressed,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                   style: ButtonStyle(
-                    backgroundColor: WidgetStatePropertyAll(
-                      inlineMicListening
-                          ? Theme.of(context).colorScheme.error
-                          : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    ),
+                    backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
                     shape: const WidgetStatePropertyAll(CircleBorder()),
                     elevation: const WidgetStatePropertyAll(0),
                   ),
                   icon: Icon(
-                    inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
-                    size: 20,
-                    color: inlineMicListening
-                        ? Colors.white
-                        : Theme.of(context).colorScheme.onSurface,
+                    Icons.graphic_eq_rounded,
+                    size: 22,
+                    color: scheme.primary,
                   ),
                 ),
-              const SizedBox(width: 4),
+                const SizedBox(width: 6),
+              ],
+              IconButton(
+                tooltip: inlineMicListening ? 'Зупинити мікрофон' : 'Мікрофон',
+                onPressed: sending ? null : onMicPressed,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStatePropertyAll(
+                    inlineMicListening
+                        ? scheme.error
+                        : scheme.primaryContainer,
+                  ),
+                  shape: const WidgetStatePropertyAll(CircleBorder()),
+                  elevation: const WidgetStatePropertyAll(0),
+                ),
+                icon: Icon(
+                  inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 22,
+                  color: inlineMicListening
+                      ? Colors.white
+                      : scheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 6),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
           ),
@@ -3461,34 +3459,50 @@ class _ComposerPanel extends StatelessWidget {
           )
         : null;
 
-    final showMicBesideAction = showVoiceShortcut && (actionState != PromptActionState.mic || inlineMicListening);
-    final micButton = showMicBesideAction
+    final voiceModeButton = onVoiceModePressed != null
         ? IconButton(
-            tooltip: inlineMicListening ? 'Stop mic' : 'Mic',
-            onPressed: sending ? null : onMicPressed,
+            tooltip: 'Голосовий асистент',
+            onPressed: sending ? null : onVoiceModePressed,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(
-              width: 42,
-              height: 42,
-            ),
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             style: ButtonStyle(
-              backgroundColor: WidgetStatePropertyAll(
-                inlineMicListening
-                    ? scheme.error
-                    : scheme.surfaceContainerHighest,
-              ),
+              backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
               shape: const WidgetStatePropertyAll(CircleBorder()),
               elevation: const WidgetStatePropertyAll(0),
             ),
             icon: Icon(
-              inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
-              size: 20,
-              color: inlineMicListening
-                  ? Colors.white
-                  : scheme.onSurface,
+              Icons.graphic_eq_rounded,
+              size: 22,
+              color: scheme.primary,
             ),
           )
         : null;
+
+    final micButton = IconButton(
+      tooltip: inlineMicListening ? 'Зупинити мікрофон' : 'Мікрофон',
+      onPressed: sending ? null : onMicPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(
+        width: 44,
+        height: 44,
+      ),
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(
+          inlineMicListening
+              ? scheme.error
+              : scheme.primaryContainer,
+        ),
+        shape: const WidgetStatePropertyAll(CircleBorder()),
+        elevation: const WidgetStatePropertyAll(0),
+      ),
+      icon: Icon(
+        inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
+        size: 22,
+        color: inlineMicListening
+            ? Colors.white
+            : scheme.onPrimaryContainer,
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
@@ -3506,7 +3520,7 @@ class _ComposerPanel extends StatelessWidget {
                     icon: Icon(
                       Icons.fullscreen_rounded,
                       size: 18,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: scheme.primary,
                     ),
                     label: const Text(
                       'На весь екран',
@@ -3607,8 +3621,8 @@ class _ComposerPanel extends StatelessWidget {
                     color: scheme.primary,
                   ),
                 ),
-                const Spacer(),
                 if (thinkingButton != null) thinkingButton,
+                const Spacer(),
                 if (inlineMicListening) ...[
                   const SizedBox(width: 4),
                   Padding(
@@ -3621,7 +3635,11 @@ class _ComposerPanel extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (micButton != null) micButton,
+                if (voiceModeButton != null) ...[
+                  voiceModeButton,
+                  const SizedBox(width: 4),
+                ],
+                micButton,
                 const SizedBox(width: 4),
                 _ActionButton(state: actionState, onPressed: onActionPressed),
               ],
@@ -3689,7 +3707,11 @@ class _ComposerPanel extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (micButton != null) micButton,
+                if (voiceModeButton != null) ...[
+                  voiceModeButton,
+                  const SizedBox(width: 4),
+                ],
+                micButton,
                 const SizedBox(width: 4),
                 _ActionButton(state: actionState, onPressed: onActionPressed),
               ],

@@ -55,27 +55,58 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Future<void> _pickSources() async {
+    final scheme = Theme.of(context).colorScheme;
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      backgroundColor: scheme.surface,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Додати джерело навчання')),
+            const ListTile(
+              title: Text(
+                'Додати джерело навчання',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+            ),
             ListTile(
-              leading: const Icon(CupertinoIcons.photo_on_rectangle),
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: 0.7),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.photo_library_outlined, color: scheme.primary, size: 22),
+              ),
               title: const Text('Галерея'),
+              subtitle: const Text('Завантажити зображення з галереї'),
               onTap: () => Navigator.of(context).pop('gallery'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.folder),
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: 0.7),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.folder_open_outlined, color: scheme.primary, size: 22),
+              ),
               title: const Text('Файли'),
+              subtitle: const Text('Документи, конспекти та PDF'),
               onTap: () => Navigator.of(context).pop('files'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.camera),
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: 0.7),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.camera_alt_outlined, color: scheme.primary, size: 22),
+              ),
               title: const Text('Камера'),
+              subtitle: const Text('Зробити фото сторінки чи зошита'),
               onTap: () => Navigator.of(context).pop('camera'),
             ),
           ],
