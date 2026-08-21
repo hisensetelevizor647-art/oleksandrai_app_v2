@@ -3653,6 +3653,12 @@ class _ChatVoicePanel extends StatelessWidget {
   final Future<void> Function() onScreenTap;
   final Future<void> Function() onSendTap;
 
+  static String _formatDuration(int seconds) {
+    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (seconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$secs';
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -3767,7 +3773,9 @@ class _ChatVoicePanel extends StatelessWidget {
                 style: ButtonStyle(
                   backgroundColor: WidgetStatePropertyAll(
                     listening
-                        ? scheme.error
+                        ? (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF27272A)
+                            : const Color(0xFF18181B))
                         : scheme.primaryContainer,
                   ),
                   shape: const WidgetStatePropertyAll(CircleBorder()),
@@ -3777,17 +3785,42 @@ class _ChatVoicePanel extends StatelessWidget {
                   listening ? Icons.stop_rounded : Icons.mic_rounded,
                   size: 22,
                   color: listening
+                      ? Colors.white
+                      : scheme.onPrimaryContainer,
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Send',
-              onPressed: onSendTap,
-              icon: const Icon(Icons.arrow_upward_rounded),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-      ],
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Send',
+                onPressed: onSendTap,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStatePropertyAll(
+                    scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
+                        ? scheme.primary
+                        : (Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : const Color(0xFF18181B)),
+                  ),
+                  shape: const WidgetStatePropertyAll(CircleBorder()),
+                  elevation: const WidgetStatePropertyAll(0),
+                ),
+                icon: Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 22,
+                  color: scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
+                      ? scheme.onPrimary
+                      : (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.black
+                          : Colors.white),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
     );
   }
 }
@@ -3837,7 +3870,7 @@ class _ComposerStatusPill extends StatelessWidget {
 
   final String label;
   final String? actionLabel;
-  final Future<void> Function()? onAction;
+  final FutureOr<void> Function()? onAction;
   final Color color;
   final IconData? icon;
   final IconData? actionIcon;
