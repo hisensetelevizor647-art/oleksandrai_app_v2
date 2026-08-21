@@ -3598,6 +3598,7 @@ class _ComposerPanel extends StatelessWidget {
           ),
         ],
       ),
+    );
   }
 
   static String _formatDuration(int seconds) {
