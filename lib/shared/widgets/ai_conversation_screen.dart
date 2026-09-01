@@ -2083,10 +2083,15 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     setState(() => refiningPrompt = true);
     try {
       final client = ref.read(aiProviderClientProvider);
-      final model = ref.read(selectedModelProvider);
+      final modelId = ref.read(selectedModelProvider);
+      final profiles = ref.read(modelProfilesProvider);
+      final profile = profiles.firstWhere(
+        (p) => p.id == modelId,
+        orElse: () => profiles.first,
+      );
       final response = await client.sendChat(
         history: const [],
-        profile: model,
+        profile: profile,
         prompt:
             'You are an expert AI prompt engineer. Polish, refine, and improve this user prompt to make it clear, detailed, actionable, and structured for an AI model. Keep the exact same language (e.g. Ukrainian if input is Ukrainian). Output ONLY the refined prompt text with no intro, markdown quote, or extra commentary:\n\n$rawText',
       );
