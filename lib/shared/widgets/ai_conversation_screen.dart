@@ -2084,8 +2084,9 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     try {
       final client = ref.read(aiProviderClientProvider);
       final model = ref.read(selectedModelProvider);
-      final response = await client.generateCompletion(
-        model: model,
+      final response = await client.sendChat(
+        history: const [],
+        profile: model,
         prompt:
             'You are an expert AI prompt engineer. Polish, refine, and improve this user prompt to make it clear, detailed, actionable, and structured for an AI model. Keep the exact same language (e.g. Ukrainian if input is Ukrainian). Output ONLY the refined prompt text with no intro, markdown quote, or extra commentary:\n\n$rawText',
       );
