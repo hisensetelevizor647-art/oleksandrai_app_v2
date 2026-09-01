@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +16,7 @@ import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
+import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
 
 const _folderIconOptions = <String, IconData>{
@@ -109,6 +111,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isTablet = width >= 740 && width < 980;
     const railModes = <AppMode>[
       AppMode.chat,
+      AppMode.work,
+      AppMode.code,
       AppMode.images,
       AppMode.search,
       AppMode.translator,
@@ -124,12 +128,21 @@ class _AppShellState extends ConsumerState<AppShell> {
           ref.watch(chatFoldersProvider).value ?? ChatFoldersState.empty;
       final chatThreadsState =
           ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
+      final workThreadsState =
+          ref.watch(workThreadsProvider).value ?? ChatThreadsState.empty;
+      final activeThreads = widget.mode == AppMode.work
+          ? workThreadsState.threads
+          : chatThreadsState.threads;
+      final activeThreadId = widget.mode == AppMode.work
+          ? workThreadsState.activeThreadId
+          : chatThreadsState.activeThreadId;
+
       return Scaffold(
         appBar: _buildMobileTopBar(context),
         drawer: _MobileModeDrawer(
           currentMode: widget.mode,
-          chatThreads: chatThreadsState.threads,
-          activeThreadId: chatThreadsState.activeThreadId,
+          chatThreads: activeThreads,
+          activeThreadId: activeThreadId,
           pinnedThreadIds: foldersState.pinnedMessageIds,
           foldersState: foldersState,
           appLanguage: appLanguage,
@@ -151,19 +164,33 @@ class _AppShellState extends ConsumerState<AppShell> {
               ref.watch(chatSessionModeProvider) == ChatSessionMode.temporary,
           onOpenThread: (threadId) async {
             Navigator.of(context).pop();
-            await ref
-                .read(chatThreadsProvider.notifier)
-                .activateThread(threadId);
-            if (!mounted) {
-              return;
+            if (widget.mode == AppMode.work) {
+              await ref
+                  .read(workThreadsProvider.notifier)
+                  .activateThread(threadId);
+              if (!mounted) {
+                return;
+              }
+              context.go(AppMode.work.route);
+            } else {
+              await ref
+                  .read(chatThreadsProvider.notifier)
+                  .activateThread(threadId);
+              if (!mounted) {
+                return;
+              }
+              context.go(AppMode.chat.route);
             }
-            context.go(AppMode.chat.route);
           },
           onTogglePinnedThread: (threadId) async {
             await ref.read(chatFoldersProvider.notifier).togglePinned(threadId);
           },
           onDeleteThread: (threadId) async {
-            await ref.read(chatThreadsProvider.notifier).deleteThread(threadId);
+            if (widget.mode == AppMode.work) {
+              await ref.read(workThreadsProvider.notifier).deleteThread(threadId);
+            } else {
+              await ref.read(chatThreadsProvider.notifier).deleteThread(threadId);
+            }
           },
           onCreateProjectFolder: (name, icon) async {
             await ref
@@ -237,6 +264,23 @@ class _AppShellState extends ConsumerState<AppShell> {
                   const SizedBox(height: 4),
                   _LogoBadge(compact: !railExtended),
                   const SizedBox(height: 12),
+                  if (!railExtended) ...[
+                    _CompactModeCycleButton(
+                      currentMode: widget.mode,
+                      onNavigate: (mode) => context.go(mode.route),
+                    ),
+                    const SizedBox(height: 10),
+                  ] else ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: _SidebarModeSwitcher(
+                        currentMode: widget.mode,
+                        appLanguage: ref.watch(appLanguageProvider),
+                        onNavigate: (mode) => context.go(mode.route),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   IconButton(
                     tooltip: railExtended ? 'Collapse' : 'Expand',
                     onPressed: () =>
@@ -318,10 +362,12 @@ class _AppShellState extends ConsumerState<AppShell> {
         widget.mode == AppMode.chat && !activeChatIsEmpty;
     final canPickModel =
         widget.mode == AppMode.chat ||
+        widget.mode == AppMode.work ||
         widget.mode == AppMode.images ||
         widget.mode == AppMode.learn;
     final showModelTitle =
         widget.mode == AppMode.chat ||
+        widget.mode == AppMode.work ||
         widget.mode == AppMode.images ||
         widget.mode == AppMode.learn;
     return AppBar(
@@ -340,7 +386,6 @@ class _AppShellState extends ConsumerState<AppShell> {
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
               shape: BoxShape.circle,
-              border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
             ),
             child: Builder(
               builder: (barContext) => IconButton(
@@ -358,13 +403,13 @@ class _AppShellState extends ConsumerState<AppShell> {
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
           onTap: canPickModel
               ? () {
                   if (widget.mode == AppMode.chat ||
+                      widget.mode == AppMode.work ||
                       widget.mode == AppMode.learn) {
                     _openModelPickerMenu(context);
                   } else if (widget.mode == AppMode.images) {
@@ -388,7 +433,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 child: Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(text: 'OleksandrAi ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      TextSpan(text: 'OleksandrAi ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                       TextSpan(
                         text: showModelTitle ? modelLabel : widget.mode.title,
                         style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600, fontSize: 14),
@@ -419,7 +464,6 @@ class _AppShellState extends ConsumerState<AppShell> {
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -764,6 +808,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   Future<void> _handleNewChat(BuildContext context) async {
     final sessionMode = ref.read(chatSessionModeProvider);
     switch (widget.mode) {
+      case AppMode.work:
+        await ref.read(workThreadsProvider.notifier).startNewThread();
+        return;
       case AppMode.code:
         await ref.read(codeMessageStoreProvider.notifier).clear();
         return;
@@ -926,6 +973,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     switch (widget.mode) {
       case AppMode.chat:
         return ref.watch(chatMessageStoreProvider).value ?? const [];
+      case AppMode.work:
+        return ref.watch(workMessageStoreProvider).value ?? const [];
       case AppMode.code:
         return ref.watch(codeMessageStoreProvider).value ?? const [];
       case AppMode.learn:
@@ -971,10 +1020,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         PopupMenuItem<String>(
           value: '__back__',
           child: Row(
-            children: const [
-              Icon(CupertinoIcons.arrow_left, size: 16),
-              SizedBox(width: 8),
-              Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.w600)),
+            children: [
+              const Icon(CupertinoIcons.arrow_left, size: 16),
+              const SizedBox(width: 8),
+              Text('Назад до 4.0 моделей', style: const TextStyle(fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -1002,10 +1051,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         PopupMenuItem<String>(
           value: '__back__',
           child: Row(
-            children: const [
-              Icon(CupertinoIcons.arrow_left, size: 16),
-              SizedBox(width: 8),
-              Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.w600)),
+            children: [
+              const Icon(CupertinoIcons.arrow_left, size: 16),
+              const SizedBox(width: 8),
+              Text('Назад до 4.0 моделей', style: const TextStyle(fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -1333,14 +1382,19 @@ class _MobileModeDrawer extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
+                    _SidebarModeSwitcher(
+                      currentMode: currentMode,
+                      appLanguage: appLanguage,
+                      onNavigate: onNavigate,
+                    ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(34),
+                        borderRadius: BorderRadius.circular(999),
                         color: Theme.of(context)
                             .colorScheme
                             .surfaceContainerHigh
@@ -1662,7 +1716,7 @@ class _ThreadTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: scheme.onSurface,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
             fontSize: 14,
           ),
         ),
@@ -1677,7 +1731,7 @@ class _ThreadTile extends StatelessWidget {
         ),
         tileColor: tileColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(26),
           side: BorderSide(
             color: active ? scheme.primary.withValues(alpha: 0.5) : scheme.outlineVariant.withValues(alpha: 0.4),
             width: 1,
@@ -1955,7 +2009,7 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const modes = <AppMode>[AppMode.alexander, AppMode.code, AppMode.test];
+    const modes = <AppMode>[AppMode.alexander, AppMode.test];
     return _DrawerExpandableMenu(
       customIcon: AppSvgIcons.icon(
         AppSvgIcons.workspaceSvg,
@@ -1972,13 +2026,6 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
           label: 'Connectors',
           active: currentMode == AppMode.alexander,
           onTap: () => onNavigate(AppMode.alexander),
-        ),
-        _DrawerSubItem(
-          customIcon: AppSvgIcons.icon(AppSvgIcons.terminalCodeSvg, size: 18, color: currentMode == AppMode.code ? scheme.primary : scheme.onSurfaceVariant),
-          icon: CupertinoIcons.chevron_left_slash_chevron_right,
-          label: 'Code Studio',
-          active: currentMode == AppMode.code,
-          onTap: () => onNavigate(AppMode.code),
         ),
         _DrawerSubItem(
           customIcon: AppSvgIcons.icon(AppSvgIcons.testChecklistSvg, size: 18, color: currentMode == AppMode.test ? scheme.primary : scheme.onSurfaceVariant),
@@ -2275,68 +2322,179 @@ class _TemporaryChatGlyph extends StatelessWidget {
   }
 }
 
-class _TemporaryChatGlyphPainter extends CustomPainter {
-  const _TemporaryChatGlyphPainter(this.color);
+class _SidebarModeSwitcher extends StatelessWidget {
+  const _SidebarModeSwitcher({
+    required this.currentMode,
+    required this.appLanguage,
+    required this.onNavigate,
+  });
 
-  final Color color;
+  final AppMode currentMode;
+  final String appLanguage;
+  final ValueChanged<AppMode> onNavigate;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .07
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final fill = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = (String key) => AppStrings.of(key, appLanguage);
 
-    final brimY = size.height * .34;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * .19, brimY, size.width * .62, size.height * .1),
-        Radius.circular(size.width * .05),
+    final items = [
+      (
+        mode: AppMode.chat,
+        label: t('sidebar_chat'),
+        iconWidget: AppSvgIcons.icon(
+          AppSvgIcons.sidebarMessageCircleSvg,
+          size: 16,
+          color: currentMode == AppMode.chat
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
       ),
-      fill,
-    );
-    final hat = Path()
-      ..moveTo(size.width * .34, brimY)
-      ..lineTo(size.width * .41, size.height * .17)
-      ..quadraticBezierTo(
-        size.width * .5,
-        size.height * .1,
-        size.width * .59,
-        size.height * .17,
-      )
-      ..lineTo(size.width * .66, brimY)
-      ..close();
-    canvas.drawPath(hat, fill);
+      (
+        mode: AppMode.code,
+        label: t('sidebar_code'),
+        iconWidget: AppSvgIcons.icon(
+          AppSvgIcons.terminalCodeSvg,
+          size: 16,
+          color: currentMode == AppMode.code
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+      (
+        mode: AppMode.work,
+        label: t('sidebar_work'),
+        iconWidget: Icon(
+          currentMode == AppMode.work
+              ? CupertinoIcons.briefcase_fill
+              : CupertinoIcons.briefcase,
+          size: 16,
+          color: currentMode == AppMode.work
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+    ];
 
-    final lensRadius = size.width * .15;
-    final left = Offset(size.width * .35, size.height * .62);
-    final right = Offset(size.width * .65, size.height * .62);
-    canvas.drawCircle(left, lensRadius, stroke);
-    canvas.drawCircle(right, lensRadius, stroke);
-    canvas.drawLine(
-      Offset(left.dx + lensRadius, left.dy),
-      Offset(right.dx - lensRadius, right.dy),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(size.width * .18, size.height * .59),
-      Offset(left.dx - lensRadius, left.dy),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(right.dx + lensRadius, right.dy),
-      Offset(size.width * .82, size.height * .59),
-      stroke,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: isDark
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: items.map((item) {
+          final active = currentMode == item.mode;
+          return Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => onNavigate(item.mode),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                decoration: BoxDecoration(
+                  color: active
+                      ? (isDark
+                          ? scheme.surfaceContainerHighest
+                          : scheme.surface)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    item.iconWidget,
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                          color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(growable: false),
+      ),
     );
   }
+}
+
+class _CompactModeCycleButton extends StatelessWidget {
+  const _CompactModeCycleButton({
+    required this.currentMode,
+    required this.onNavigate,
+  });
+
+  final AppMode currentMode;
+  final ValueChanged<AppMode> onNavigate;
 
   @override
-  bool shouldRepaint(covariant _TemporaryChatGlyphPainter oldDelegate) {
-    return oldDelegate.color != color;
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const primaryModes = [AppMode.chat, AppMode.code, AppMode.work];
+    final currentIndex = primaryModes.indexOf(currentMode);
+    final active = currentIndex >= 0;
+
+    void cycleNext() {
+      final nextIndex =
+          ((currentIndex >= 0 ? currentIndex : 0) + 1) % primaryModes.length;
+      onNavigate(primaryModes[nextIndex]);
+    }
+
+    Widget currentIcon() {
+      switch (currentMode) {
+        case AppMode.code:
+          return AppSvgIcons.icon(
+            AppSvgIcons.terminalCodeSvg,
+            size: 20,
+            color: scheme.primary,
+          );
+        case AppMode.work:
+          return Icon(
+            CupertinoIcons.briefcase_fill,
+            size: 20,
+            color: scheme.primary,
+          );
+        default:
+          return AppSvgIcons.icon(
+            AppSvgIcons.sidebarMessageCircleSvg,
+            size: 20,
+            color: active ? scheme.primary : scheme.onSurfaceVariant,
+          );
+      }
+    }
+
+    return Tooltip(
+      message: 'Switch mode (${currentMode.title})',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: cycleNext,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active
+                ? scheme.primaryContainer.withValues(alpha: 0.8)
+                : scheme.surfaceContainerHigh,
+          ),
+          child: Center(child: currentIcon()),
+        ),
+      ),
+    );
   }
 }

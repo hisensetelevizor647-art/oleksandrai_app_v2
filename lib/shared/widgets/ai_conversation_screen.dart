@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
@@ -46,6 +45,7 @@ class AiConversationScreen extends ConsumerStatefulWidget {
     this.enableTemporaryChat = false,
     this.enableLearnShortcut = false,
     this.allowImageGenerationInChat = false,
+    this.customGreeting,
   });
 
   final String title;
@@ -56,6 +56,7 @@ class AiConversationScreen extends ConsumerStatefulWidget {
   final bool enableTemporaryChat;
   final bool enableLearnShortcut;
   final bool allowImageGenerationInChat;
+  final String? customGreeting;
 
   @override
   ConsumerState<AiConversationScreen> createState() =>
@@ -173,6 +174,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   bool voiceCameraLive = false;
   bool voiceScreenLive = false;
   bool notificationPermissionGranted = false;
+  bool refiningPrompt = false;
   String _lastTimelineThreadIdsKey = '';
   String? autoRouteSummary;
   int observedCompareRequestCounter = 0;
@@ -516,6 +518,8 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                         : null,
                     searchModeEnabled: searchModeEnabled,
                     onToggleSearchMode: () => setState(() => searchModeEnabled = !searchModeEnabled),
+                    onRefinePrompt: _refinePromptWithAi,
+                    refiningPrompt: refiningPrompt,
                   ),
                 ),
               ),
@@ -579,6 +583,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
             temporary: _isTemporarySession(sessionMode),
             appLanguage: appLanguage,
             hint: widget.emptyHint,
+            customGreeting: widget.customGreeting,
             templates: templates,
             onTemplateTap: _applyTemplate,
             sending: sending,
@@ -2067,6 +2072,46 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     inputFocusNode.requestFocus();
   }
 
+  Future<void> _refinePromptWithAi() async {
+    final rawText = inputController.text.trim();
+    if (rawText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Введіть текст промпта для покращення')),
+      );
+      return;
+    }
+    setState(() => refiningPrompt = true);
+    try {
+      final client = ref.read(aiProviderClientProvider);
+      final model = ref.read(selectedModelProvider);
+      final response = await client.generateCompletion(
+        model: model,
+        prompt:
+            'You are an expert AI prompt engineer. Polish, refine, and improve this user prompt to make it clear, detailed, actionable, and structured for an AI model. Keep the exact same language (e.g. Ukrainian if input is Ukrainian). Output ONLY the refined prompt text with no intro, markdown quote, or extra commentary:\n\n$rawText',
+      );
+      final refined = response.trim();
+      if (refined.isNotEmpty && mounted) {
+        inputController.text = refined;
+        inputController.selection = TextSelection.collapsed(
+          offset: inputController.text.length,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Промпт успішно покращено за допомогою ШІ')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не вдалося вдосконалити промпт: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => refiningPrompt = false);
+      }
+    }
+  }
+
   Future<void> _openCompareModelPicker() async {
     if (sending) {
       return;
@@ -3171,6 +3216,8 @@ class _ComposerPanel extends StatelessWidget {
     this.onSelectUltraPowerLevel,
     this.searchModeEnabled = false,
     this.onToggleSearchMode,
+    this.onRefinePrompt,
+    this.refiningPrompt = false,
   });
 
   final bool compactMode;
@@ -3199,6 +3246,8 @@ class _ComposerPanel extends StatelessWidget {
   final ValueChanged<String>? onSelectUltraPowerLevel;
   final bool searchModeEnabled;
   final VoidCallback? onToggleSearchMode;
+  final Future<void> Function()? onRefinePrompt;
+  final bool refiningPrompt;
 
   @override
   Widget build(BuildContext context) {
@@ -3340,6 +3389,24 @@ class _ComposerPanel extends StatelessWidget {
                   color: scheme.primary,
                 ),
               ),
+              if (onRefinePrompt != null)
+                IconButton(
+                  tooltip: 'Покращити промпт (ШІ)',
+                  onPressed: (sending || refiningPrompt) ? null : onRefinePrompt,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                  icon: refiningPrompt
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                        )
+                      : AppSvgIcons.icon(
+                          AppSvgIcons.pencilSparklesSvg,
+                          size: 22,
+                          color: scheme.primary,
+                        ),
+                ),
               const Spacer(),
               if (inlineMicListening) ...[
                 const SizedBox(width: 4),
@@ -3587,6 +3654,24 @@ class _ComposerPanel extends StatelessWidget {
                 constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 icon: Icon(Icons.add_rounded, size: 26, color: scheme.primary),
               ),
+              if (onRefinePrompt != null)
+                IconButton(
+                  tooltip: 'Покращити промпт (ШІ)',
+                  onPressed: (sending || refiningPrompt) ? null : onRefinePrompt,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                  icon: refiningPrompt
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                        )
+                      : AppSvgIcons.icon(
+                          AppSvgIcons.pencilSparklesSvg,
+                          size: 22,
+                          color: scheme.primary,
+                        ),
+                ),
               if (thinkingButton != null) thinkingButton,
               const Spacer(),
               if (inlineMicListening)
@@ -4655,6 +4740,7 @@ class _GeminiEmptyState extends StatelessWidget {
     required this.temporary,
     required this.appLanguage,
     this.hint,
+    this.customGreeting,
     this.templates = const <String>[],
     this.onTemplateTap,
     this.sending = false,
@@ -4665,6 +4751,7 @@ class _GeminiEmptyState extends StatelessWidget {
   final bool temporary;
   final String appLanguage;
   final String? hint;
+  final String? customGreeting;
   final List<String> templates;
   final ValueChanged<String>? onTemplateTap;
   final bool sending;
@@ -4675,7 +4762,7 @@ class _GeminiEmptyState extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = width < 390 ? 26.0 : 30.0;
-    final greeting = _greetingFor(
+    final greeting = customGreeting ?? _greetingFor(
       name,
       temporary: temporary,
       appLanguage: appLanguage,

@@ -16,6 +16,7 @@ import '../../features/shell/presentation/app_shell.dart';
 import '../../features/test/presentation/test_screen.dart';
 import '../../features/translator/presentation/translator_screen.dart';
 import '../../features/widgets/presentation/widgets_screen.dart';
+import '../../features/work/presentation/work_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -38,6 +39,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppMode.chat.route,
         builder: (context, state) =>
             const AppShell(mode: AppMode.chat, child: ChatScreen()),
+      ),
+      GoRoute(
+        path: AppMode.work.route,
+        builder: (context, state) =>
+            const AppShell(mode: AppMode.work, child: WorkScreen()),
       ),
       GoRoute(
         path: AppMode.images.route,

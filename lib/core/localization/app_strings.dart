@@ -55,66 +55,95 @@ class AppStrings {
       'uk': '\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438',
       'sk': 'Odstranit',
     },
+    'sidebar_chat': {
+      'en': 'Chat',
+      'uk': 'Чат',
+      'sk': 'Chat',
+    },
+    'sidebar_code': {
+      'en': 'Code',
+      'uk': 'Код',
+      'sk': 'Kód',
+    },
+    'sidebar_work': {
+      'en': 'Work',
+      'uk': 'Робота',
+      'sk': 'Práca',
+    },
+    'work_greeting': {
+      'en': 'Work and automate your tasks',
+      'uk': 'Працюйте і автоматизуйте працю',
+      'sk': 'Pracujte a automatizujte prácu',
+    },
+    'work_title': {
+      'en': 'Work',
+      'uk': 'Робота',
+      'sk': 'Práca',
+    },
+    'work_new_session': {
+      'en': 'New work session',
+      'uk': 'Нова робоча сесія',
+      'sk': 'Nové pracovné sedenie',
+    },
     'sidebar_new_chat': {
       'en': 'New chat',
-      'uk': '\u041d\u043e\u0432\u0438\u0439 \u0447\u0430\u0442',
+      'uk': 'Новий чат',
       'sk': 'Novy chat',
     },
     'sidebar_temporary_chat': {
       'en': 'Temporary chat',
       'uk':
-          '\u0422\u0438\u043c\u0447\u0430\u0441\u043e\u0432\u0438\u0439 \u0447\u0430\u0442',
+          'Тимчасовий чат',
       'sk': 'Docasny chat',
     },
     'sidebar_chat_mode': {
       'en': 'Chat mode',
-      'uk': '\u0420\u0435\u0436\u0438\u043c \u0447\u0430\u0442\u0443',
+      'uk': 'Режим чату',
       'sk': 'Rezim chatu',
     },
     'sidebar_chat_history': {
       'en': 'Chat history',
       'uk':
-          '\u0406\u0441\u0442\u043e\u0440\u0456\u044f \u0447\u0430\u0442\u0456\u0432',
+          'Історія чатів',
       'sk': 'Historia chatov',
     },
     'sidebar_projects': {
       'en': 'Projects',
-      'uk': '\u041f\u0440\u043e\u0454\u043a\u0442\u0438',
+      'uk': 'Проєкти',
       'sk': 'Projekty',
     },
     'sidebar_create_project': {
       'en': 'Create project',
       'uk':
-          '\u0421\u0442\u0432\u043e\u0440\u0438\u0442\u0438 \u043f\u0440\u043e\u0454\u043a\u0442',
+          'Створити проєкт',
       'sk': 'Vytvorit projekt',
     },
     'sidebar_no_chats': {
       'en': 'No chats yet',
       'uk':
-          '\u0427\u0430\u0442\u0456\u0432 \u043f\u043e\u043a\u0438 \u043d\u0435\u043c\u0430\u0454',
+          'Чатів поки немає',
       'sk': 'Zatial ziadne chaty',
     },
     'sidebar_settings': {
       'en': 'Settings',
       'uk':
-          '\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f',
+          'Налаштування',
       'sk': 'Nastavenia',
     },
     'sidebar_history': {
       'en': 'History',
-      'uk': '\u0406\u0441\u0442\u043e\u0440\u0456\u044f',
+      'uk': 'Історія',
       'sk': 'Historia',
     },
     'sidebar_code_studio': {
-      'en': 'Code Studio',
-      'uk': 'Code Studio',
-      'sk': 'Code Studio',
+      'en': 'Code',
+      'uk': 'Код',
+      'sk': 'Kód',
     },
     'sidebar_oleksandr_test': {
-      'en': 'Connectors (Soon)',
-      'uk':
-          '\u041a\u043e\u043d\u0435\u043a\u0442\u043e\u0440\u0438 (\u0441\u043a\u043e\u0440\u043e)',
-      'sk': 'Connectors (Uz coskoro)',
+      'en': 'Connectors',
+      'uk': 'Конектори',
+      'sk': 'Connectors',
     },
   };
 
