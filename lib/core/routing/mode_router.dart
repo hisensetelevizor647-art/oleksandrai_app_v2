@@ -90,15 +90,16 @@ class ModeRouter {
   ChatRoute resolveChatRoute(String aiMode, ChatRouteContext context) {
     final normalized = manifest.modeRouting.legacyModeMap[aiMode] ?? aiMode;
     final profiles = manifest.modelProfiles;
-    final profile = profiles[normalized] ?? profiles['pro-3'];
+    final explicitProfile = profiles[normalized];
+    final profile = explicitProfile ?? profiles['pro-3'];
 
     if (normalized == 'ultra-4') {
       return ChatRoute(
         provider: RouteProvider.gemini,
         endpointKey: 'geminiGenerateContent',
         providerKey: 'gemini',
-        model: profile?.model.isNotEmpty == true
-            ? profile!.model
+        model: explicitProfile?.model.isNotEmpty == true
+            ? explicitProfile!.model
             : 'gemini-3.7-flash',
         temperature: profile?.temperature ?? 0.7,
         maxTokens: profile?.maxTokens ?? 16384,
@@ -111,15 +112,29 @@ class ModeRouter {
         provider: RouteProvider.openrouter,
         endpointKey: 'openRouterChat',
         providerKey: 'openrouter',
-        model: profile?.model.isNotEmpty == true
-            ? profile!.model
+        model: explicitProfile?.model.isNotEmpty == true
+            ? explicitProfile!.model
             : 'cohere/north-mini-code:free',
         temperature: profile?.temperature ?? 0.6,
         maxTokens: profile?.maxTokens ?? 8192,
       );
     }
 
-    if (normalized == 'fast-4' || normalized == 'jules-4') {
+    if (normalized == 'jules-4') {
+      return ChatRoute(
+        provider: RouteProvider.gemini,
+        endpointKey: 'geminiGenerateContent',
+        providerKey: 'gemini',
+        model: explicitProfile?.model.isNotEmpty == true
+            ? explicitProfile!.model
+            : 'antigravity-preview-05-2026',
+        temperature: profile?.temperature ?? 0.5,
+        maxTokens: profile?.maxTokens ?? 16384,
+        reasoningEffort: 'medium',
+      );
+    }
+
+    if (normalized == 'fast-4') {
       return ChatRoute(
         provider: RouteProvider.openrouter,
         endpointKey: 'openRouterChat',

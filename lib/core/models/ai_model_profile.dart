@@ -70,11 +70,11 @@ class AiModelProfile {
     AiModelProfile(
       id: 'jules-4',
       displayName: '4.0 Agent',
-      provider: AiProvider.openrouter,
-      modelName: 'liquid/lfm-2.5-2.6b:free',
-      temperature: 0.6,
-      maxTokens: 8192,
-      reasoningEffort: 'default',
+      provider: AiProvider.gemini,
+      modelName: 'antigravity-preview-05-2026',
+      temperature: 0.5,
+      maxTokens: 16384,
+      reasoningEffort: 'medium',
     ),
     AiModelProfile(
       id: 'design-1-3',

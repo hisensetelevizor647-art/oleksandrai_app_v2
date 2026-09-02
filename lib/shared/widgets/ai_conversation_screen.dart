@@ -1227,18 +1227,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.description_outlined, color: scheme.primary, size: 22),
-                  ),
-                  title: const Text('Розумний аналіз файлів та PDF'),
-                  subtitle: const Text('Витягти текст, резюме, тези та код з документів'),
-                  onTap: () => Navigator.of(context).pop('doc_analysis'),
-                ),
+
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(8),
@@ -1359,16 +1348,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
-    if (action == 'doc_analysis') {
-      await _pickFile();
-      if (inputController.text.trim().isEmpty) {
-        inputController.text = 'Проаналізуй цей документ, зроби короткий зміст (TL;DR), виділи 5 головних тез та практичні висновки:';
-        inputController.selection = TextSelection.collapsed(
-          offset: inputController.text.length,
-        );
-      }
-      return;
-    }
+
     if (action == 'camera') {
       await _pickImageFromCamera();
       return;

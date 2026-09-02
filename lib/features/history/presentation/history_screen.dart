@@ -16,10 +16,13 @@ import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
+import '../../../shared/providers/work_threads_provider.dart';
+import '../../learn/domain/learn_notebook.dart';
+import '../../learn/providers/learn_notebooks_provider.dart';
 
-enum _HistorySection { chat, code, learn, images }
+enum _HistorySection { chat, work, code, learn, images }
 
-enum _ChatMessageAction { pinToggle, pinHome, addToFolder, removeFromFolder }
+enum _ChatMessageAction { rename, pinToggle, pinHome, addToFolder, removeFromFolder, addToLearn, delete }
 
 const _historyFolderIconMap = <String, IconData>{
   'folder': Icons.folder_rounded,
@@ -240,6 +243,139 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
+  Future<void> _showRenameThreadDialog({
+    required ChatThread thread,
+    required bool isWork,
+  }) async {
+    final controller = TextEditingController(text: thread.title);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Перейменувати чат'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Нова назва чату...',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Скасувати'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Зберегти'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && controller.text.trim().isNotEmpty) {
+      final newTitle = controller.text.trim();
+      if (isWork) {
+        await ref.read(workThreadsProvider.notifier).renameThread(thread.id, newTitle);
+      } else {
+        await ref.read(chatThreadsProvider.notifier).renameThread(thread.id, newTitle);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Чат перейменовано')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showAddToLearnDialog(ChatThread thread) async {
+    final notebooksState = ref.read(learnNotebooksProvider).value;
+    final notebooks = notebooksState?.notebooks ?? [];
+
+    if (notebooks.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Спочатку створіть блокнот у режимі Learn')),
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                'Оберіть блокнот для додавання контексту',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+            ),
+            ...notebooks.map((nb) => ListTile(
+                  leading: Text(nb.emoji, style: const TextStyle(fontSize: 22)),
+                  title: Text(nb.title),
+                  subtitle: Text('${nb.resources.length} ресурсів'),
+                  onTap: () => Navigator.of(ctx).pop(nb.id),
+                )),
+          ],
+        ),
+      ),
+    );
+
+    if (selected != null) {
+      final transcript = thread.messages
+          .map((m) => '${m.role.toUpperCase()}: ${m.content}')
+          .join('\n\n');
+      await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+            notebookId: selected,
+            title: 'Розмова: ${thread.title}',
+            type: LearnResourceType.chatContext,
+            content: transcript.isEmpty ? thread.preview : transcript,
+            chatThreadId: thread.id,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Чат додано до ресурсів блокнота')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteThread(String threadId, bool isWork) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Видалити чат?'),
+        content: const Text('Цю дію неможливо буде скасувати.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Скасувати'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Видалити'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      if (isWork) {
+        await ref.read(workThreadsProvider.notifier).deleteThread(threadId);
+      } else {
+        await ref.read(chatThreadsProvider.notifier).deleteThread(threadId);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Чат видалено')),
+        );
+      }
+    }
+  }
+
   Future<String?> _showCreateFolderDialog() async {
     final controller = TextEditingController();
     final value = await showDialog<String>(
@@ -386,6 +522,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ref.watch(chatThreadsProvider).value ?? ChatThreadsState.empty;
     final chatThreads = [...chatThreadsState.threads]
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final workThreadsState =
+        ref.watch(workThreadsProvider).value ?? ChatThreadsState.empty;
+    final workThreads = [...workThreadsState.threads]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     final activeChatMessages =
         ref.watch(chatMessageStoreProvider).value ?? const <AppMessage>[];
     final codeHistory =
@@ -396,6 +536,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ref.watch(chatFoldersProvider).value ?? ChatFoldersState.empty;
 
     final filteredChatThreads = chatThreads
+        .where(
+          (thread) =>
+              _containsSearch(thread.title) || _containsSearch(thread.preview),
+        )
+        .toList(growable: false);
+    final filteredWorkThreads = workThreads
         .where(
           (thread) =>
               _containsSearch(thread.title) || _containsSearch(thread.preview),
@@ -472,6 +618,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           SegmentedButton<_HistorySection>(
             segments: const [
               ButtonSegment(value: _HistorySection.chat, label: Text('Chat')),
+              ButtonSegment(value: _HistorySection.work, label: Text('Work')),
               ButtonSegment(value: _HistorySection.code, label: Text('Code')),
               ButtonSegment(value: _HistorySection.learn, label: Text('Learn')),
               ButtonSegment(
@@ -495,6 +642,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       filteredChatThreads,
                       foldersState,
                       chatThreadsState.activeThreadId,
+                      isWork: false,
+                    ),
+                    _HistorySection.work => _chatHistorySection(
+                      filteredWorkThreads,
+                      foldersState,
+                      workThreadsState.activeThreadId,
+                      isWork: true,
                     ),
                     _HistorySection.code => _historySection(
                       'Code History',
@@ -518,8 +672,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _chatHistorySection(
     List<ChatThread> items,
     ChatFoldersState foldersState,
-    String activeThreadId,
-  ) {
+    String activeThreadId, {
+    bool isWork = false,
+  }) {
     final pinnedThreads = items
         .where((thread) => foldersState.isPinned(thread.id))
         .toList(growable: false);
@@ -533,7 +688,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Pinned chats'),
+                  Text(isWork ? 'Pinned Work Chats' : 'Pinned Chats'),
                   const SizedBox(height: 10),
                   ...pinnedThreads
                       .take(40)
@@ -554,6 +709,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ),
                           trailing: PopupMenuButton<_ChatMessageAction>(
                             onSelected: (action) async {
+                              if (action == _ChatMessageAction.rename) {
+                                await _showRenameThreadDialog(thread: thread, isWork: isWork);
+                                return;
+                              }
+                              if (action == _ChatMessageAction.addToLearn) {
+                                await _showAddToLearnDialog(thread);
+                                return;
+                              }
+                              if (action == _ChatMessageAction.delete) {
+                                await _deleteThread(thread.id, isWork);
+                                return;
+                              }
                               if (action == _ChatMessageAction.pinToggle) {
                                 await _togglePinnedThread(thread.id);
                                 return;
@@ -564,6 +731,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             },
                             itemBuilder: (_) => const [
                               PopupMenuItem(
+                                value: _ChatMessageAction.rename,
+                                child: Text('Перейменувати'),
+                              ),
+                              PopupMenuItem(
+                                value: _ChatMessageAction.addToLearn,
+                                child: Text('Додати до блокноту Learn'),
+                              ),
+                              PopupMenuItem(
                                 value: _ChatMessageAction.pinToggle,
                                 child: Text('Unpin'),
                               ),
@@ -571,16 +746,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 value: _ChatMessageAction.pinHome,
                                 child: Text('Pin to home screen'),
                               ),
+                              PopupMenuItem(
+                                value: _ChatMessageAction.delete,
+                                child: Text('Видалити', style: TextStyle(color: Colors.red)),
+                              ),
                             ],
                           ),
                           onTap: () async {
-                            await ref
-                                .read(chatThreadsProvider.notifier)
-                                .activateThread(thread.id);
-                            if (!mounted) {
-                              return;
+                            if (isWork) {
+                              await ref
+                                  .read(workThreadsProvider.notifier)
+                                  .activateThread(thread.id);
+                              if (!mounted) return;
+                              context.go('/work');
+                            } else {
+                              await ref
+                                  .read(chatThreadsProvider.notifier)
+                                  .activateThread(thread.id);
+                              if (!mounted) return;
+                              context.go('/chat');
                             }
-                            context.go('/chat');
                           },
                         ),
                       ),
@@ -596,7 +781,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(child: Text('Chat folders')),
+                    Expanded(child: Text(isWork ? 'Work Folders' : 'Chat folders')),
                     IconButton(
                       tooltip: 'Create folder',
                       onPressed: _createFolderFlow,
@@ -648,16 +833,34 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               ),
                               selected: thread.id == activeThreadId,
                               onTap: () async {
-                                await ref
-                                    .read(chatThreadsProvider.notifier)
-                                    .activateThread(thread.id);
-                                if (!mounted) {
-                                  return;
+                                if (isWork) {
+                                  await ref
+                                      .read(workThreadsProvider.notifier)
+                                      .activateThread(thread.id);
+                                  if (!mounted) return;
+                                  context.go('/work');
+                                } else {
+                                  await ref
+                                      .read(chatThreadsProvider.notifier)
+                                      .activateThread(thread.id);
+                                  if (!mounted) return;
+                                  context.go('/chat');
                                 }
-                                context.go('/chat');
                               },
                               trailing: PopupMenuButton<String>(
                                 onSelected: (value) async {
+                                  if (value == 'rename') {
+                                    await _showRenameThreadDialog(thread: thread, isWork: isWork);
+                                    return;
+                                  }
+                                  if (value == 'learn') {
+                                    await _showAddToLearnDialog(thread);
+                                    return;
+                                  }
+                                  if (value == 'delete') {
+                                    await _deleteThread(thread.id, isWork);
+                                    return;
+                                  }
                                   if (value == 'remove') {
                                     await _removeFromFolder(thread.id);
                                     return;
@@ -671,6 +874,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   }
                                 },
                                 itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text('Перейменувати'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'learn',
+                                    child: Text('Додати до блокноту Learn'),
+                                  ),
                                   const PopupMenuItem(
                                     value: 'remove',
                                     child: Text('Remove from folder'),
@@ -686,6 +897,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   const PopupMenuItem(
                                     value: 'pin_home',
                                     child: Text('Pin to home screen'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Видалити', style: TextStyle(color: Colors.red)),
                                   ),
                                 ],
                               ),
@@ -704,7 +919,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Main Chat History'),
+                Text(isWork ? 'Work History' : 'Main Chat History'),
                 const SizedBox(height: 10),
                 if (items.isEmpty)
                   const Text('No records yet.')
@@ -733,38 +948,61 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       subtitle: Text(
                         folderName == null
                             ? (thread.preview.isEmpty
-                                  ? 'No messages yet'
-                                  : thread.preview)
+                                ? 'No messages yet'
+                                : thread.preview)
                             : '$folderName | ${thread.preview.isEmpty ? 'No messages yet' : thread.preview}',
                       ),
                       selected: thread.id == activeThreadId,
                       onTap: () async {
-                        await ref
-                            .read(chatThreadsProvider.notifier)
-                            .activateThread(thread.id);
-                        if (!mounted) {
-                          return;
+                        if (isWork) {
+                          await ref
+                              .read(workThreadsProvider.notifier)
+                              .activateThread(thread.id);
+                          if (!mounted) return;
+                          context.go('/work');
+                        } else {
+                          await ref
+                              .read(chatThreadsProvider.notifier)
+                              .activateThread(thread.id);
+                          if (!mounted) return;
+                          context.go('/chat');
                         }
-                        context.go('/chat');
                       },
                       trailing: PopupMenuButton<_ChatMessageAction>(
-                        onSelected: (action) {
+                        onSelected: (action) async {
                           switch (action) {
+                            case _ChatMessageAction.rename:
+                              await _showRenameThreadDialog(thread: thread, isWork: isWork);
+                              break;
+                            case _ChatMessageAction.addToLearn:
+                              await _showAddToLearnDialog(thread);
+                              break;
+                            case _ChatMessageAction.delete:
+                              await _deleteThread(thread.id, isWork);
+                              break;
                             case _ChatMessageAction.pinToggle:
-                              _togglePinnedThread(thread.id);
+                              await _togglePinnedThread(thread.id);
                               break;
                             case _ChatMessageAction.pinHome:
-                              _pinThreadToHome(thread);
+                              await _pinThreadToHome(thread);
                               break;
                             case _ChatMessageAction.addToFolder:
                               _addThreadToFolderFlow(thread, foldersState);
                               break;
                             case _ChatMessageAction.removeFromFolder:
-                              _removeFromFolder(thread.id);
+                              await _removeFromFolder(thread.id);
                               break;
                           }
                         },
                         itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: _ChatMessageAction.rename,
+                            child: Text('Перейменувати'),
+                          ),
+                          const PopupMenuItem(
+                            value: _ChatMessageAction.addToLearn,
+                            child: Text('Додати до блокноту Learn'),
+                          ),
                           PopupMenuItem(
                             value: _ChatMessageAction.pinToggle,
                             child: Text(isPinned ? 'Unpin chat' : 'Pin chat'),
@@ -782,6 +1020,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               value: _ChatMessageAction.removeFromFolder,
                               child: Text('Remove from folder'),
                             ),
+                          const PopupMenuItem(
+                            value: _ChatMessageAction.delete,
+                            child: Text('Видалити', style: TextStyle(color: Colors.red)),
+                          ),
                         ],
                       ),
                     );
@@ -1109,6 +1351,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   String _sectionLabel(_HistorySection section) {
     return switch (section) {
       _HistorySection.chat => 'Chat',
+      _HistorySection.work => 'Work',
       _HistorySection.code => 'Code',
       _HistorySection.learn => 'Learn',
       _HistorySection.images => 'Images',

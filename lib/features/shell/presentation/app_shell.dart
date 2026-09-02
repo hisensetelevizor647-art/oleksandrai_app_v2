@@ -18,6 +18,7 @@ import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
+import '../../../shared/widgets/mode_switch_popup.dart';
 
 const _folderIconOptions = <String, IconData>{
   'folder': CupertinoIcons.folder,
@@ -190,6 +191,13 @@ class _AppShellState extends ConsumerState<AppShell> {
               await ref.read(workThreadsProvider.notifier).deleteThread(threadId);
             } else {
               await ref.read(chatThreadsProvider.notifier).deleteThread(threadId);
+            }
+          },
+          onRenameThread: (threadId, newTitle) async {
+            if (widget.mode == AppMode.work) {
+              await ref.read(workThreadsProvider.notifier).renameThread(threadId, newTitle);
+            } else {
+              await ref.read(chatThreadsProvider.notifier).renameThread(threadId, newTitle);
             }
           },
           onCreateProjectFolder: (name, icon) async {
@@ -406,17 +414,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
-          onTap: canPickModel
-              ? () {
-                  if (widget.mode == AppMode.chat ||
-                      widget.mode == AppMode.work ||
-                      widget.mode == AppMode.learn) {
-                    _openModelPickerMenu(context);
-                  } else if (widget.mode == AppMode.images) {
-                    _openImageModelPickerMenu(context);
-                  }
-                }
-              : null,
+          onTap: () {
+            ModeSwitchPopup.show(context, currentMode: widget.mode);
+          },
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1283,6 +1283,7 @@ class _MobileModeDrawer extends StatelessWidget {
     required this.onOpenThread,
     required this.onTogglePinnedThread,
     required this.onDeleteThread,
+    this.onRenameThread,
     required this.onCreateProjectFolder,
     required this.onAssignThreadToFolder,
     required this.onRemoveThreadFromFolder,
@@ -1305,6 +1306,7 @@ class _MobileModeDrawer extends StatelessWidget {
   final Future<void> Function(String threadId) onOpenThread;
   final Future<void> Function(String threadId) onTogglePinnedThread;
   final Future<void> Function(String threadId) onDeleteThread;
+  final Future<void> Function(String threadId, String newTitle)? onRenameThread;
   final Future<void> Function(String folderName, String icon)
   onCreateProjectFolder;
   final Future<void> Function(String threadId, String folderId)
@@ -1316,6 +1318,35 @@ class _MobileModeDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = (String key) => AppStrings.of(key, appLanguage);
+
+    Future<void> showRenameDialog(BuildContext ctx, ChatThread thread) async {
+      final controller = TextEditingController(text: thread.title);
+      final confirmed = await showDialog<bool>(
+        context: ctx,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Перейменувати чат'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Нова назва чату...'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Скасувати'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Зберегти'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && controller.text.trim().isNotEmpty) {
+        await onRenameThread?.call(thread.id, controller.text.trim());
+      }
+    }
+
     final sortedThreads = [...chatThreads]
       ..sort((a, b) {
         final aPinned = pinnedThreadIds.contains(a.id);
@@ -1515,7 +1546,32 @@ class _MobileModeDrawer extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               child: Text(t('sidebar_no_chats')),
                             )
-                          else
+                          else ...[
+                            if (currentMode == AppMode.work)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(CupertinoIcons.briefcase_fill, size: 16, color: Theme.of(context).colorScheme.primary),
+                                    const SizedBox(width: 8),
+                                    const Expanded(child: Text('Робочі проекти', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
+                                    TextButton(
+                                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                                      onPressed: () {
+                                        Navigator.of(context).pop();
+                                        context.go('/history');
+                                      },
+                                      child: const Text('Повна історія →', style: TextStyle(fontSize: 11)),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ...unassignedThreads.map(
                               (thread) => _ThreadTile(
                                 thread: thread,
@@ -1525,6 +1581,7 @@ class _MobileModeDrawer extends StatelessWidget {
                                 onTogglePinned: () =>
                                     onTogglePinnedThread(thread.id),
                                 onDelete: () => onDeleteThread(thread.id),
+                                onRename: () => showRenameDialog(context, thread),
                                 onAddToFolder: () => _showAssignFolderSheet(
                                   context: context,
                                   threadId: thread.id,
@@ -1533,6 +1590,7 @@ class _MobileModeDrawer extends StatelessWidget {
                                     onPinThreadToHome(thread.id, thread.title),
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),
@@ -1674,6 +1732,7 @@ class _ThreadTile extends StatelessWidget {
     required this.onDelete,
     required this.onAddToFolder,
     required this.onPinHome,
+    this.onRename,
   });
 
   final ChatThread thread;
@@ -1684,6 +1743,7 @@ class _ThreadTile extends StatelessWidget {
   final Future<void> Function() onDelete;
   final Future<void> Function() onAddToFolder;
   final Future<void> Function() onPinHome;
+  final Future<void> Function()? onRename;
 
   @override
   Widget build(BuildContext context) {
@@ -1743,6 +1803,10 @@ class _ThreadTile extends StatelessWidget {
         trailing: PopupMenuButton<String>(
           iconColor: scheme.onSurfaceVariant,
           onSelected: (value) {
+            if (value == 'rename') {
+              onRename?.call();
+              return;
+            }
             if (value == 'pin') {
               onTogglePinned();
               return;
@@ -1760,6 +1824,7 @@ class _ThreadTile extends StatelessWidget {
             }
           },
           itemBuilder: (_) => [
+            const PopupMenuItem(value: 'rename', child: Text('Перейменувати')),
             PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin')),
             const PopupMenuItem(value: 'folder', child: Text('Add to project')),
             const PopupMenuItem(
@@ -2375,6 +2440,19 @@ class _SidebarModeSwitcher extends StatelessWidget {
               : scheme.onSurfaceVariant,
         ),
       ),
+      (
+        mode: AppMode.learn,
+        label: 'Learn',
+        iconWidget: Icon(
+          currentMode == AppMode.learn
+              ? CupertinoIcons.book_fill
+              : CupertinoIcons.book,
+          size: 16,
+          color: currentMode == AppMode.learn
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
     ];
 
     return Container(
@@ -2445,7 +2523,7 @@ class _CompactModeCycleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const primaryModes = [AppMode.chat, AppMode.code, AppMode.work];
+    const primaryModes = [AppMode.chat, AppMode.work, AppMode.code, AppMode.learn];
     final currentIndex = primaryModes.indexOf(currentMode);
     final active = currentIndex >= 0;
 
@@ -2466,6 +2544,12 @@ class _CompactModeCycleButton extends StatelessWidget {
         case AppMode.work:
           return Icon(
             CupertinoIcons.briefcase_fill,
+            size: 20,
+            color: scheme.primary,
+          );
+        case AppMode.learn:
+          return Icon(
+            CupertinoIcons.book_fill,
             size: 20,
             color: scheme.primary,
           );

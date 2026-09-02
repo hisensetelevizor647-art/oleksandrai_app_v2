@@ -1,531 +1,1144 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/models/ai_model_profile.dart';
+import '../../../shared/models/chat_thread.dart';
+import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/providers/chat_threads_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
+import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
+import '../domain/learn_notebook.dart';
+import '../providers/learn_notebooks_provider.dart';
 import 'learn_summary_widget.dart';
 
-class LearnScreen extends StatefulWidget {
+enum _NotebookTab {
+  resources, // "Ресурси" (renamed from "Файли")
+  chat,      // "Чат"
+  studio,    // "Студія"
+}
+
+class LearnScreen extends ConsumerStatefulWidget {
   const LearnScreen({super.key});
 
   @override
-  State<LearnScreen> createState() => _LearnScreenState();
+  ConsumerState<LearnScreen> createState() => _LearnScreenState();
 }
 
-class _LearnScreenState extends State<LearnScreen> {
-  _LearnTab tab = _LearnTab.chat;
-  List<PlatformFile> files = const [];
-  final imagePicker = ImagePicker();
+class _LearnScreenState extends ConsumerState<LearnScreen> {
+  _NotebookTab currentTab = _NotebookTab.resources;
+  final searchController = TextEditingController();
+  String notebookSearchQuery = '';
 
-  Future<void> _pickFiles() async {
-    final picked = await FilePicker.platform.pickFiles(allowMultiple: true);
-    if (picked == null) {
-      return;
-    }
-    setState(() {
-      files = [...files, ...picked.files];
-    });
+  static const _availableEmojis = [
+    '📚', '🧠', '💻', '🔬', '📐', '💡', '🚀', '🎯',
+    '🧪', '✍️', '📊', '🌍', '🎨', '⚡', '📖', '🏛️',
+    '🧩', '🛠️', '🔍', '📝', '💼', '🎓', '🤖', '🌐',
+  ];
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
   }
 
-  Future<void> _pickSources() async {
-    final scheme = Theme.of(context).colorScheme;
-    final action = await showModalBottomSheet<String>(
+  // ---------------------------------------------------------------------------
+  // Dialogs: Create / Edit Notebook with MANDATORY Emoji Picker
+  // ---------------------------------------------------------------------------
+  Future<void> _showCreateNotebookDialog() async {
+    final titleController = TextEditingController();
+    String selectedEmoji = '';
+    String? selectedCollectionId;
+    final collections = ref.read(learnNotebooksProvider).value?.collections ?? [];
+
+    final result = await showDialog<bool>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: scheme.surface,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(
-              title: Text(
-                'Додати джерело навчання',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final isEmojiSelected = selectedEmoji.isNotEmpty;
+          final isTitleValid = titleController.text.trim().isNotEmpty;
+
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(CupertinoIcons.book_fill, size: 20),
+                SizedBox(width: 8),
+                Text('Новий блокнот', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Назва блокнота:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: titleController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Наприклад: Фізика, React, Історія...',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Text('Іконка-смайлик:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isEmojiSelected ? Colors.green.withValues(alpha: 0.15) : Colors.red.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isEmojiSelected ? 'Обрано: $selectedEmoji' : 'Обов\'язково обрати!',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isEmojiSelected ? Colors.green : Colors.red,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isEmojiSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _availableEmojis.map((emoji) {
+                        final isPicked = selectedEmoji == emoji;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            setDialogState(() => selectedEmoji = emoji);
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: isPicked
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isPicked ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(emoji, style: const TextStyle(fontSize: 22)),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  if (collections.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const Text('Колекція (опціонально):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String?>(
+                      value: selectedCollectionId,
+                      decoration: const InputDecoration(border: OutlineInputBorder()),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Без колекції')),
+                        ...collections.map((c) => DropdownMenuItem(
+                              value: c.id,
+                              child: Text('${c.emoji} ${c.name}'),
+                            )),
+                      ],
+                      onChanged: (v) => setDialogState(() => selectedCollectionId = v),
+                    ),
+                  ],
+                ],
               ),
             ),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.7),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.photo_library_outlined, color: scheme.primary, size: 22),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Скасувати'),
               ),
-              title: const Text('Галерея'),
-              subtitle: const Text('Завантажити зображення з галереї'),
-              onTap: () => Navigator.of(context).pop('gallery'),
-            ),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.7),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.folder_open_outlined, color: scheme.primary, size: 22),
+              FilledButton(
+                onPressed: (isEmojiSelected && isTitleValid)
+                    ? () => Navigator.of(ctx).pop(true)
+                    : null,
+                child: const Text('Створити'),
               ),
-              title: const Text('Файли'),
-              subtitle: const Text('Документи, конспекти та PDF'),
-              onTap: () => Navigator.of(context).pop('files'),
-            ),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.7),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.camera_alt_outlined, color: scheme.primary, size: 22),
-              ),
-              title: const Text('Камера'),
-              subtitle: const Text('Зробити фото сторінки чи зошита'),
-              onTap: () => Navigator.of(context).pop('camera'),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
-    if (action == null) {
-      return;
-    }
-    if (action == 'files') {
-      await _pickFiles();
-      return;
-    }
-    if (action == 'gallery') {
-      await _pickImage(ImageSource.gallery);
-      return;
-    }
-    if (action == 'camera') {
-      final source = await _pickCameraSource();
-      if (source == 'system') {
-        await _pickImage(ImageSource.camera);
-      } else if (source == 'app') {
-        await _openAppCamera();
+
+    if (result == true && selectedEmoji.isNotEmpty && titleController.text.trim().isNotEmpty) {
+      final nb = await ref.read(learnNotebooksProvider.notifier).createNotebook(
+            title: titleController.text.trim(),
+            emoji: selectedEmoji,
+            collectionId: selectedCollectionId,
+          );
+      ref.read(learnNotebooksProvider.notifier).selectNotebook(nb.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Блокнот "${nb.title}" створено!')),
+        );
       }
     }
   }
 
-  Future<String?> _pickCameraSource() {
-    return showModalBottomSheet<String>(
+  Future<void> _showEditNotebookDialog(LearnNotebook notebook) async {
+    final titleController = TextEditingController(text: notebook.title);
+    String selectedEmoji = notebook.emoji;
+    String? selectedCollectionId = notebook.collectionId;
+    final collections = ref.read(learnNotebooksProvider).value?.collections ?? [];
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final isEmojiSelected = selectedEmoji.isNotEmpty;
+          final isTitleValid = titleController.text.trim().isNotEmpty;
+
+          return AlertDialog(
+            title: const Text('Редагувати блокнот'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Назва блокнота:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: titleController,
+                    decoration: const InputDecoration(border: OutlineInputBorder()),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Смайлик-іконка:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _availableEmojis.map((emoji) {
+                      final isPicked = selectedEmoji == emoji;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setDialogState(() => selectedEmoji = emoji),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: isPicked
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isPicked ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Center(child: Text(emoji, style: const TextStyle(fontSize: 20))),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  if (collections.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const Text('Колекція:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String?>(
+                      value: selectedCollectionId,
+                      decoration: const InputDecoration(border: OutlineInputBorder()),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Без колекції')),
+                        ...collections.map((c) => DropdownMenuItem(
+                              value: c.id,
+                              child: Text('${c.emoji} ${c.name}'),
+                            )),
+                      ],
+                      onChanged: (v) => setDialogState(() => selectedCollectionId = v),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Скасувати'),
+              ),
+              FilledButton(
+                onPressed: (isEmojiSelected && isTitleValid)
+                    ? () => Navigator.of(ctx).pop(true)
+                    : null,
+                child: const Text('Зберегти'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (result == true && titleController.text.trim().isNotEmpty) {
+      await ref.read(learnNotebooksProvider.notifier).updateNotebook(
+            id: notebook.id,
+            title: titleController.text.trim(),
+            emoji: selectedEmoji,
+            collectionId: selectedCollectionId,
+            clearCollection: selectedCollectionId == null,
+          );
+    }
+  }
+
+  Future<void> _showCreateCollectionDialog() async {
+    final nameController = TextEditingController();
+    String emoji = '📁';
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Нова колекція блокнотів'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'Наприклад: Навчання, Робота, Проекти',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Скасувати')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Створити')),
+        ],
+      ),
+    );
+
+    if (result == true && nameController.text.trim().isNotEmpty) {
+      await ref.read(learnNotebooksProvider.notifier).createCollection(nameController.text.trim(), emoji: emoji);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Resource Pickers (Files, Chats from History, Link Analysis, Smart PDF)
+  // ---------------------------------------------------------------------------
+  Future<void> _showAddResourceSheet(LearnNotebook notebook) async {
+    final scheme = Theme.of(context).colorScheme;
+
+    final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
+      backgroundColor: scheme.surface,
+      builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Camera source')),
-            ListTile(
-              leading: const Icon(CupertinoIcons.camera),
-              title: const Text('System camera'),
-              onTap: () => Navigator.of(context).pop('system'),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Text(
+                'Додати ресурс до блокнота',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+              ),
             ),
             ListTile(
-              leading: const Icon(Icons.center_focus_strong_rounded),
-              title: const Text('App camera'),
-              onTap: () => Navigator.of(context).pop('app'),
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
+                child: Icon(Icons.folder_open_outlined, color: scheme.primary, size: 22),
+              ),
+              title: const Text('📁 Файли та документи'),
+              subtitle: const Text('PDF, TXT, MD, конспекти'),
+              onTap: () => Navigator.of(ctx).pop('files'),
+            ),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.18), shape: BoxShape.circle),
+                child: const Icon(CupertinoIcons.chat_bubble_2_fill, color: Colors.green, size: 22),
+              ),
+              title: const Text('💬 Чати з історії як контекст'),
+              subtitle: const Text('Підключити збережені розмови або сесії ворку'),
+              onTap: () => Navigator.of(ctx).pop('chat_history'),
+            ),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.18), shape: BoxShape.circle),
+                child: const Icon(Icons.link_rounded, color: Colors.blue, size: 22),
+              ),
+              title: const Text('🔗 Аналіз посилання'),
+              subtitle: const Text('Отримати вижимку та тези з веб-сторінки'),
+              onTap: () => Navigator.of(ctx).pop('link'),
+            ),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.18), shape: BoxShape.circle),
+                child: const Icon(Icons.description_outlined, color: Colors.orange, size: 22),
+              ),
+              title: const Text('📑 Розумний аналіз файлів та PDF'),
+              subtitle: const Text('Витягти TL;DR, 5 головних тез та висновки'),
+              onTap: () => Navigator.of(ctx).pop('smart_doc'),
+            ),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: scheme.tertiaryContainer, shape: BoxShape.circle),
+                child: Icon(Icons.camera_alt_outlined, color: scheme.onTertiaryContainer, size: 22),
+              ),
+              title: const Text('📷 Камера / Галерея'),
+              subtitle: const Text('Фото сторінки книги або дошки'),
+              onTap: () => Navigator.of(ctx).pop('camera'),
             ),
           ],
         ),
       ),
     );
+
+    if (action == null) return;
+
+    if (action == 'files') {
+      await _pickDocumentFile(notebook);
+    } else if (action == 'chat_history') {
+      await _pickChatFromHistory(notebook);
+    } else if (action == 'link') {
+      await _addLinkResource(notebook);
+    } else if (action == 'smart_doc') {
+      await _addSmartDocAnalysisResource(notebook);
+    } else if (action == 'camera') {
+      await _pickCameraResource(notebook);
+    }
   }
 
-  Future<void> _openAppCamera() async {
-    var useFrontCamera = false;
-    final capture = await showModalBottomSheet<bool>(
+  Future<void> _pickDocumentFile(LearnNotebook notebook) async {
+    final picked = await FilePicker.platform.pickFiles(
+      allowMultiple: false,
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'txt', 'md', 'doc', 'docx', 'json'],
+    );
+    if (picked == null || picked.files.isEmpty) return;
+
+    final file = picked.files.first;
+    String content = 'Документ: ${file.name}';
+    if (file.path != null) {
+      try {
+        final f = File(file.path!);
+        if (file.extension == 'txt' || file.extension == 'md') {
+          content = await f.readAsString();
+        }
+      } catch (_) {}
+    }
+
+    await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+          notebookId: notebook.id,
+          title: file.name,
+          type: LearnResourceType.file,
+          content: content,
+          fileName: file.name,
+          fileSize: file.size,
+        );
+  }
+
+  Future<void> _pickChatFromHistory(LearnNotebook notebook) async {
+    final chatThreads = ref.read(chatThreadsProvider).value?.threads ?? [];
+    final workThreads = ref.read(workThreadsProvider).value?.threads ?? [];
+    final allThreads = [...chatThreads, ...workThreads];
+
+    if (allThreads.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('В історії ще немає збережених чатів')),
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<ChatThread>(
       context: context,
-      isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) => FractionallySizedBox(
-            heightFactor: .5,
-            child: SafeArea(
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                'Оберіть розмову для додавання в блокнот',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+            ),
+            ...allThreads.map((t) => ListTile(
+                  leading: const Icon(CupertinoIcons.chat_bubble_fill, color: Colors.blue),
+                  title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    t.preview.isEmpty ? 'Без повідомлень' : t.preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(t),
+                )),
+          ],
+        ),
+      ),
+    );
+
+    if (selected != null) {
+      final transcript = selected.messages
+          .map((m) => '${m.role.toUpperCase()}: ${m.content}')
+          .join('\n\n');
+      await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+            notebookId: notebook.id,
+            title: 'Розмова: ${selected.title}',
+            type: LearnResourceType.chatContext,
+            content: transcript.isEmpty ? selected.preview : transcript,
+            chatThreadId: selected.id,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Чат "${selected.title}" додано як ресурс!')),
+        );
+      }
+    }
+  }
+
+  Future<void> _addLinkResource(LearnNotebook notebook) async {
+    final controller = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Аналіз веб-посилання'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'https://example.com/article',
+            labelText: 'URL сторінки',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Скасувати')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(controller.text.trim()), child: const Text('Аналізувати')),
+        ],
+      ),
+    );
+
+    if (url != null && url.isNotEmpty) {
+      final client = ref.read(aiProviderClientProvider);
+      final prompt = 'Проаналізуй дане посилання та підготуй стислий навчальний конспект і тези: $url';
+      try {
+        final profile = ref.read(modelProfilesProvider).first;
+        final response = await client.sendChat(
+          history: const [],
+          prompt: prompt,
+          profile: profile,
+        );
+        await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+              notebookId: notebook.id,
+              title: 'Посилання: $url',
+              type: LearnResourceType.link,
+              content: response,
+              sourceUrl: url,
+            );
+      } catch (e) {
+        await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+              notebookId: notebook.id,
+              title: 'Посилання: $url',
+              type: LearnResourceType.link,
+              content: 'URL: $url\n\n(Потрібне інтернет-з\'єднання для витягу тез)',
+              sourceUrl: url,
+            );
+      }
+    }
+  }
+
+  Future<void> _addSmartDocAnalysisResource(LearnNotebook notebook) async {
+    final picked = await FilePicker.platform.pickFiles(
+      allowMultiple: false,
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'docx', 'txt', 'md'],
+    );
+    if (picked == null || picked.files.isEmpty) return;
+
+    final file = picked.files.first;
+    final loadingSnackBar = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Аналіз файлу "${file.name}"...')),
+    );
+
+    try {
+      final client = ref.read(aiProviderClientProvider);
+      final profile = ref.read(modelProfilesProvider).first;
+      final prompt =
+          'Виконай розумний аналіз документа "${file.name}": '
+          '1. Короткий зміст (TL;DR)\n'
+          '2. 5 ключових тез\n'
+          '3. Практичні висновки та поради\n'
+          '4. Виділені блоки коду чи формули (якщо є).';
+
+      final analysis = await client.sendChat(
+        history: const [],
+        prompt: prompt,
+        profile: profile,
+      );
+
+      loadingSnackBar.close();
+      await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+            notebookId: notebook.id,
+            title: 'Аналіз: ${file.name}',
+            type: LearnResourceType.docAnalysis,
+            content: analysis,
+            fileName: file.name,
+            fileSize: file.size,
+          );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Розумний аналіз "${file.name}" збережено в ресурсах')),
+        );
+      }
+    } catch (e) {
+      loadingSnackBar.close();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Помилка аналізу: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _pickCameraResource(LearnNotebook notebook) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.camera);
+    if (picked == null) return;
+
+    await ref.read(learnNotebooksProvider.notifier).addResourceToNotebook(
+          notebookId: notebook.id,
+          title: 'Фото: ${DateTime.now().toLocal().toString().split('.')[0]}',
+          type: LearnResourceType.file,
+          content: 'Зображення конспекту збережено: ${picked.path}',
+          fileName: picked.name,
+        );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build Methods: Hub vs Notebook Workspace
+  // ---------------------------------------------------------------------------
+  @override
+  Widget build(BuildContext context) {
+    final notebooksState = ref.watch(learnNotebooksProvider).value;
+    final activeNotebook = notebooksState?.activeNotebook;
+
+    if (activeNotebook == null) {
+      return _buildNotebooksHub(notebooksState);
+    }
+    return _buildNotebookWorkspace(activeNotebook);
+  }
+
+  Widget _buildNotebooksHub(LearnNotebooksState? state) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final notebooks = (state?.filteredNotebooks ?? []).where((nb) {
+      if (notebookSearchQuery.isEmpty) return true;
+      return nb.title.toLowerCase().contains(notebookSearchQuery.toLowerCase());
+    }).toList();
+
+    final collections = state?.collections ?? [];
+    final selectedCollectionId = state?.selectedCollectionId;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Блокноти', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            tooltip: 'Створити колекцію',
+            icon: const Icon(CupertinoIcons.folder_badge_plus),
+            onPressed: _showCreateCollectionDialog,
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Banner
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  scheme.primary.withValues(alpha: isDark ? 0.25 : 0.12),
+                  scheme.tertiary.withValues(alpha: isDark ? 0.2 : 0.08),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              children: [
+                const Text('📚', style: TextStyle(fontSize: 34)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Learn Studio & Блокноти',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Створюйте блокноти, додавайте ресурси (файли, чати як контекст, посилання, PDF) та навчайтесь з ШІ.',
+                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Search and New Notebook Row
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Пошук блокнотів...',
+                    prefixIcon: const Icon(CupertinoIcons.search, size: 18),
+                    isDense: true,
+                    filled: true,
+                    fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => notebookSearchQuery = v.trim()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: _showCreateNotebookDialog,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Створити'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Collections horizontal filter
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Всі блокноти'),
+                  selected: selectedCollectionId == null,
+                  onSelected: (_) {
+                    ref.read(learnNotebooksProvider.notifier).filterByCollection(null);
+                  },
+                ),
+                const SizedBox(width: 8),
+                ...collections.map((c) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text('${c.emoji} ${c.name}'),
+                        selected: selectedCollectionId == c.id,
+                        onSelected: (_) {
+                          ref.read(learnNotebooksProvider.notifier).filterByCollection(
+                                selectedCollectionId == c.id ? null : c.id,
+                              );
+                        },
+                      ),
+                    )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Notebooks list
+          if (notebooks.isEmpty)
+            Center(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Column(
                   children: [
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            useFrontCamera
-                                ? Icons.photo_camera_front_rounded
-                                : Icons.center_focus_strong_rounded,
-                            size: 48,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        IconButton.filledTonal(
-                          tooltip: 'Flip camera',
-                          onPressed: () => setSheetState(
-                            () => useFrontCamera = !useFrontCamera,
-                          ),
-                          icon: const Icon(Icons.flip_camera_android_rounded),
-                        ),
-                        const Spacer(),
-                        IconButton.filled(
-                          tooltip: 'Take photo',
-                          iconSize: 30,
-                          onPressed: () => Navigator.of(context).pop(true),
-                          icon: const Icon(CupertinoIcons.circle),
-                        ),
-                        const Spacer(),
-                        const SizedBox(width: 48),
-                      ],
+                    const Text('📖', style: TextStyle(fontSize: 48)),
+                    const SizedBox(height: 12),
+                    const Text('Блокнотів ще немає', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 4),
+                    const Text('Натисніть "Створити", оберіть назву та обов\'язковий смайлик!'),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _showCreateNotebookDialog,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Новий блокнот'),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-        );
-      },
-    );
-    if (capture == true) {
-      await _pickImage(
-        ImageSource.camera,
-        cameraDevice: useFrontCamera ? CameraDevice.front : CameraDevice.rear,
-      );
-    }
-  }
-
-  Future<void> _pickImage(
-    ImageSource source, {
-    CameraDevice cameraDevice = CameraDevice.rear,
-  }) async {
-    final picked = await imagePicker.pickImage(
-      source: source,
-      preferredCameraDevice: cameraDevice,
-    );
-    if (picked == null) {
-      return;
-    }
-    final bytes = await picked.readAsBytes();
-    final file = PlatformFile(
-      name: picked.name,
-      path: File(picked.path).path,
-      size: bytes.length,
-      bytes: bytes,
-    );
-    setState(() {
-      files = [...files, file];
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: switch (tab) {
-        _LearnTab.files => _FilesTab(files: files, onPickFiles: _pickSources),
-        _LearnTab.chat => AiConversationScreen(
-          title: 'Learn',
-          storeProvider: learnMessageStoreProvider,
-          systemPrompt:
-              'You are OleksandrAi Learn mode. Teach, summarize, and quiz the user based on study context.',
-          emptyHint:
-              'Paste material and ask for explanations, summaries, and quiz cards.',
-        ),
-        _LearnTab.studio => _StudioTab(
-          files: files,
-          onOpenTestStudio: () => context.go('/alexander'),
-          onVoiceSummary: _onVoiceSummary,
-          onPickFiles: _pickSources,
-        ),
-      },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab.index,
-        onDestinationSelected: (index) {
-          setState(() => tab = _LearnTab.values[index]);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            selectedIcon: Icon(Icons.folder_rounded),
-            label: 'Файли',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: Icon(Icons.chat_bubble_rounded),
-            label: 'Чат',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.science_outlined),
-            selectedIcon: Icon(Icons.science_rounded),
-            label: 'Студія',
-          ),
+            )
+          else
+            ...notebooks.map((nb) {
+              return Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 10),
+                color: scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  leading: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(
+                      child: Text(nb.emoji, style: const TextStyle(fontSize: 26)),
+                    ),
+                  ),
+                  title: Text(
+                    nb.title,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  subtitle: Text(
+                    '${nb.resources.length} ресурсів • оновлено ${nb.updatedAt.day}.${nb.updatedAt.month}',
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (val) {
+                      if (val == 'edit') _showEditNotebookDialog(nb);
+                      if (val == 'delete') {
+                        ref.read(learnNotebooksProvider.notifier).deleteNotebook(nb.id);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'edit', child: Text('Редагувати')),
+                      const PopupMenuItem(value: 'delete', child: Text('Видалити', style: TextStyle(color: Colors.red))),
+                    ],
+                  ),
+                  onTap: () {
+                    ref.read(learnNotebooksProvider.notifier).selectNotebook(nb.id);
+                  },
+                ),
+              );
+            }),
         ],
       ),
     );
   }
 
-  void _onVoiceSummary() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Голосове зведення скоро буде доступне')),
-    );
-  }
-}
-
-enum _LearnTab { files, chat, studio }
-
-class _FilesTab extends StatelessWidget {
-  const _FilesTab({required this.files, required this.onPickFiles});
-
-  final List<PlatformFile> files;
-  final Future<void> Function() onPickFiles;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildNotebookWorkspace(LearnNotebook notebook) {
     final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          elevation: 0,
-          color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Назад до блокнотів',
+          icon: const Icon(CupertinoIcons.arrow_left),
+          onPressed: () {
+            ref.read(learnNotebooksProvider.notifier).selectNotebook(null);
+          },
+        ),
+        title: Row(
+          children: [
+            Text(notebook.emoji, style: const TextStyle(fontSize: 22)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                notebook.title,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Редагувати блокнот',
+            icon: const Icon(CupertinoIcons.pencil),
+            onPressed: () => _showEditNotebookDialog(notebook),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3))),
+            ),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.folder_rounded, color: scheme.primary, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Матеріали для навчання',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          Text(
-                            '${files.length} підключених матеріалів',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                FilledButton.tonalIcon(
-                  onPressed: onPickFiles,
-                  icon: const Icon(Icons.upload_file_rounded),
-                  label: const Text('Додати матеріали'),
-                ),
-                const SizedBox(height: 12),
-                if (files.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Файли ще не вибрані. Додайте конспекти, фото або документи для аналізу штучним інтелектом.',
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  )
-                else
-                  ...files.map(
-                    (file) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.description_rounded, color: scheme.primary),
-                      title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${(file.size / 1024).toStringAsFixed(1)} KB'),
-                    ),
-                  ),
+                _buildTabButton(_NotebookTab.resources, 'Ресурси (${notebook.resources.length})', CupertinoIcons.doc_fill),
+                _buildTabButton(_NotebookTab.chat, 'Чат', CupertinoIcons.chat_bubble_fill),
+                _buildTabButton(_NotebookTab.studio, 'Студія', CupertinoIcons.sparkles),
               ],
             ),
           ),
         ),
-      ],
+      ),
+      body: switch (currentTab) {
+        _NotebookTab.resources => _buildResourcesTab(notebook),
+        _NotebookTab.chat => _buildNotebookChatTab(notebook),
+        _NotebookTab.studio => _buildStudioTab(notebook),
+      },
     );
   }
-}
 
-class _StudioTab extends StatelessWidget {
-  const _StudioTab({
-    required this.files,
-    required this.onOpenTestStudio,
-    required this.onVoiceSummary,
-    required this.onPickFiles,
-  });
-
-  final List<PlatformFile> files;
-  final VoidCallback onOpenTestStudio;
-  final VoidCallback onVoiceSummary;
-  final VoidCallback onPickFiles;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildTabButton(_NotebookTab tab, String label, IconData icon) {
+    final active = currentTab == tab;
     final scheme = Theme.of(context).colorScheme;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => currentTab = tab),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active ? scheme.primary : Colors.transparent,
+                width: 2.5,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: active ? scheme.primary : scheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                  color: active ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 1: Ресурси (Resources)
+  // ---------------------------------------------------------------------------
+  Widget _buildResourcesTab(LearnNotebook notebook) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showAddResourceSheet(notebook),
+        icon: const Icon(Icons.add),
+        label: const Text('Додати ресурс'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          Row(
+            children: [
+              Text(
+                'Підключені ресурси (${notebook.resources.length})',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => _showAddResourceSheet(notebook),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Додати'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (notebook.resources.isEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Column(
+                  children: [
+                    const Icon(CupertinoIcons.tray, size: 48, color: Colors.grey),
+                    const SizedBox(height: 12),
+                    const Text('Ресурсів ще немає', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Додайте файли, чати з історії, веб-посилання або запустіть розумний аналіз PDF.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => _showAddResourceSheet(notebook),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Додати перший ресурс'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...notebook.resources.map((res) {
+              final (icon, color, label) = switch (res.type) {
+                LearnResourceType.file => (Icons.description_outlined, Colors.blue, 'Файл'),
+                LearnResourceType.chatContext => (CupertinoIcons.chat_bubble_2_fill, Colors.green, 'Контекст чату'),
+                LearnResourceType.link => (Icons.link_rounded, Colors.purple, 'Посилання'),
+                LearnResourceType.docAnalysis => (Icons.analytics_outlined, Colors.orange, 'Аналіз PDF'),
+              };
+
+              return Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 8),
+                color: scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                ),
+                child: ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: color, size: 20),
+                  ),
+                  title: Text(res.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  subtitle: Text(
+                    '$label • ${res.content.length} символів',
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(CupertinoIcons.trash, size: 18, color: Colors.redAccent),
+                    onPressed: () {
+                      ref.read(learnNotebooksProvider.notifier).removeResourceFromNotebook(
+                            notebookId: notebook.id,
+                            resourceId: res.id,
+                          );
+                    },
+                  ),
+                  onTap: () {
+                    // Show resource preview
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (ctx) => DraggableScrollableSheet(
+                        expand: false,
+                        initialChildSize: 0.75,
+                        builder: (ctx, scroll) => Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: ListView(
+                            controller: scroll,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(icon, color: color),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(res.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                                  ),
+                                ],
+                              ),
+                              const Divider(),
+                              SelectableText(res.content, style: const TextStyle(fontSize: 14, height: 1.5)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 2: Чат (Notebook Chat grounded in resources)
+  // ---------------------------------------------------------------------------
+  Widget _buildNotebookChatTab(LearnNotebook notebook) {
+    final resourceContext = notebook.resources
+        .map((r) => '--- ДЖЕРЕЛО: ${r.title} (${r.type.name}) ---\n${r.content}')
+        .join('\n\n');
+
+    final systemPrompt =
+        'You are an expert tutor for the notebook "${notebook.title}". '
+        'Ground your explanations and responses in the following notebook resources:\n\n'
+        '$resourceContext\n\n'
+        'Help the user learn, prepare for exams, explain difficult concepts step-by-step, and generate helpful examples.';
+
+    return AiConversationScreen(
+      title: '${notebook.emoji} ${notebook.title}',
+      storeProvider: learnMessageStoreProvider,
+      systemPrompt: systemPrompt,
+      emptyHint: 'Запитуйте будь-що за матеріалами блокнота "${notebook.title}"',
+      enableTemporaryChat: false,
+      enableLearnShortcut: false,
+      allowImageGenerationInChat: false,
+      customGreeting: 'Привіт! Я підготував матеріали блокнота "${notebook.title}". Що саме розберемо сьогодні?',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3: Студія (Studio)
+  // ---------------------------------------------------------------------------
+  Widget _buildStudioTab(LearnNotebook notebook) {
+    final topics = notebook.resources.map((r) {
+      return LearnTopic(
+        title: r.title,
+        status: 'Готово',
+        details: r.content.length > 120 ? '${r.content.substring(0, 120)}...' : r.content,
+      );
+    }).toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 1. Studio Tools Card
-        Card(
-          elevation: 0,
-          color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.science_rounded, color: scheme.primary, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Студія навчання',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Створюйте інтерактивні тести та квізи на основі доданих навчальних матеріалів.',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: onOpenTestStudio,
-                  icon: const Icon(Icons.quiz_rounded),
-                  label: const Text('Створити тести за матеріалами'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // 2. Summary Section
-        Card(
-          elevation: 0,
-          color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: scheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.insights_rounded, color: scheme.tertiary, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Зведення та аналіз',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          Text(
-                            files.isEmpty ? 'Немає підключених матеріалів' : 'Підключено: ${files.length} файлів',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (files.isEmpty) ...[
-                  Text(
-                    'Підключіть файли чи конспекти у вкладці «Файли», щоб отримати персональне аналітичне зведення та ключові тези.',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+        LearnSummaryWidget(
+          title: 'Студія блокнота: ${notebook.title}',
+          topics: topics.isEmpty
+              ? [
+                  const LearnTopic(
+                    title: 'Порожній блокнот',
+                    status: 'Очікує ресурсів',
+                    details: 'Додайте ресурси у вкладці "Ресурси", щоб сформувати аналіз та тести.',
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: onPickFiles,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Додати матеріали'),
-                  ),
-                ] else ...[
-                  Text(
-                    'Зведення за підключеними матеріалами:',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface),
-                  ),
-                  const SizedBox(height: 8),
-                  ...files.take(5).map(
-                    (file) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Icon(Icons.check_circle_outline_rounded, size: 18, color: scheme.primary),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              file.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton.tonalIcon(
-                    onPressed: onVoiceSummary,
-                    icon: const Icon(Icons.volume_up_rounded),
-                    label: const Text('Голосове зведення'),
-                  ),
-                ],
-              ],
-            ),
-          ),
+                ]
+              : topics,
+          progress: topics.isEmpty ? 0.0 : 0.85,
+          onVoiceSummary: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Генерація голосового зведення матеріалів...')),
+            );
+          },
         ),
       ],
     );

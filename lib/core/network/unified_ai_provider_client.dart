@@ -341,7 +341,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
       'pro-4': <String>['fast-4', 'thinking-4', 'jules-4', 'design-1-3', 'pro-3'],
       'fast-4': <String>['pro-4', 'thinking-4', 'fast-3'],
       'thinking-4': <String>['pro-4', 'fast-4', 'ultra-4', 'thinking-3'],
-      'jules-4': <String>['pro-4', 'fast-4', 'jules'],
+      'jules-4': <String>['ultra-4', 'pro-4', 'fast-4', 'jules'],
       'design-1-3': <String>['pro-4', 'fast-4', 'design-1-2'],
       'pro-3': <String>['fast-3', 'thinking-3', 'ultra-3'],
       'fast-3': <String>['pro-3', 'thinking-3'],
@@ -375,12 +375,12 @@ class UnifiedAiProviderClient implements AiProviderClient {
       throw Exception('Gemini API key is empty');
     }
 
+    final base = _endpointOrFallback(
+      'geminiBase',
+      'https://generativelanguage.googleapis.com/v1beta/models',
+    );
     var endpoint = getEndpoint('geminiGenerateContent');
     if (endpoint.isEmpty) {
-      final base = _endpointOrFallback(
-        'geminiBase',
-        'https://generativelanguage.googleapis.com/v1beta/models',
-      );
       endpoint = '$base/$modelName:generateContent?key=$key';
     } else {
       endpoint = endpoint
@@ -399,33 +399,97 @@ class UnifiedAiProviderClient implements AiProviderClient {
       };
     }
 
-    final response = await httpClient.postJson(
-      endpoint,
-      headers: const {},
-      cancelToken: cancelToken,
-      body: {
-        if (systemPrompt != null && systemPrompt.isNotEmpty)
-          'systemInstruction': {
-            'parts': [
-              {'text': systemPrompt},
+    final isAgentModel = modelName == 'antigravity-preview-05-2026';
+    final effectiveSystemPrompt = isAgentModel
+        ? ((systemPrompt ?? '') +
+            '\n\nSTRICT INSTRUCTION: Act as an autonomous agent. Do NOT use first-person pronouns (no "I", "me", "my", "я", "мене", "мій"). Provide direct execution results, structured scorecard tables, prioritized fixes, and exact code.')
+            .trim()
+        : systemPrompt;
+
+    dynamic response;
+    try {
+      response = await httpClient.postJson(
+        endpoint,
+        headers: const {},
+        cancelToken: cancelToken,
+        body: {
+          if (effectiveSystemPrompt != null && effectiveSystemPrompt.isNotEmpty)
+            'systemInstruction': {
+              'parts': [
+                {'text': effectiveSystemPrompt},
+              ],
+            },
+          'contents': [
+            {
+              'parts': [
+                {'text': prompt},
+              ],
+            },
+          ],
+          'generationConfig': generationConfig,
+        },
+      );
+    } catch (e) {
+      if (isAgentModel) {
+        final fallbackEndpoint = base + '/gemini-3.7-flash:generateContent?key=$key';
+        response = await httpClient.postJson(
+          fallbackEndpoint,
+          headers: const {},
+          cancelToken: cancelToken,
+          body: {
+            if (effectiveSystemPrompt != null && effectiveSystemPrompt.isNotEmpty)
+              'systemInstruction': {
+                'parts': [
+                  {'text': effectiveSystemPrompt},
+                ],
+              },
+            'contents': [
+              {
+                'parts': [
+                  {'text': prompt},
+                ],
+              },
             ],
+            'generationConfig': generationConfig,
           },
-        'contents': [
-          {
-            'parts': [
-              {'text': prompt},
-            ],
-          },
-        ],
-        'generationConfig': generationConfig,
-      },
-    );
+        );
+      } else {
+        rethrow;
+      }
+    }
 
     if ((response.statusCode ?? 500) < 200 ||
         (response.statusCode ?? 500) >= 300) {
-      throw Exception(
-        'Gemini failed (${response.statusCode}): ${_stringData(response.data)}',
-      );
+      if (isAgentModel) {
+        final fallbackEndpoint = base + '/gemini-3.7-flash:generateContent?key=$key';
+        response = await httpClient.postJson(
+          fallbackEndpoint,
+          headers: const {},
+          cancelToken: cancelToken,
+          body: {
+            if (effectiveSystemPrompt != null && effectiveSystemPrompt.isNotEmpty)
+              'systemInstruction': {
+                'parts': [
+                  {'text': effectiveSystemPrompt},
+                ],
+              },
+            'contents': [
+              {
+                'parts': [
+                  {'text': prompt},
+                ],
+              },
+            ],
+            'generationConfig': generationConfig,
+          },
+        );
+      }
+      if ((response.statusCode ?? 500) < 200 ||
+          (response.statusCode ?? 500) >= 300) {
+        throw Exception(
+          'Gemini failed (${response.statusCode}): ${_stringData(response.data)}',
+        );
+      }
     }
 
     final decoded = _map(response.data);
@@ -439,7 +503,13 @@ class UnifiedAiProviderClient implements AiProviderClient {
           if (parts is List && parts.isNotEmpty) {
             final part = parts.first;
             if (part is Map<String, dynamic>) {
-              return (part['text'] ?? '').toString();
+              final rawText = (part['text'] ?? '').toString();
+              if (isAgentModel) {
+                return rawText
+                    .replaceAll(RegExp(r'\b[Яя]\s+(?:вважаю|думаю|зробив|проаналізував|написав|підготував|можу)\s+'), '')
+                    .replaceAll(RegExp(r'^(?:Я|I)\s+'), '');
+              }
+              return rawText;
             }
           }
         }
