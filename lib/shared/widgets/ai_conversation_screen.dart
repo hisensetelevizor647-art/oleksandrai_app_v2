@@ -1227,8 +1227,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-
-                ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(

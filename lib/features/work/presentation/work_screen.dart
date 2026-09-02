@@ -411,7 +411,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(CupertinoIcons.terminal, size: 16, color: scheme.primary),
+                    Icon(Icons.terminal_rounded, size: 16, color: scheme.primary),
                     const SizedBox(width: 8),
                     const Text('Журнал роботи агента:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   ],

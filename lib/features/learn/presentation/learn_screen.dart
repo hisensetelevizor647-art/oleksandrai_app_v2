@@ -809,7 +809,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 color: scheme.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                  side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
                 ),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -1018,7 +1018,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 color: scheme.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                  side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
                 ),
                 child: ListTile(
                   leading: Container(
@@ -1113,9 +1113,9 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   Widget _buildStudioTab(LearnNotebook notebook) {
     final topics = notebook.resources.map((r) {
       return LearnTopic(
-        title: r.title,
-        status: 'Готово',
-        details: r.content.length > 120 ? '${r.content.substring(0, 120)}...' : r.content,
+        name: r.title,
+        progress: 1.0,
+        description: r.content.length > 120 ? '${r.content.substring(0, 120)}...' : r.content,
       );
     }).toList();
 
@@ -1126,10 +1126,10 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           title: 'Студія блокнота: ${notebook.title}',
           topics: topics.isEmpty
               ? [
-                  const LearnTopic(
-                    title: 'Порожній блокнот',
-                    status: 'Очікує ресурсів',
-                    details: 'Додайте ресурси у вкладці "Ресурси", щоб сформувати аналіз та тести.',
+                  LearnTopic(
+                    name: 'Порожній блокнот',
+                    progress: 0.0,
+                    description: 'Додайте ресурси у вкладці "Ресурси", щоб сформувати аналіз та тести.',
                   ),
                 ]
               : topics,
