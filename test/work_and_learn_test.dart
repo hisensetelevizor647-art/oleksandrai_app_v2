@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oleksandrai_app_v2/core/parity/web_parity_manifest.dart';
 import 'package:oleksandrai_app_v2/core/routing/mode_router.dart';
 import 'package:oleksandrai_app_v2/core/utils/canvas_exporter.dart';
+import 'package:oleksandrai_app_v2/core/utils/chat_title_helper.dart';
 import 'package:oleksandrai_app_v2/features/learn/domain/learn_notebook.dart';
 
 void main() {
@@ -75,6 +76,27 @@ And here is html:
       expect(revived.resources.length, 1);
       expect(revived.resources.first.title, 'Quantum Computing Notes');
       expect(revived.resources.first.type, LearnResourceType.file);
+    });
+  });
+
+  group('ChatTitleHelper Tests', () {
+    test('cleans conversational greetings and derives concise smart title in Ukrainian', () {
+      final title1 = ChatTitleHelper.deriveSmartTitle('Привіт, допоможи мені створити алгоритм сортування масиву');
+      expect(title1, 'Створити алгоритм сортування масиву');
+
+      final title2 = ChatTitleHelper.deriveSmartTitle('Добрий день! Розкажи про чорні діри та горизонт подій');
+      expect(title2, 'Чорні діри та горизонт подій');
+
+      final title3 = ChatTitleHelper.deriveSmartTitle('Будь ласка, напиши простий веб-сервер на Go');
+      expect(title3, 'Простий веб-сервер на Go');
+    });
+
+    test('cleans conversational greetings in English and handles fallback', () {
+      final title1 = ChatTitleHelper.deriveSmartTitle('Hello, can you help me build a Flutter app');
+      expect(title1, 'Build a Flutter app');
+
+      final title2 = ChatTitleHelper.deriveSmartTitle('   ');
+      expect(title2, 'Новий чат');
     });
   });
 }

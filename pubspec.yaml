@@ -1,7 +1,7 @@
 name: oleksandrai_app_v2
 description: "OleksandrAi Android application v2 with web parity runtime."
 publish_to: "none"
-version: 1.2.3+26051405
+version: 1.2.4+26051406
 
 environment:
   sdk: ^3.10.8

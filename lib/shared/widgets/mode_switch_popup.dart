@@ -1,14 +1,11 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/enums/app_mode.dart';
-import '../../core/models/ai_model_profile.dart';
-import '../providers/app_bootstrap_provider.dart';
 
-class ModeSwitchPopup extends ConsumerWidget {
+class ModeSwitchPopup extends StatelessWidget {
   const ModeSwitchPopup({
     super.key,
     required this.currentMode,
@@ -17,314 +14,231 @@ class ModeSwitchPopup extends ConsumerWidget {
   final AppMode currentMode;
 
   static Future<void> show(BuildContext context, {required AppMode currentMode}) {
-    return showModalBottomSheet<void>(
+    final topPadding = MediaQuery.paddingOf(context).top + kToolbarHeight + 4;
+
+    return showGeneralDialog<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => ModeSwitchPopup(currentMode: currentMode),
+      barrierDismissible: true,
+      barrierLabel: 'Закрити вибір режиму',
+      barrierColor: Colors.black.withValues(alpha: 0.32),
+      transitionDuration: const Duration(milliseconds: 220),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Stack(
+          children: [
+            Positioned(
+              top: topPadding,
+              left: 18,
+              right: 18,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: ModeSwitchPopup(currentMode: currentMode),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    // Exact order requested by user:
+    // 1. Chat
+    // 2. Work
+    // 3. Code
+    // 4. Learn
     final primaryModes = [
       (
         mode: AppMode.chat,
         title: 'Чат',
-        subtitle: 'Миттєві відповіді, запитання, веб-пошук',
-        icon: CupertinoIcons.sparkles,
-        selectedIcon: CupertinoIcons.sparkles,
+        subtitle: 'ШІ-асистент та генерація відповідей',
+        icon: CupertinoIcons.chat_bubble_2_fill,
         accentColor: const Color(0xFF3B82F6),
       ),
       (
         mode: AppMode.work,
         title: 'Ворк',
-        subtitle: 'Робочий асистент, Агент 4.0 та Канвас',
-        icon: CupertinoIcons.briefcase,
-        selectedIcon: CupertinoIcons.briefcase_fill,
+        subtitle: 'Агент 4.0, канвас та робочі проекти',
+        icon: CupertinoIcons.briefcase_fill,
         accentColor: const Color(0xFF10B981),
       ),
       (
         mode: AppMode.code,
         title: 'Код',
-        subtitle: 'Студія кодингу, прев\'ю та виконання',
+        subtitle: 'Студія кодингу та скрипти',
         icon: CupertinoIcons.chevron_left_slash_chevron_right,
-        selectedIcon: CupertinoIcons.chevron_left_slash_chevron_right,
         accentColor: const Color(0xFF8B5CF6),
       ),
       (
         mode: AppMode.learn,
-        title: 'Learn Studio',
-        subtitle: 'Блокноти, ресурси, тести та аналіз PDF',
-        icon: CupertinoIcons.book,
-        selectedIcon: CupertinoIcons.book_fill,
+        title: 'Learn',
+        subtitle: 'Блокноти, ресурси, тести та аналітика',
+        icon: CupertinoIcons.book_fill,
         accentColor: const Color(0xFFF59E0B),
       ),
     ];
 
-    final selectedModelId = ref.watch(selectedModelProvider);
-    final profiles = ref.watch(modelProfilesProvider);
-    final currentProfile = AiModelProfile.byId(selectedModelId, profiles: profiles);
-
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.circular(24),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
         child: Container(
           decoration: BoxDecoration(
             color: isDark
-                ? scheme.surface.withValues(alpha: 0.92)
-                : scheme.surface.withValues(alpha: 0.95),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                ? scheme.surface.withValues(alpha: 0.78)
+                : scheme.surface.withValues(alpha: 0.88),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: scheme.outlineVariant.withValues(alpha: 0.35),
             ),
-          ),
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  ClipOval(
-                    child: Image.asset(
-                      'assets/branding/logo_square.png',
-                      width: 26,
-                      height: 26,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Режими OleksandrAi',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, size: 22),
-                  ),
-                ],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+                blurRadius: 30,
+                offset: const Offset(0, 12),
               ),
-              const SizedBox(height: 12),
-              ...primaryModes.map((item) {
-                final active = currentMode == item.mode;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: Colors.transparent,
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                  child: Row(
+                    children: [
+                      ClipOval(
+                        child: Image.asset(
+                          'assets/branding/logo_square.png',
+                          width: 20,
+                          height: 20,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Режими OleksandrAi',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ...primaryModes.map((item) {
+                  final isSelected = item.mode == currentMode;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () {
                         Navigator.of(context).pop();
-                        if (currentMode != item.mode) {
+                        if (!isSelected) {
                           context.go(item.mode.route);
                         }
                       },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.all(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: active
-                              ? item.accentColor.withValues(alpha: isDark ? 0.22 : 0.12)
-                              : (isDark
-                                  ? scheme.surfaceContainerHigh.withValues(alpha: 0.4)
-                                  : scheme.surfaceContainerHighest.withValues(alpha: 0.5)),
-                          borderRadius: BorderRadius.circular(20),
+                          color: isSelected
+                              ? item.accentColor.withValues(alpha: isDark ? 0.22 : 0.14)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: active
-                                ? item.accentColor.withValues(alpha: 0.7)
-                                : scheme.outlineVariant.withValues(alpha: 0.3),
-                            width: active ? 1.8 : 1,
+                            color: isSelected
+                                ? item.accentColor.withValues(alpha: 0.5)
+                                : Colors.transparent,
+                            width: 1.2,
                           ),
                         ),
                         child: Row(
                           children: [
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 38,
+                              height: 38,
                               decoration: BoxDecoration(
-                                color: active
+                                color: isSelected
                                     ? item.accentColor
-                                    : (isDark
-                                        ? scheme.surfaceContainerHighest
-                                        : scheme.surface),
-                                shape: BoxShape.circle,
-                                boxShadow: active
-                                    ? [
-                                        BoxShadow(
-                                          color: item.accentColor.withValues(alpha: 0.4),
-                                          blurRadius: 10,
-                                        ),
-                                      ]
-                                    : null,
+                                    : item.accentColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: Center(
                                 child: Icon(
-                                  active ? item.selectedIcon : item.icon,
-                                  color: active
-                                      ? Colors.white
-                                      : scheme.onSurfaceVariant,
-                                  size: 22,
+                                  item.icon,
+                                  size: 19,
+                                  color: isSelected ? Colors.white : item.accentColor,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        item.title,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          color: active
-                                              ? (isDark ? Colors.white : scheme.onSurface)
-                                              : scheme.onSurface,
-                                        ),
-                                      ),
-                                      if (active) ...[
-                                        const SizedBox(width: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: item.accentColor,
-                                            borderRadius: BorderRadius.circular(999),
-                                          ),
-                                          child: const Text(
-                                            'Активний',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
+                                  Text(
+                                    item.title,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                      color: isSelected ? item.accentColor : scheme.onSurface,
+                                    ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 1),
                                   Text(
                                     item.subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 11.5,
                                       color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            Icon(
-                              CupertinoIcons.chevron_right,
-                              size: 16,
-                              color: active ? item.accentColor : scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                            ),
+                            if (isSelected)
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: item.accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.check,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? scheme.surfaceContainerHigh.withValues(alpha: 0.5)
-                      : scheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(CupertinoIcons.slider_horizontal_3, size: 18, color: scheme.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Поточна модель ШІ',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-                          ),
-                          Text(
-                            currentProfile.displayName,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        // Allows picking 4.0 models directly
-                        _showQuickModelPicker(context, ref);
-                      },
-                      child: const Text('Змінити'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  static void _showQuickModelPicker(BuildContext context, WidgetRef ref) {
-    final profiles = ref.read(modelProfilesProvider);
-    final selectedId = ref.read(selectedModelProvider);
-
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Text(
-                'Вибір моделі ШІ',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+                  );
+                }),
+              ],
             ),
-            ...profiles.take(6).map((p) => ListTile(
-              leading: Icon(
-                p.id == selectedId
-                    ? CupertinoIcons.checkmark_circle_fill
-                    : CupertinoIcons.circle,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: Text(p.displayName),
-              subtitle: Text('${p.provider.name.toUpperCase()} • ${p.modelName}'),
-              onTap: () {
-                ref.read(selectedModelProvider.notifier).state = p.id;
-                ref.read(parityStorageProvider).setAiMode(p.id);
-                Navigator.of(ctx).pop();
-              },
-            )),
-          ],
+          ),
         ),
       ),
     );

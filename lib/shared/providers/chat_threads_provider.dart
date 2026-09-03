@@ -7,6 +7,7 @@ import '../models/app_message.dart';
 import '../models/chat_thread.dart';
 import 'app_bootstrap_provider.dart';
 import 'message_store_provider.dart';
+import '../../../core/utils/chat_title_helper.dart';
 
 class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
   static const _threadsStorageKey = 'oa_chat_threads_v2';
@@ -186,9 +187,12 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     ChatThread original,
     List<AppMessage> messages,
   ) {
+    final isDefaultTitle = original.title == 'New chat' ||
+        original.title == 'Новий чат' ||
+        original.title.trim().isEmpty;
     return original.copyWith(
       messages: messages,
-      title: _deriveTitle(messages),
+      title: isDefaultTitle ? _deriveTitle(messages) : original.title,
       preview: _derivePreview(messages),
       updatedAtIso: DateTime.now().toIso8601String(),
     );
@@ -209,13 +213,7 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
       }
     }
     final raw = (firstUser?.content ?? '').trim();
-    if (raw.isEmpty) {
-      return 'New chat';
-    }
-    if (raw.length <= 40) {
-      return raw;
-    }
-    return '${raw.substring(0, 40)}...';
+    return ChatTitleHelper.deriveSmartTitle(raw, defaultFallback: 'Новий чат');
   }
 
   static String _derivePreview(List<AppMessage> messages) {

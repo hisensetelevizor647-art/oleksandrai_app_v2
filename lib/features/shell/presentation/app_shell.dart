@@ -272,23 +272,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   const SizedBox(height: 4),
                   _LogoBadge(compact: !railExtended),
                   const SizedBox(height: 12),
-                  if (!railExtended) ...[
-                    _CompactModeCycleButton(
-                      currentMode: widget.mode,
-                      onNavigate: (mode) => context.go(mode.route),
-                    ),
-                    const SizedBox(height: 10),
-                  ] else ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: _SidebarModeSwitcher(
-                        currentMode: widget.mode,
-                        appLanguage: ref.watch(appLanguageProvider),
-                        onNavigate: (mode) => context.go(mode.route),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                  const SizedBox(height: 8),
                   IconButton(
                     tooltip: railExtended ? 'Collapse' : 'Expand',
                     onPressed: () =>
@@ -406,55 +390,62 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
         ),
       ),
-      title: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () {
-            ModeSwitchPopup.show(context, currentMode: widget.mode);
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipOval(
-                child: Image.asset(
-                  'assets/branding/logo_square.png',
-                  width: 22,
-                  height: 22,
-                  fit: BoxFit.cover,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: 'OleksandrAi ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      TextSpan(
-                        text: showModelTitle ? modelLabel : widget.mode.title,
-                        style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                    ],
+      title: Builder(
+        builder: (ctx) {
+          final isPrimaryMode = widget.mode == AppMode.chat ||
+              widget.mode == AppMode.work ||
+              widget.mode == AppMode.code ||
+              widget.mode == AppMode.learn;
+          final modeName = switch (widget.mode) {
+            AppMode.chat => 'Чат',
+            AppMode.work => 'Ворк',
+            AppMode.code => 'Код',
+            AppMode.learn => 'Learn',
+            _ => widget.mode.title,
+          };
+
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: isPrimaryMode
+                  ? () => ModeSwitchPopup.show(context, currentMode: widget.mode)
+                  : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipOval(
+                    child: Image.asset(
+                      'assets/branding/logo_square.png',
+                      width: 22,
+                      height: 22,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                  const SizedBox(width: 7),
+                  Text(
+                    'OleksandrAi $modeName',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (isPrimaryMode) ...[
+                    const SizedBox(width: 3),
+                    Icon(
+                      CupertinoIcons.chevron_down,
+                      size: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ],
               ),
-              if (canPickModel) ...[
-                const SizedBox(width: 3),
-                Icon(
-                  CupertinoIcons.chevron_down,
-                  size: 15,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
       actions: [
         Padding(
@@ -468,6 +459,36 @@ class _AppShellState extends ConsumerState<AppShell> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (canPickModel)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _openModelPickerMenu(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              modelLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            Icon(CupertinoIcons.chevron_down, size: 11, color: scheme.primary),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 if (widget.mode == AppMode.chat) ...[
                   IconButton(
                     tooltip: 'New chat',
@@ -1004,148 +1025,53 @@ class _AppShellState extends ConsumerState<AppShell> {
     return _selectedModelLabel();
   }
 
-  Future<void> _openModelPickerMenu(BuildContext context, {String? subSection}) async {
+  Future<void> _openModelPickerMenu(BuildContext context) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
-    final models4 = profiles.where((p) => p.id.endsWith('-4') || p.id == 'design-1-3').toList();
-    final models3 = profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules' || p.id == 'design-1-2').toList();
-    final legacyModels = profiles.where((p) => !models4.contains(p) && !models3.contains(p)).toList();
+    // Classic 3.0 models first as requested, then older models, then 4.0 models
+    final orderedProfiles = [
+      ...profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules'),
+      ...profiles.where((p) => p.id == 'pro' || p.id == 'flash' || p.id == 'thinking'),
+      ...profiles.where((p) => p.id.endsWith('-4')),
+      ...profiles.where((p) => !p.id.endsWith('-3') && p.id != 'jules' && p.id != 'pro' && p.id != 'flash' && p.id != 'thinking' && !p.id.endsWith('-4')),
+    ];
 
-    List<PopupMenuEntry<String>> menuEntries;
-
-    if (subSection == '3.0') {
-      menuEntries = [
-        PopupMenuItem<String>(
-          value: '__back__',
-          child: Row(
-            children: [
-              const Icon(CupertinoIcons.arrow_left, size: 16),
-              const SizedBox(width: 8),
-              Text('Назад до 4.0 моделей', style: const TextStyle(fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        ...models3.map(
-          (profile) => PopupMenuItem<String>(
-            value: profile.id,
-            child: Row(
-              children: [
-                Icon(
-                  profile.id == selectedId
-                      ? CupertinoIcons.checkmark_circle_fill
-                      : CupertinoIcons.circle,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                Flexible(child: Text(profile.displayName)),
-              ],
+    final menuEntries = orderedProfiles.map<PopupMenuEntry<String>>(
+      (profile) => PopupMenuItem<String>(
+        value: profile.id,
+        child: Row(
+          children: [
+            Icon(
+              profile.id == selectedId
+                  ? CupertinoIcons.checkmark_circle_fill
+                  : CupertinoIcons.circle,
+              size: 18,
+              color: profile.id == selectedId
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-          ),
-        ),
-      ];
-    } else if (subSection == 'old') {
-      menuEntries = [
-        PopupMenuItem<String>(
-          value: '__back__',
-          child: Row(
-            children: [
-              const Icon(CupertinoIcons.arrow_left, size: 16),
-              const SizedBox(width: 8),
-              Text('Назад до 4.0 моделей', style: const TextStyle(fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        ...legacyModels.map(
-          (profile) => PopupMenuItem<String>(
-            value: profile.id,
-            child: Row(
-              children: [
-                Icon(
-                  profile.id == selectedId
-                      ? CupertinoIcons.checkmark_circle_fill
-                      : CupertinoIcons.circle,
-                  size: 18,
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                profile.displayName,
+                style: TextStyle(
+                  fontWeight: profile.id == selectedId ? FontWeight.bold : FontWeight.normal,
                 ),
-                const SizedBox(width: 10),
-                Flexible(child: Text(profile.displayName)),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      ];
-    } else {
-      menuEntries = [
-        ...models4.map(
-          (profile) => PopupMenuItem<String>(
-            value: profile.id,
-            child: Row(
-              children: [
-                Icon(
-                  profile.id == selectedId
-                      ? CupertinoIcons.checkmark_circle_fill
-                      : CupertinoIcons.circle,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                Flexible(child: Text(profile.displayName)),
-              ],
-            ),
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem<String>(
-          value: '__section_3.0__',
-          child: Row(
-            children: const [
-              Icon(CupertinoIcons.folder, size: 18),
-              SizedBox(width: 10),
-              Expanded(child: Text('Old 3.0 models')),
-              Icon(CupertinoIcons.chevron_right, size: 14),
-            ],
-          ),
-        ),
-        PopupMenuItem<String>(
-          value: '__section_old__',
-          child: Row(
-            children: const [
-              Icon(CupertinoIcons.archivebox, size: 18),
-              SizedBox(width: 10),
-              Expanded(child: Text('Older models (Pro, Flash, Thinking)')),
-              Icon(CupertinoIcons.chevron_right, size: 14),
-            ],
-          ),
-        ),
-      ];
-    }
+      ),
+    ).toList();
 
     final picked = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromLTRB(14, top, 14, 14),
+      position: RelativeRect.fromLTRB(MediaQuery.sizeOf(context).width - 220, top, 14, 14),
       items: menuEntries,
     );
     if (picked == null || picked.trim().isEmpty) {
-      return;
-    }
-    if (picked == '__back__') {
-      if (context.mounted) {
-        await _openModelPickerMenu(context);
-      }
-      return;
-    }
-    if (picked == '__section_3.0__') {
-      if (context.mounted) {
-        await _openModelPickerMenu(context, subSection: '3.0');
-      }
-      return;
-    }
-    if (picked == '__section_old__') {
-      if (context.mounted) {
-        await _openModelPickerMenu(context, subSection: 'old');
-      }
       return;
     }
     ref.read(selectedModelProvider.notifier).state = picked;
@@ -1413,12 +1339,7 @@ class _MobileModeDrawer extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    _SidebarModeSwitcher(
-                      currentMode: currentMode,
-                      appLanguage: appLanguage,
-                      onNavigate: onNavigate,
-                    ),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,

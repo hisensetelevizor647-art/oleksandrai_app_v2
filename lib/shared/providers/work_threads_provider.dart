@@ -8,6 +8,7 @@ import '../models/chat_thread.dart';
 import 'app_bootstrap_provider.dart';
 
 import 'message_store_provider.dart';
+import '../../../core/utils/chat_title_helper.dart';
 
 String _generateAlphanumericWorkId() {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -248,13 +249,7 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
       }
     }
     final raw = (firstUser?.content ?? '').trim();
-    if (raw.isEmpty) {
-      return 'New project';
-    }
-    if (raw.length <= 40) {
-      return raw;
-    }
-    return '${raw.substring(0, 40)}...';
+    return ChatTitleHelper.deriveSmartTitle(raw, defaultFallback: 'Робочий проект');
   }
 
   static String _derivePreview(List<AppMessage> messages) {

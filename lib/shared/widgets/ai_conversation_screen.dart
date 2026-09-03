@@ -1321,20 +1321,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   subtitle: const Text('Миттєві факти та свіжі посилання з мережі'),
                   onTap: () => Navigator.of(context).pop('toggle_search_mode'),
                 ),
-                if (widget.enableLearnShortcut)
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer.withValues(alpha: 0.7),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.school_outlined, color: scheme.primary, size: 22),
-                    ),
-                    title: const Text('Режим навчання'),
-                    subtitle: const Text('Навчальні картки та конспекти'),
-                    onTap: () => Navigator.of(context).pop('open_learn'),
-                  ),
               ],
             ),
           ),

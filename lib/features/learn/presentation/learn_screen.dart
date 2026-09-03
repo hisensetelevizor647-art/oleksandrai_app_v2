@@ -25,6 +25,20 @@ enum _NotebookTab {
   studio,    // "Студія"
 }
 
+enum NotebookViewLayout { list, grid, tiles }
+
+class _QuizQuestion {
+  final String question;
+  final List<String> options;
+  final int correctIndex;
+
+  const _QuizQuestion({
+    required this.question,
+    required this.options,
+    required this.correctIndex,
+  });
+}
+
 class LearnScreen extends ConsumerStatefulWidget {
   const LearnScreen({super.key});
 
@@ -37,11 +51,40 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   final searchController = TextEditingController();
   String notebookSearchQuery = '';
 
+  NotebookViewLayout _viewLayout = NotebookViewLayout.list;
+
+  // Quiz / Test Studio State
+  bool _generatingQuiz = false;
+  List<_QuizQuestion> _generatedQuiz = const [];
+  List<int?> _quizAnswers = const [];
+  int _currentQuizQuestionIndex = 0;
+
   static const _availableEmojis = [
     '📚', '🧠', '💻', '🔬', '📐', '💡', '🚀', '🎯',
     '🧪', '✍️', '📊', '🌍', '🎨', '⚡', '📖', '🏛️',
     '🧩', '🛠️', '🔍', '📝', '💼', '🎓', '🤖', '🌐',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadViewLayout();
+  }
+
+  Future<void> _loadViewLayout() async {
+    final storage = ref.read(appStorageProvider);
+    final saved = await storage.getString('learn_notebooks_view_layout_v2');
+    if (saved != null && mounted) {
+      if (saved == 'grid') setState(() => _viewLayout = NotebookViewLayout.grid);
+      if (saved == 'tiles') setState(() => _viewLayout = NotebookViewLayout.tiles);
+      if (saved == 'list') setState(() => _viewLayout = NotebookViewLayout.list);
+    }
+  }
+
+  void _setViewLayout(NotebookViewLayout layout) {
+    setState(() => _viewLayout = layout);
+    ref.read(appStorageProvider).setString('learn_notebooks_view_layout_v2', layout.name);
+  }
 
   @override
   void dispose() {
@@ -779,7 +822,46 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Notebooks list
+          // Layout selector header (Список / Сітка / Плитки)
+          if (notebooks.isNotEmpty) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Блокноти (${notebooks.length})',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                SegmentedButton<NotebookViewLayout>(
+                  segments: const [
+                    ButtonSegment(
+                      value: NotebookViewLayout.list,
+                      icon: Icon(Icons.view_list_rounded, size: 16),
+                      tooltip: 'Список',
+                    ),
+                    ButtonSegment(
+                      value: NotebookViewLayout.grid,
+                      icon: Icon(Icons.grid_view_rounded, size: 16),
+                      tooltip: 'Сітка',
+                    ),
+                    ButtonSegment(
+                      value: NotebookViewLayout.tiles,
+                      icon: Icon(Icons.view_agenda_rounded, size: 16),
+                      tooltip: 'Плитки',
+                    ),
+                  ],
+                  selected: {_viewLayout},
+                  onSelectionChanged: (s) => _setViewLayout(s.first),
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // Notebooks list / grid / tiles
           if (notebooks.isEmpty)
             Center(
               child: Padding(
@@ -801,6 +883,196 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 ),
               ),
             )
+          else if (_viewLayout == NotebookViewLayout.grid)
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: notebooks.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.95,
+              ),
+              itemBuilder: (context, index) {
+                final nb = notebooks[index];
+                return Card(
+                  elevation: 0,
+                  color: scheme.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => ref.read(learnNotebooksProvider.notifier).selectNotebook(nb.id),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer.withValues(alpha: 0.6),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Center(
+                                  child: Text(nb.emoji, style: const TextStyle(fontSize: 22)),
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32),
+                                icon: Icon(Icons.more_vert_rounded, size: 20, color: scheme.onSurfaceVariant),
+                                onSelected: (val) {
+                                  if (val == 'edit') _showEditNotebookDialog(nb);
+                                  if (val == 'delete') ref.read(learnNotebooksProvider.notifier).deleteNotebook(nb.id);
+                                },
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(value: 'edit', child: Text('Редагувати')),
+                                  const PopupMenuItem(value: 'delete', child: Text('Видалити', style: TextStyle(color: Colors.red))),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            nb.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${nb.resources.length} ресурсів',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )
+          else if (_viewLayout == NotebookViewLayout.tiles)
+            ...notebooks.map((nb) {
+              return Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 12),
+                color: scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => ref.read(learnNotebooksProvider.notifier).selectNotebook(nb.id),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Center(
+                                child: Text(nb.emoji, style: const TextStyle(fontSize: 26)),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    nb.title,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${nb.resources.length} ресурсів • оновлено ${nb.updatedAt.day}.${nb.updatedAt.month}',
+                                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuButton<String>(
+                              onSelected: (val) {
+                                if (val == 'edit') _showEditNotebookDialog(nb);
+                                if (val == 'delete') ref.read(learnNotebooksProvider.notifier).deleteNotebook(nb.id);
+                              },
+                              itemBuilder: (_) => [
+                                const PopupMenuItem(value: 'edit', child: Text('Редагувати')),
+                                const PopupMenuItem(value: 'delete', child: Text('Видалити', style: TextStyle(color: Colors.red))),
+                              ],
+                            ),
+                          ],
+                        ),
+                        if (nb.resources.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: nb.resources.take(3).map((r) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      switch (r.type) {
+                                        LearnResourceType.file => Icons.description_outlined,
+                                        LearnResourceType.chatContext => Icons.chat_bubble_outline_rounded,
+                                        LearnResourceType.link => Icons.link_rounded,
+                                        LearnResourceType.docAnalysis => Icons.picture_as_pdf_outlined,
+                                      },
+                                      size: 13,
+                                      color: scheme.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 140),
+                                      child: Text(
+                                        r.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            })
           else
             ...notebooks.map((nb) {
               return Card(
@@ -1108,9 +1380,92 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 3: Студія (Studio)
+  // Tab 3: Студія (Studio) - Тести та Аналітика
   // ---------------------------------------------------------------------------
+  Future<void> _generateQuizFromResources(LearnNotebook notebook) async {
+    final combined = notebook.resources.map((r) => '${r.title}:\n${r.content}').join('\n\n').trim();
+    if (combined.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Додайте ресурси у вкладці "Ресурси", щоб сформувати тест!')),
+      );
+      return;
+    }
+
+    setState(() => _generatingQuiz = true);
+    try {
+      final profile = AiModelProfile.byId(
+        ref.read(selectedModelProvider),
+        profiles: ref.read(modelProfilesProvider),
+      );
+      final response = await ref.read(aiProviderClientProvider).sendChat(
+        history: const [],
+        prompt: 'Створи 5-8 запитань з 4 варіантами відповідей на основі наступних навчальних матеріалів. '
+            'Поверни ВИКЛЮЧНО валідний JSON масив об\'єктів вигляду: '
+            '[{"question": "Питання", "options": ["В1", "В2", "В3", "В4"], "correctIndex": 0}]. '
+            'Жодного іншого тексту або markdown форматування.\n\nМатеріали:\n$combined',
+        profile: profile,
+        systemPrompt: 'Ти генератор тестів для навчання. Відповідай виключно чистим JSON масивом.',
+      );
+
+      final parsed = _parseQuizQuestions(response);
+      if (parsed.isNotEmpty) {
+        setState(() {
+          _generatedQuiz = parsed;
+          _quizAnswers = List<int?>.filled(parsed.length, null);
+          _currentQuizQuestionIndex = 0;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Створено тест з ${parsed.length} питань!')),
+          );
+        }
+      } else {
+        throw Exception('Не вдалося розпізнати структуру питань тесту.');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Помилка генерації тесту: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _generatingQuiz = false);
+    }
+  }
+
+  List<_QuizQuestion> _parseQuizQuestions(String raw) {
+    try {
+      var text = raw.trim();
+      if (text.startsWith('```')) {
+        text = text.replaceFirst(RegExp(r'^```(?:json)?\n?'), '');
+        text = text.replaceFirst(RegExp(r'\n?```$'), '');
+        text = text.trim();
+      }
+      final start = text.indexOf('[');
+      final end = text.lastIndexOf(']');
+      if (start >= 0 && end > start) {
+        text = text.substring(start, end + 1);
+      }
+      final decoded = jsonDecode(text);
+      if (decoded is List) {
+        return decoded.map((item) {
+          final q = item['question']?.toString() ?? 'Питання';
+          final rawOptions = item['options'];
+          final opts = (rawOptions is List) ? rawOptions.map((o) => o.toString()).toList() : <String>[];
+          final correct = (item['correctIndex'] is num) ? (item['correctIndex'] as num).toInt() : 0;
+          return _QuizQuestion(
+            question: q,
+            options: opts.length >= 2 ? opts : ['Так', 'Ні'],
+            correctIndex: (correct >= 0 && correct < opts.length) ? correct : 0,
+          );
+        }).toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
   Widget _buildStudioTab(LearnNotebook notebook) {
+    final scheme = Theme.of(context).colorScheme;
     final topics = notebook.resources.map((r) {
       return LearnTopic(
         name: r.title,
@@ -1122,8 +1477,273 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 1. Interactive Tests Studio Card
+        Card(
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(Icons.quiz_rounded, color: scheme.primary, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Створення тестів та квізів',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          Text(
+                            '${notebook.resources.length} підключених ресурсів',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                if (_generatingQuiz)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 14),
+                          Text(
+                            'ШІ аналізує матеріали та створює тест...',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (_generatedQuiz.isEmpty) ...[
+                  Text(
+                    'Створюйте персональні інтерактивні тести на основі доданих навчальних матеріалів блокнота для перевірки знань та підготовки.',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () => _generateQuizFromResources(notebook),
+                        icon: const Icon(Icons.auto_awesome_rounded),
+                        label: const Text('Створити тест (ШІ)'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/alexander'),
+                        icon: const Icon(Icons.open_in_new_rounded),
+                        label: const Text('Студія ОлександрТест'),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  // Active Interactive Test
+                  Builder(
+                    builder: (context) {
+                      final qIndex = _currentQuizQuestionIndex.clamp(0, _generatedQuiz.length - 1);
+                      final q = _generatedQuiz[qIndex];
+                      final answeredCount = _quizAnswers.where((a) => a != null).length;
+                      var correctCount = 0;
+                      for (var i = 0; i < _quizAnswers.length; i++) {
+                        if (_quizAnswers[i] == _generatedQuiz[i].correctIndex) {
+                          correctCount++;
+                        }
+                      }
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Питання ${qIndex + 1} з ${_generatedQuiz.length}',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer.withValues(alpha: 0.6),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  'Вірно: $correctCount / $answeredCount',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            q.question,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Options
+                          ...List.generate(q.options.length, (optIdx) {
+                            final userChoice = _quizAnswers[qIndex];
+                            final isChosen = userChoice == optIdx;
+                            final isAnswered = userChoice != null;
+                            final isCorrectOption = optIdx == q.correctIndex;
+
+                            Color? optBg;
+                            Color optBorder = scheme.outlineVariant.withValues(alpha: 0.4);
+                            if (isAnswered) {
+                              if (isCorrectOption) {
+                                optBg = Colors.green.withValues(alpha: 0.18);
+                                optBorder = Colors.green;
+                              } else if (isChosen) {
+                                optBg = Colors.red.withValues(alpha: 0.18);
+                                optBorder = Colors.red;
+                              }
+                            } else if (isChosen) {
+                              optBg = scheme.primaryContainer.withValues(alpha: 0.5);
+                            }
+
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  setState(() {
+                                    _quizAnswers[qIndex] = optIdx;
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: optBg ?? scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: optBorder, width: 1.2),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 26,
+                                        height: 26,
+                                        decoration: BoxDecoration(
+                                          color: isAnswered && isCorrectOption
+                                              ? Colors.green
+                                              : (isAnswered && isChosen ? Colors.red : scheme.surfaceContainerHighest),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            String.fromCharCode(65 + optIdx),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: isAnswered && (isCorrectOption || isChosen)
+                                                  ? Colors.white
+                                                  : scheme.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          q.options[optIdx],
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: isChosen ? FontWeight.bold : FontWeight.normal,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isAnswered && isCorrectOption)
+                                        const Icon(Icons.check_circle_rounded, color: Colors.green, size: 20)
+                                      else if (isAnswered && isChosen)
+                                        const Icon(Icons.cancel_rounded, color: Colors.red, size: 20),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              if (qIndex > 0)
+                                OutlinedButton.icon(
+                                  onPressed: () => setState(() => _currentQuizQuestionIndex = qIndex - 1),
+                                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                                  label: const Text('Назад'),
+                                ),
+                              const Spacer(),
+                              if (qIndex < _generatedQuiz.length - 1)
+                                FilledButton.icon(
+                                  onPressed: () => setState(() => _currentQuizQuestionIndex = qIndex + 1),
+                                  icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                                  label: const Text('Далі'),
+                                )
+                              else
+                                FilledButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _quizAnswers = List<int?>.filled(_generatedQuiz.length, null);
+                                      _currentQuizQuestionIndex = 0;
+                                    });
+                                  },
+                                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                                  label: const Text('Пройти знову'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => _generateQuizFromResources(notebook),
+                              icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                              label: const Text('Згенерувати інший тест'),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 2. Summary & Analytics Card
         LearnSummaryWidget(
-          title: 'Студія блокнота: ${notebook.title}',
+          title: 'Аналітика блокнота: ${notebook.title}',
           topics: topics.isEmpty
               ? [
                   LearnTopic(
