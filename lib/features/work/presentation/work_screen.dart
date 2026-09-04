@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,7 +46,7 @@ const _allWorkConnectors = <WorkConnectorItem>[
     id: 'terminal',
     name: 'Термінал та CLI команди',
     description: 'Виконання безпечних системних інструкцій та скриптів',
-    icon: CupertinoIcons.terminal,
+    icon: Icons.terminal_rounded,
   ),
   WorkConnectorItem(
     id: 'web_search',
@@ -136,8 +136,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   Future<void> _loadConnectors() async {
     try {
       final storage = ref.read(appStorageProvider);
-      final saved = storage.getStringList('oa_work_connectors');
-      if (saved != null && saved.isNotEmpty) {
+      final saved = await storage.getStringList('oa_work_connectors');
+      if (saved.isNotEmpty && mounted) {
         setState(() => _enabledConnectors = saved.toSet());
       }
     } catch (_) {}
@@ -581,8 +581,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   Widget _buildHistoryTab() {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final threadsState = ref.watch(workThreadsProvider);
-    final threads = threadsState.threads;
+    final threadsAsync = ref.watch(workThreadsProvider);
+    final threadsState = threadsAsync.value;
+    final threads = threadsState?.threads ?? const [];
+    final activeThreadId = threadsState?.activeThreadId;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -660,7 +662,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           )
         else
           ...threads.map((t) {
-            final isActive = t.id == threadsState.activeThreadId;
+            final isActive = t.id == activeThreadId;
 
             return Card(
               elevation: 0,
@@ -707,7 +709,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   style: TextStyle(fontWeight: isActive ? FontWeight.bold : FontWeight.w500),
                 ),
                 subtitle: Text(
-                  '${t.messageCount} повід. • ${_formatDate(t.updatedAt)}',
+                  '${t.messages.length} повід. • ${_formatDate(t.updatedAt)}',
                   style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
                 ),
                 trailing: Row(
