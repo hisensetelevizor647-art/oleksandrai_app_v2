@@ -69,28 +69,24 @@ class ModeSwitchPopup extends StatelessWidget {
         title: 'Чат',
         subtitle: 'ШІ-асистент та генерація відповідей',
         icon: CupertinoIcons.chat_bubble_2_fill,
-        accentColor: const Color(0xFF3B82F6),
       ),
       (
         mode: AppMode.work,
         title: 'Ворк',
-        subtitle: 'Агент 4.0, канвас та робочі проекти',
+        subtitle: 'Робочі проекти, історія та канвас',
         icon: CupertinoIcons.briefcase_fill,
-        accentColor: const Color(0xFF10B981),
       ),
       (
         mode: AppMode.code,
         title: 'Код',
         subtitle: 'Студія кодингу та скрипти',
         icon: CupertinoIcons.chevron_left_slash_chevron_right,
-        accentColor: const Color(0xFF8B5CF6),
       ),
       (
         mode: AppMode.learn,
         title: 'Learn',
         subtitle: 'Блокноти, ресурси, тести та аналітика',
         icon: CupertinoIcons.book_fill,
-        accentColor: const Color(0xFFF59E0B),
       ),
     ];
 
@@ -101,15 +97,17 @@ class ModeSwitchPopup extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: isDark
-                ? scheme.surface.withValues(alpha: 0.78)
-                : scheme.surface.withValues(alpha: 0.88),
+                ? scheme.surface.withValues(alpha: 0.88)
+                : scheme.surface.withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.35),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.2)
+                  : Colors.black.withValues(alpha: 0.15),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+                color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.14),
                 blurRadius: 30,
                 offset: const Offset(0, 12),
               ),
@@ -148,6 +146,9 @@ class ModeSwitchPopup extends StatelessWidget {
                 ),
                 ...primaryModes.map((item) {
                   final isSelected = item.mode == currentMode;
+                  final monoForeground = isDark ? Colors.white : Colors.black;
+                  final monoBackground = isDark ? Colors.black : Colors.white;
+
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: InkWell(
@@ -162,12 +163,16 @@ class ModeSwitchPopup extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? item.accentColor.withValues(alpha: isDark ? 0.22 : 0.14)
+                              ? (isDark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : Colors.black.withValues(alpha: 0.08))
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
-                                ? item.accentColor.withValues(alpha: 0.5)
+                                ? (isDark
+                                    ? Colors.white.withValues(alpha: 0.7)
+                                    : Colors.black.withValues(alpha: 0.7))
                                 : Colors.transparent,
                             width: 1.2,
                           ),
@@ -179,15 +184,15 @@ class ModeSwitchPopup extends StatelessWidget {
                               height: 38,
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? item.accentColor
-                                    : item.accentColor.withValues(alpha: 0.12),
+                                    ? monoForeground
+                                    : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Center(
                                 child: Icon(
                                   item.icon,
                                   size: 19,
-                                  color: isSelected ? Colors.white : item.accentColor,
+                                  color: isSelected ? monoBackground : scheme.onSurface,
                                 ),
                               ),
                             ),
@@ -201,7 +206,7 @@ class ModeSwitchPopup extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                      color: isSelected ? item.accentColor : scheme.onSurface,
+                                      color: scheme.onSurface,
                                     ),
                                   ),
                                   const SizedBox(height: 1),
@@ -221,13 +226,13 @@ class ModeSwitchPopup extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
-                                  color: item.accentColor,
+                                  color: monoForeground,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.check,
                                   size: 12,
-                                  color: Colors.white,
+                                  color: monoBackground,
                                 ),
                               ),
                           ],

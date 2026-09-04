@@ -301,6 +301,130 @@ class CanvasExporter {
     }
   }
 
+  static Uint8List createZipBytes(
+    List<ExtractedCodeBlock> blocks, {
+    String? markdownText,
+  }) {
+    final archive = Archive();
+
+    if (markdownText != null && markdownText.trim().isNotEmpty) {
+      final readmeBytes = utf8.encode(markdownText);
+      archive.addFile(ArchiveFile('README.md', readmeBytes.length, readmeBytes));
+    }
+
+    var index = 1;
+    final usedNames = <String>{};
+    for (final b in blocks) {
+      var fileName = 'file_$index.${b.fileExtension}';
+      final lang = b.language.toLowerCase();
+      if (lang == 'html' && !usedNames.contains('index.html')) {
+        fileName = 'index.html';
+      } else if (lang == 'css' && !usedNames.contains('style.css')) {
+        fileName = 'style.css';
+      } else if ((lang == 'javascript' || lang == 'js') && !usedNames.contains('script.js')) {
+        fileName = 'script.js';
+      } else if (lang == 'python' && !usedNames.contains('main.py')) {
+        fileName = 'main.py';
+      } else if (lang == 'dart' && !usedNames.contains('main.dart')) {
+        fileName = 'main.dart';
+      }
+      usedNames.add(fileName);
+      final bytes = utf8.encode(b.code);
+      archive.addFile(ArchiveFile(fileName, bytes.length, bytes));
+      index++;
+    }
+
+    final encoder = ZipEncoder();
+    return Uint8List.fromList(encoder.encode(archive)!);
+  }
+
+  static Future<CanvasExportResult> exportZip({
+    required List<ExtractedCodeBlock> blocks,
+    String? markdownText,
+    String baseName = 'OleksandrAi_Project',
+  }) async {
+    try {
+      final bytes = createZipBytes(blocks, markdownText: markdownText);
+      final fileName = '${baseName}_${DateTime.now().millisecondsSinceEpoch}.zip';
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Завантажити ZIP архів проекту (.zip)',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: const ['zip'],
+        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
+      );
+
+      if (path == null) {
+        return const CanvasExportResult(success: false, message: 'Скасовано');
+      }
+
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(path).writeAsBytes(bytes);
+      }
+      return CanvasExportResult(success: true, filePath: path, message: 'Архів ZIP збережено: $path');
+    } catch (e) {
+      return CanvasExportResult(success: false, message: 'Помилка збереження ZIP: $e');
+    }
+  }
+
+  static Future<CanvasExportResult> exportHtml({
+    required String htmlContent,
+    String baseName = 'OleksandrAi_Page',
+  }) async {
+    try {
+      final bytes = Uint8List.fromList(utf8.encode(htmlContent));
+      final fileName = '${baseName}_${DateTime.now().millisecondsSinceEpoch}.html';
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Зберегти як HTML (.html)',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: const ['html'],
+        bytes: (Platform.isAndroid || Platform.isIOS) ? bytes : null,
+      );
+
+      if (path == null) {
+        return const CanvasExportResult(success: false, message: 'Скасовано');
+      }
+
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        await File(path).writeAsString(htmlContent);
+      }
+      return CanvasExportResult(success: true, filePath: path, message: 'HTML файл збережено: $path');
+    } catch (e) {
+      return CanvasExportResult(success: false, message: 'Помилка збереження HTML: $e');
+    }
+  }
+
+  static String buildPreviewHtml({
+    required String text,
+    required List<ExtractedCodeBlock> codeBlocks,
+  }) {
+    for (final b in codeBlocks) {
+      if (b.language.toLowerCase() == 'html') {
+        return b.code;
+      }
+    }
+    if (text.contains('<html') || text.contains('<body') || text.contains('<div')) {
+      return text;
+    }
+    return '''<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OleksandrAi Canvas Preview</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 18px; line-height: 1.6; color: #1f2937; background: #f9fafb; }
+    h1, h2, h3 { color: #111827; }
+    pre { background: #1f2937; color: #f3f4f6; padding: 14px; border-radius: 8px; overflow-x: auto; font-family: monospace; }
+  </style>
+</head>
+<body>
+  ${text.replaceAll('\n', '<br/>')}
+</body>
+</html>''';
+  }
+
   static Future<void> shareContent({
     required String text,
     String subject = 'OleksandrAi Export',

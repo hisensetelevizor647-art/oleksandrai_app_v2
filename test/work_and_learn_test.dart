@@ -46,6 +46,30 @@ And here is html:
       expect(bytes[0], 0x50);
       expect(bytes[1], 0x4B);
     });
+
+    test('generates valid zip bytes package for multi-file code project', () {
+      const blocks = [
+        ExtractedCodeBlock(language: 'html', code: '<h1>Test</h1>', fileExtension: 'html'),
+        ExtractedCodeBlock(language: 'css', code: 'body { color: red; }', fileExtension: 'css'),
+        ExtractedCodeBlock(language: 'javascript', code: 'console.log("hi");', fileExtension: 'js'),
+      ];
+      final zipBytes = CanvasExporter.createZipBytes(blocks, markdownText: '# Project Docs');
+      expect(zipBytes.isNotEmpty, isTrue);
+      expect(zipBytes[0], 0x50);
+      expect(zipBytes[1], 0x4B);
+    });
+
+    test('builds full HTML preview from code blocks or text', () {
+      const blocks = [
+        ExtractedCodeBlock(language: 'html', code: '<div id="app">Hello</div>', fileExtension: 'html'),
+      ];
+      final html = CanvasExporter.buildPreviewHtml(text: 'Some text', codeBlocks: blocks);
+      expect(html, '<div id="app">Hello</div>');
+
+      final fallbackHtml = CanvasExporter.buildPreviewHtml(text: 'Simple text', codeBlocks: const []);
+      expect(fallbackHtml.contains('<!DOCTYPE html>'), isTrue);
+      expect(fallbackHtml.contains('Simple text'), isTrue);
+    });
   });
 
   group('Learn Notebooks Domain Tests', () {

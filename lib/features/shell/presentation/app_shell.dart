@@ -19,6 +19,7 @@ import '../../../shared/providers/chat_threads_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
 import '../../../shared/widgets/mode_switch_popup.dart';
+import '../../../shared/widgets/model_picker_sheet.dart';
 
 const _folderIconOptions = <String, IconData>{
   'folder': CupertinoIcons.folder,
@@ -1028,54 +1029,17 @@ class _AppShellState extends ConsumerState<AppShell> {
   Future<void> _openModelPickerMenu(BuildContext context) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
-    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
-    // Classic 3.0 models first as requested, then older models, then 4.0 models
-    final orderedProfiles = [
-      ...profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules'),
-      ...profiles.where((p) => p.id == 'pro' || p.id == 'flash' || p.id == 'thinking'),
-      ...profiles.where((p) => p.id.endsWith('-4')),
-      ...profiles.where((p) => !p.id.endsWith('-3') && p.id != 'jules' && p.id != 'pro' && p.id != 'flash' && p.id != 'thinking' && !p.id.endsWith('-4')),
-    ];
-
-    final menuEntries = orderedProfiles.map<PopupMenuEntry<String>>(
-      (profile) => PopupMenuItem<String>(
-        value: profile.id,
-        child: Row(
-          children: [
-            Icon(
-              profile.id == selectedId
-                  ? CupertinoIcons.checkmark_circle_fill
-                  : CupertinoIcons.circle,
-              size: 18,
-              color: profile.id == selectedId
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                profile.displayName,
-                style: TextStyle(
-                  fontWeight: profile.id == selectedId ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ).toList();
-
-    final picked = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(MediaQuery.sizeOf(context).width - 220, top, 14, 14),
-      items: menuEntries,
+    await ModelPickerSheet.show(
+      context,
+      selectedId: selectedId,
+      profiles: profiles,
+      onSelected: (picked) {
+        if (picked.trim().isEmpty) return;
+        ref.read(selectedModelProvider.notifier).state = picked;
+        ref.read(parityStorageProvider).setAiMode(picked);
+      },
     );
-    if (picked == null || picked.trim().isEmpty) {
-      return;
-    }
-    ref.read(selectedModelProvider.notifier).state = picked;
-    ref.read(parityStorageProvider).setAiMode(picked);
   }
 
   Future<void> _openImageModelPickerMenu(BuildContext context) async {
