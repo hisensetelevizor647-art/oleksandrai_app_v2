@@ -62,6 +62,20 @@ class AppSvgIcons {
 
   static const String expandPromptSvg = '<svg viewBox="144 144 512 512" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="m601.52 234.79v177.8c0 6.957-5.6406 12.594-12.598 12.594-6.9531 0-12.594-5.6367-12.594-12.594v-177.8c0-6.1445-4.9805-11.125-11.125-11.125h-177.8c-6.957 0-12.594-5.6367-12.594-12.594 0-6.957 5.6367-12.594 12.594-12.594h177.8c9.6289 0 18.867 3.8242 25.68 10.637 6.8086 6.8086 10.637 16.047 10.637 25.676zM412.59 576.54l-177.8.003907c-6.1445 0-11.125-4.9805-11.125-11.129v-178.01c0-6.957-5.6367-12.594-12.594-12.594-6.957 0-12.594 5.6367-12.594 12.594v177.8c0 9.6289 3.8242 18.867 10.637 25.68 6.8086 6.8086 16.047 10.637 25.676 10.637h177.8c6.957 0 12.594-5.6406 12.594-12.598 0-6.9531-5.6367-12.594-12.594-12.594z"/></svg>';
 
+  static const String temporaryChatGhostSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.6a9.5 9.5 0 0 1 7 0"/><path d="M18.9 6.2a9.5 9.5 0 0 1 2.4 5.8"/><path d="M20.3 15.8a9.5 9.5 0 0 1-5.3 5.2"/><path d="M11 21.4a9.5 9.5 0 0 1-4.8-1.4L3 21l1-3.2A9.5 9.5 0 0 1 5.1 6.2"/><path d="M8.5 11.5h7"/><circle cx="9.8" cy="14" r="1" fill="currentColor"/><circle cx="14.2" cy="14" r="1" fill="currentColor"/></svg>';
+
+  static const String guideSparkleBookSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5z"/><path d="M16.5 7.5 17 9l1.5.5-1.5.5-.5 1.5-.5-1.5L14.5 9.5 16 9z" fill="currentColor" stroke="none"/></svg>';
+
+  static const String modeChatSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M12 8.5v5"/><path d="M9.5 11h5"/></svg>';
+
+  static const String modeWorkSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12.5h18"/><circle cx="12" cy="12.5" r="1.2" fill="currentColor"/></svg>';
+
+  static const String modeCodeSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m9.5 10-2.5 2 2.5 2"/><path d="m14.5 10 2.5 2-2.5 2"/><path d="m12.8 9-1.6 6"/></svg>';
+
+  static const String modeLearnSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10 12 5l10 5-10 5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 10v6"/></svg>';
+
+  static const String voiceLiveOrbSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg>';
+
   static Widget icon(
     String svgString, {
     double size = 22,

@@ -58,3 +58,4 @@ apk/github-actions/
 # Update site files (these are separate deployment)
 oleksandrai_update_site/apks/
 build_artifacts/
+release_apk/

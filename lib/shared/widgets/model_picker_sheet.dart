@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../core/models/ai_model_profile.dart';
@@ -247,81 +246,73 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF18181C) : scheme.surfaceContainerLowest;
     final active = _activeIds.map(_find).whereType<AiModelProfile>().toList();
     final old = _oldIds.map(_find).whereType<AiModelProfile>().toList();
     final lang = widget.language;
+
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.35)),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-                  child: Row(
-                    children: [
-                      Text(
-                        _tr('title', lang),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${active.length + old.length}',
-                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                      ),
-                    ],
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+              child: Row(
+                children: [
+                  Text(
+                    _tr('title', lang),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
-                ),
-                SizedBox(
-                  height: _cardHeight * 3 + 12,
-                  child: ShaderMask(
-                    shaderCallback: (rect) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x00FFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0x00FFFFFF),
-                      ],
-                      stops: [0, .06, .94, 1],
-                    ).createShader(rect),
-                    blendMode: BlendMode.dstIn,
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      children: [
-                        ...active.map((p) => _card(context, p)),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
-                          child: Text(
-                            _tr('old', lang),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        ...old.map((p) => _card(context, p)),
-                      ],
+                  const Spacer(),
+                  Text(
+                    '${active.length + old.length}',
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.28)),
+            SizedBox(
+              height: _cardHeight * 3 + 12,
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                children: [
+                  ...active.map((p) => _card(context, p)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
+                    child: Text(
+                      _tr('old', lang),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-                if (_selected == 'ultra-4') _slider(context) else const SizedBox(height: 10),
-              ],
+                  ...old.map((p) => _card(context, p)),
+                ],
+              ),
             ),
-          ),
+            if (_selected == 'ultra-4') _slider(context) else const SizedBox(height: 10),
+          ],
         ),
       ),
     );

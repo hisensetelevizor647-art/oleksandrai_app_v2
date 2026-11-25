@@ -8,6 +8,7 @@ import 'package:oleksandrai_app_v2/core/models/ai_model_profile.dart';
 import 'package:oleksandrai_app_v2/features/settings/presentation/settings_screen.dart';
 import 'package:oleksandrai_app_v2/features/test/presentation/test_screen.dart';
 import 'package:oleksandrai_app_v2/features/translator/presentation/translator_screen.dart';
+import 'package:oleksandrai_app_v2/features/voice/presentation/voice_screen.dart';
 import 'package:oleksandrai_app_v2/features/widgets/presentation/widgets_screen.dart';
 import 'package:oleksandrai_app_v2/shared/providers/app_bootstrap_provider.dart';
 import 'package:oleksandrai_app_v2/shared/widgets/model_picker_sheet.dart';
@@ -131,6 +132,16 @@ void main() {
           child: const WidgetsScreen(),
         );
         expect(find.text('Віджети'), findsOneWidget);
+      });
+
+      testWidgets('VoiceScreen renders cleanly at $size ($mode)', (tester) async {
+        await _pumpScreen(
+          tester,
+          size: size,
+          themeMode: mode,
+          child: const VoiceScreen(),
+        );
+        expect(find.text('OleksandrAi Live'), findsOneWidget);
       });
     }
   }

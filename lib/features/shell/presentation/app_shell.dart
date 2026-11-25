@@ -436,21 +436,35 @@ class _AppShellState extends ConsumerState<AppShell> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                     onPressed: () => _openGuideSheet(context),
-                    icon: Icon(
-                      Icons.menu_book_outlined,
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.guideSparkleBookSvg,
                       size: 18,
                       color: scheme.onSurface,
                     ),
                   ),
-                  IconButton(
-                    tooltip: t('sidebar_temporary_chat'),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                    onPressed: _startTemporaryChatFromTopBar,
-                    icon: Icon(
-                      Icons.visibility_off_outlined,
-                      size: 18,
-                      color: temporaryActive ? scheme.primary : scheme.onSurface,
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: temporaryActive
+                          ? (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white.withValues(alpha: 0.18)
+                              : const Color(0xFF18181B))
+                          : Colors.transparent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      tooltip: t('sidebar_temporary_chat'),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                      onPressed: _startTemporaryChatFromTopBar,
+                      icon: AppSvgIcons.icon(
+                        AppSvgIcons.temporaryChatGhostSvg,
+                        size: 18,
+                        color: temporaryActive
+                            ? Colors.white
+                            : scheme.onSurface,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -458,8 +472,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                     onPressed: () => context.go(AppMode.widgets.route),
-                    icon: Icon(
-                      Icons.widgets_outlined,
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.widgetsGridSvg,
                       size: 18,
                       color: widget.mode == AppMode.widgets
                           ? scheme.primary
@@ -1273,135 +1287,10 @@ class _MobileModeDrawer extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (final m in const [
-                          (AppMode.chat, 'sidebar_chat', CupertinoIcons.chat_bubble_2),
-                          (AppMode.work, 'sidebar_work', CupertinoIcons.briefcase),
-                          (AppMode.learn, 'Learn', CupertinoIcons.book),
-                        ])
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 3),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () => onNavigate(m.$1),
-                                child: Container(
-                                  height: 38,
-                                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                                  decoration: BoxDecoration(
-                                    color: currentMode == m.$1
-                                        ? scheme.primaryContainer
-                                        : scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: currentMode == m.$1
-                                          ? scheme.primary.withValues(alpha: 0.5)
-                                          : scheme.outlineVariant.withValues(alpha: 0.35),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        m.$3,
-                                        size: 16,
-                                        color: currentMode == m.$1
-                                            ? scheme.primary
-                                            : scheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Flexible(
-                                        child: Text(
-                                          m.$2 == 'Learn' ? 'Learn' : t(m.$2),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: currentMode == m.$1
-                                                ? scheme.primary
-                                                : scheme.onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => onNavigate(AppMode.code),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: currentMode == AppMode.code
-                              ? scheme.primaryContainer
-                              : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: currentMode == AppMode.code
-                                ? scheme.primary.withValues(alpha: 0.55)
-                                : scheme.outlineVariant.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: scheme.primary.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                CupertinoIcons.chevron_left_slash_chevron_right,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t('sidebar_code_studio'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: currentMode == AppMode.code
-                                          ? scheme.primary
-                                          : scheme.onSurface,
-                                    ),
-                                  ),
-                                  Text(
-                                    t('sidebar_code_studio_sub'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
+                    _ModesDrawerSwitcher(
+                      currentMode: currentMode,
+                      appLanguage: appLanguage,
+                      onNavigate: onNavigate,
                     ),
                     const SizedBox(height: 8),
                     _ToolsDrawerMenu(
@@ -2042,6 +1931,131 @@ class _DrawerItem extends StatelessWidget {
             color: active ? scheme.onSurface : scheme.onSurfaceVariant,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ModesDrawerSwitcher extends StatelessWidget {
+  const _ModesDrawerSwitcher({
+    required this.currentMode,
+    required this.appLanguage,
+    required this.onNavigate,
+  });
+
+  final AppMode currentMode;
+  final String appLanguage;
+  final ValueChanged<AppMode> onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = (String key) => AppStrings.of(key, appLanguage);
+
+    final modes = [
+      (AppMode.chat, t('sidebar_chat'), AppSvgIcons.modeChatSvg),
+      (AppMode.work, t('sidebar_work'), AppSvgIcons.modeWorkSvg),
+      (AppMode.code, t('sidebar_code'), AppSvgIcons.modeCodeSvg),
+      (AppMode.learn, t('sidebar_learn'), AppSvgIcons.modeLearnSvg),
+    ];
+
+    Widget buildBtn((AppMode, String, String) item) {
+      final active = currentMode == item.$1;
+      final activeBg = isDark ? Colors.white : const Color(0xFF18181B);
+      final activeFg = isDark ? Colors.black : Colors.white;
+      final inactiveBg = isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : scheme.surfaceContainerLowest.withValues(alpha: 0.85);
+      final inactiveFg = isDark ? Colors.white : scheme.onSurface;
+
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => onNavigate(item.$1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: active ? activeBg : inactiveBg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: active
+                    ? Colors.transparent
+                    : scheme.outlineVariant.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppSvgIcons.icon(
+                  item.$3,
+                  size: 17,
+                  color: active ? activeFg : inactiveFg,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    item.$2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: active ? activeFg : inactiveFg,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.36),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 7),
+            child: Text(
+              t('sidebar_modes'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              buildBtn(modes[0]),
+              const SizedBox(width: 6),
+              buildBtn(modes[1]),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              buildBtn(modes[2]),
+              const SizedBox(width: 6),
+              buildBtn(modes[3]),
+            ],
+          ),
+        ],
       ),
     );
   }

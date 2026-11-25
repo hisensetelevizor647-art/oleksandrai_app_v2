@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/localization/app_strings.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
@@ -46,10 +47,12 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   String? screenshotImageBase64;
   bool notificationPermissionGranted = false;
   bool _isFullScreen = false;
+  dynamic _assistantIntegration;
 
   @override
   void initState() {
     super.initState();
+    _assistantIntegration = ref.read(assistantIntegrationServiceProvider);
     tts.setSpeechRate(0.46);
     tts.setPitch(1.0);
     tts.setStartHandler(() {
@@ -129,9 +132,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   }
 
   Future<void> _clearLiveStatus() async {
-    await ref
-        .read(assistantIntegrationServiceProvider)
-        .clearLiveStatus(source: 'voice_screen');
+    await _assistantIntegration?.clearLiveStatus(source: 'voice_screen');
   }
 
   Future<void> _toggleMic() async {
@@ -568,243 +569,400 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenHeight = MediaQuery.sizeOf(context).height;
+    final lang = ref.watch(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
+    final speaking = !muted && response.isNotEmpty && !loading && !listening;
+
+    final statusLabel = loading
+        ? t('voice_status_thinking')
+        : (listening
+            ? t('voice_status_listening')
+            : (speaking ? t('voice_status_speaking') : t('voice_status_standby')));
+    final statusColor = loading
+        ? const Color(0xFFF59E0B)
+        : (listening
+            ? const Color(0xFF1A73E8)
+            : (speaking ? const Color(0xFF1E8E3E) : const Color(0xFF10B981)));
+
+    final hasMediaPreview = (cameraAttached && cameraImageBase64 != null) ||
+        (screenshotAttached && screenshotImageBase64 != null);
+    final activePreviewBase64 = cameraAttached && cameraImageBase64 != null
+        ? cameraImageBase64
+        : screenshotImageBase64;
 
     Widget mainContent = Column(
       children: [
+        // Gemini Live Header: Brand + Live status badge + Subtitles + Mute + Fullscreen
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 4),
           child: Row(
             children: [
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: statusColor.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: statusColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          statusLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : statusColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  t('voice_live_title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              ),
               IconButton(
                 tooltip: 'Subtitles',
-                onPressed: () =>
-                    setState(() => subtitlesEnabled = !subtitlesEnabled),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                onPressed: () => setState(() => subtitlesEnabled = !subtitlesEnabled),
                 icon: Icon(
-                  subtitlesEnabled
-                      ? Icons.subtitles_rounded
-                      : Icons.subtitles_off_rounded,
+                  subtitlesEnabled ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
+                  size: 19,
+                  color: isDark ? Colors.white : scheme.onSurface,
                 ),
               ),
               IconButton(
-                tooltip: 'Text prompt panel',
-                onPressed: () =>
-                    setState(() => showTextPanel = !showTextPanel),
-                icon: const Icon(Icons.keyboard_rounded),
-              ),
-              IconButton(
-                tooltip: 'Interrupt agent and speak',
-                onPressed: () =>
-                    setState(() => interruptEnabled = !interruptEnabled),
-                icon: Icon(
-                  interruptEnabled
-                      ? Icons.graphic_eq_rounded
-                      : Icons.graphic_eq,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Mute voice output',
-                onPressed: () => setState(() => muted = !muted),
+                tooltip: 'Mute audio',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                onPressed: () {
+                  setState(() => muted = !muted);
+                  if (muted) tts.stop();
+                },
                 icon: Icon(
                   muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                  size: 19,
+                  color: isDark ? Colors.white : scheme.onSurface,
                 ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: _isFullScreen ? 'Exit fullscreen' : 'Fullscreen',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
                 onPressed: () => setState(() => _isFullScreen = !_isFullScreen),
                 icon: Icon(
-                  _isFullScreen
-                      ? Icons.fullscreen_exit_rounded
-                      : Icons.fullscreen_rounded,
+                  _isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                  size: 20,
+                  color: isDark ? Colors.white : scheme.onSurface,
                 ),
               ),
             ],
           ),
         ),
-        if (showTextPanel) _buildTextPromptPanel(),
+
+        // Center Live Visualizer + 16:9 Camera/Screen Feed + Transcript Log
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Stack(
-              alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Center pulsing voice bubble
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _VoiceBubbleWidget(
-                      listening: listening,
-                      loading: loading,
-                      speaking: !muted && response.isNotEmpty && !loading,
-                      onTap: loading
-                          ? () {
-                              tts.stop();
-                              setState(() => loading = false);
-                            }
-                          : _toggleMic,
+                if (hasMediaPreview && activePreviewBase64 != null)
+                  Container(
+                    height: _isFullScreen ? 180 : 120,
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: scheme.primary.withValues(alpha: 0.6), width: 1.5),
                     ),
-                    const SizedBox(height: 16),
-                    if (loading) ...[
-                      UkrainianDualCubeSpinner(size: 32),
-                      const SizedBox(height: 8),
-                      Text(
-                        '4.0 Fast думає...',
-                        style: TextStyle(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.memory(
+                          base64Decode(activePreviewBase64),
+                          fit: BoxFit.cover,
                         ),
-                      ),
-                    ] else ...[
-                      Text(
-                        listening
-                            ? 'Слухаю вас...'
-                            : (response.isNotEmpty ? 'Відповідь готова' : 'Натисніть для розмови'),
-                        style: TextStyle(
-                          color: listening ? scheme.primary : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                    if (subtitlesEnabled && (transcript.isNotEmpty || response.isNotEmpty))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 90),
-                          child: SingleChildScrollView(
+                        Positioned(
+                          left: 8,
+                          top: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.black87,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
                             child: Text(
-                              transcript.isNotEmpty ? transcript : response,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: scheme.onSurface,
-                                fontSize: 13,
-                                fontStyle: transcript.isNotEmpty ? FontStyle.italic : FontStyle.normal,
+                              t('voice_ai_sees'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                // Mini Camera preview overlay when camera is attached
-                if (cameraAttached && cameraImageBase64 != null)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: Stack(
-                      children: [
-                        Container(
-                          width: 84,
-                          height: 112,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: scheme.primary, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Image.memory(
-                            base64Decode(cameraImageBase64!),
-                            fit: BoxFit.cover,
-                          ),
-                        ),
                         Positioned(
-                          top: 4,
-                          right: 4,
-                          child: GestureDetector(
+                          right: 8,
+                          top: 8,
+                          child: InkWell(
                             onTap: () => setState(() {
                               cameraAttached = false;
                               cameraImageBase64 = null;
+                              screenshotAttached = false;
+                              screenshotImageBase64 = null;
                             }),
                             child: Container(
-                              padding: const EdgeInsets.all(3),
+                              width: 24,
+                              height: 24,
                               decoration: const BoxDecoration(
                                 color: Colors.black87,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                              child: const Icon(Icons.close_rounded, size: 15, color: Colors.white),
                             ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 4,
-                          left: 6,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text('ШІ бачить', style: TextStyle(color: Colors.white, fontSize: 9)),
                           ),
                         ),
                       ],
                     ),
                   ),
-              ],
-            ),
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Row(
-              children: [
-                IconButton.filledTonal(
-                  tooltip: 'Додати (Скріншот / Камера)',
-                  onPressed: _showAttachmentMenu,
-                  icon: const Icon(CupertinoIcons.plus),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: cameraAttached ? 'Вимкнути камеру' : 'Увімкнути камеру',
-                  onPressed: _toggleCamera,
-                  icon: Icon(cameraAttached ? Icons.videocam_off_rounded : Icons.videocam_rounded),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: 'Закрити голосовий режим',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-                const Spacer(),
-                IconButton.filled(
-                  tooltip: loading
-                      ? 'Зупинити генерацію'
-                      : (listening
-                          ? 'Зупинити мікрофон'
-                          : (promptController.text.trim().isNotEmpty
-                              ? 'Надіслати'
-                              : 'Мікрофон')),
-                  onPressed: loading
+
+                // Live Gemini Orb + Equalizer Wave
+                _VoiceBubbleWidget(
+                  listening: listening,
+                  loading: loading,
+                  speaking: speaking,
+                  onTap: loading
                       ? () {
                           tts.stop();
                           setState(() => loading = false);
                         }
-                      : (listening
-                          ? _toggleMic
-                          : (promptController.text.trim().isNotEmpty
-                              ? () {
-                                  final p = promptController.text.trim();
-                                  promptController.clear();
-                                  _requestReply(p);
-                                }
-                              : _toggleMic)),
-                  icon: Icon(
-                    loading
-                        ? Icons.stop_rounded
-                        : (listening
-                            ? Icons.stop_rounded
-                            : (promptController.text.trim().isNotEmpty
-                                ? Icons.send_rounded
-                                : Icons.mic_rounded)),
+                      : _toggleMic,
+                ),
+                const SizedBox(height: 10),
+                if (loading)
+                  const UkrainianDualCubeSpinner(size: 28)
+                else
+                  _LiveEqualizerBars(active: listening || speaking, color: statusColor),
+
+                // Chat log area (Gemini Live style bubbles)
+                if (subtitlesEnabled) ...[
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: (transcript.isEmpty && response.isEmpty)
+                        ? Center(
+                            child: Text(
+                              t('voice_tap_hint'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.white70 : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            children: [
+                              if (transcript.isNotEmpty)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 6, left: 32),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.14)
+                                          : scheme.primaryContainer.withValues(alpha: 0.6),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Text(
+                                      transcript,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark ? Colors.white : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (response.isNotEmpty)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 24),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF232329)
+                                          : scheme.surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Text(
+                                      response,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark ? Colors.white : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+
+        if (showTextPanel)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: promptController,
+                    style: TextStyle(color: isDark ? Colors.white : scheme.onSurface),
+                    decoration: InputDecoration(
+                      hintText: t('voice_prompt_hint'),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+                    ),
+                    onSubmitted: (_) {
+                      final p = promptController.text.trim();
+                      if (p.isNotEmpty) {
+                        promptController.clear();
+                        _requestReply(p);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: () {
+                    final p = promptController.text.trim();
+                    if (p.isNotEmpty) {
+                      promptController.clear();
+                      _requestReply(p);
+                    }
+                  },
+                  icon: AppSvgIcons.icon(
+                    AppSvgIcons.arrowUpSendSvg,
+                    size: 18,
+                    color: scheme.onPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+        // Gemini Live Floating Control Dock
+        SafeArea(
+          top: false,
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1C1C22) : scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : scheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                // Mic toggle
+                _LiveDockButton(
+                  tooltip: listening ? 'Stop mic' : 'Mic',
+                  active: listening,
+                  activeColor: const Color(0xFF1A73E8),
+                  isDark: isDark,
+                  onTap: loading
+                      ? () {
+                          tts.stop();
+                          setState(() => loading = false);
+                        }
+                      : _toggleMic,
+                  icon: loading
+                      ? Icons.stop_rounded
+                      : (listening ? Icons.mic_rounded : Icons.mic_none_rounded),
+                ),
+                // Camera toggle
+                _LiveDockButton(
+                  tooltip: t('voice_camera_btn'),
+                  active: cameraAttached,
+                  activeColor: scheme.primary,
+                  isDark: isDark,
+                  onTap: _toggleCamera,
+                  icon: cameraAttached ? Icons.videocam_rounded : Icons.videocam_outlined,
+                ),
+                // Share Screen / Screenshot
+                _LiveDockButton(
+                  tooltip: t('voice_screen_btn'),
+                  active: screenshotAttached,
+                  activeColor: scheme.primary,
+                  isDark: isDark,
+                  onTap: _captureScreenForAnalysis,
+                  icon: Icons.screen_share_outlined,
+                ),
+                // Keyboard toggle
+                _LiveDockButton(
+                  tooltip: t('voice_keyboard_btn'),
+                  active: showTextPanel,
+                  activeColor: scheme.primary,
+                  isDark: isDark,
+                  onTap: () => setState(() => showTextPanel = !showTextPanel),
+                  icon: Icons.keyboard_outlined,
+                ),
+                // Red Call End / Disconnect button
+                Tooltip(
+                  message: t('voice_end_btn'),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      tts.stop();
+                      speech.stop();
+                      Navigator.of(context).pop();
+                    },
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEA4335),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.call_end_rounded, size: 21, color: Colors.white),
+                    ),
                   ),
                 ),
               ],
@@ -815,7 +973,10 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     );
 
     if (_isFullScreen) {
-      return Scaffold(body: SafeArea(child: mainContent));
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0E0E12) : scheme.surface,
+        body: SafeArea(child: mainContent),
+      );
     }
 
     return Scaffold(
@@ -829,14 +990,14 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             ),
           ),
           Container(
-            height: screenHeight * 0.5,
+            height: screenHeight * 0.62,
             decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              color: isDark ? const Color(0xFF141418) : scheme.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: .2),
-                  blurRadius: 10,
+                  color: Colors.black.withValues(alpha: .28),
+                  blurRadius: 14,
                   spreadRadius: 2,
                 ),
               ],
@@ -845,6 +1006,101 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LiveDockButton extends StatelessWidget {
+  const _LiveDockButton({
+    required this.tooltip,
+    required this.active,
+    required this.activeColor,
+    required this.isDark,
+    required this.onTap,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final bool active;
+  final Color activeColor;
+  final bool isDark;
+  final VoidCallback onTap;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = active
+        ? activeColor
+        : (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.07));
+    final fg = active ? Colors.white : (isDark ? Colors.white : const Color(0xFF18181B));
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(icon, size: 21, color: fg),
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveEqualizerBars extends StatefulWidget {
+  const _LiveEqualizerBars({required this.active, required this.color});
+  final bool active;
+  final Color color;
+
+  @override
+  State<_LiveEqualizerBars> createState() => _LiveEqualizerBarsState();
+}
+
+class _LiveEqualizerBarsState extends State<_LiveEqualizerBars>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        final t = widget.active ? _ctrl.value : 0.15;
+        final heights = [
+          8 + 10 * t,
+          10 + 16 * (1 - t),
+          12 + 18 * t,
+          10 + 14 * (1 - t),
+          8 + 10 * t,
+        ];
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: heights
+              .map(
+                (h) => Container(
+                  width: 4,
+                  height: h,
+                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                  decoration: BoxDecoration(
+                    color: widget.color.withValues(alpha: widget.active ? 0.9 : 0.4),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
     );
   }
 }

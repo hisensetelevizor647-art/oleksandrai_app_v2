@@ -70,6 +70,8 @@ class AppStrings {
     },
 
     // Sidebar / Drawer
+    'sidebar_modes': {'en': 'Modes', 'uk': 'Режими', 'sk': 'Režimy'},
+    'sidebar_learn': {'en': 'Learn', 'uk': 'Навчання', 'sk': 'Učenie'},
     'sidebar_chat': {'en': 'Chat', 'uk': 'Чат', 'sk': 'Chat'},
     'sidebar_code': {'en': 'Code', 'uk': 'Код', 'sk': 'Kód'},
     'sidebar_code_studio': {'en': 'Code Studio', 'uk': 'Код (Code Studio)', 'sk': 'Kód (Code Studio)'},
@@ -274,6 +276,20 @@ class AppStrings {
     'w_news_refresh': {'en': 'Refresh', 'uk': 'Оновити', 'sk': 'Obnoviť'},
     'w_news_empty': {'en': 'No news loaded yet', 'uk': 'Новини ще не завантажені', 'sk': 'Zatiaľ žiadne správy'},
     'w_details': {'en': 'Details', 'uk': 'Деталі', 'sk': 'Podrobnosti'},
+
+    // Voice Live Mode
+    'voice_live_title': {'en': 'OleksandrAi Live', 'uk': 'OleksandrAi Live', 'sk': 'OleksandrAi Live'},
+    'voice_status_listening': {'en': 'Listening...', 'uk': 'Слухаю...', 'sk': 'Počúvam...'},
+    'voice_status_thinking': {'en': 'Thinking...', 'uk': 'Думаю...', 'sk': 'Premýšľam...'},
+    'voice_status_speaking': {'en': 'Speaking', 'uk': 'Говорю', 'sk': 'Hovorím'},
+    'voice_status_standby': {'en': 'Live Ready', 'uk': 'Готовий до розмови', 'sk': 'Pripravený'},
+    'voice_camera_btn': {'en': 'Camera', 'uk': 'Камера', 'sk': 'Kamera'},
+    'voice_screen_btn': {'en': 'Share screen', 'uk': 'Екран', 'sk': 'Obrazovka'},
+    'voice_keyboard_btn': {'en': 'Text', 'uk': 'Текст', 'sk': 'Text'},
+    'voice_end_btn': {'en': 'End', 'uk': 'Завершити', 'sk': 'Ukončiť'},
+    'voice_ai_sees': {'en': 'AI sees', 'uk': 'ШІ бачить', 'sk': 'AI vidí'},
+    'voice_prompt_hint': {'en': 'Type during live session...', 'uk': 'Написати під час розмови...', 'sk': 'Napísať počas hovoru...'},
+    'voice_tap_hint': {'en': 'Tap mic or orb to speak live', 'uk': 'Натисніть мікрофон або сферу, щоб говорити', 'sk': 'Klepnite na mikrofón pre rozhovor'},
   };
 
   static String of(String key, String language) {

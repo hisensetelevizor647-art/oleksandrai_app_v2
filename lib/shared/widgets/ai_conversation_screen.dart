@@ -442,17 +442,22 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final isUltraModel = modelId == 'ultra-4' || safeModelId == 'ultra-4';
     final isTempChat = _isTemporarySession(sessionMode);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDarkPanel = isTempChat || isDark;
     final hasCustomAccent = scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF;
     final composerBg = isTempChat
-        ? (isDark ? Colors.white : const Color(0xFF18181B))
-        : (hasCustomAccent
-            ? scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.85)
-            : scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.82));
+        ? const Color(0xFF18181B)
+        : (isDark
+            ? const Color(0xFF18181C)
+            : (hasCustomAccent
+                ? scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.85)
+                : scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.82)));
     final composerBorder = isTempChat
-        ? (isDark ? Colors.white70 : Colors.black87)
-        : (hasCustomAccent
-            ? scheme.primary.withValues(alpha: isMobile ? 0.35 : 0.5)
-            : scheme.outlineVariant.withValues(alpha: isMobile ? 0.18 : 0.88));
+        ? Colors.white.withValues(alpha: 0.24)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.16)
+            : (hasCustomAccent
+                ? scheme.primary.withValues(alpha: isMobile ? 0.35 : 0.5)
+                : scheme.outlineVariant.withValues(alpha: isMobile ? 0.18 : 0.88)));
 
     Widget buildComposerSection() {
       return SafeArea(
@@ -482,6 +487,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                   ),
                   child: _ComposerPanel(
                     compactMode: compactMode,
+                    isDarkPanel: isDarkPanel,
                     sending: sending,
                     attachments: attachments,
                     editingMessageId: editingMessageId,
@@ -3163,6 +3169,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
 class _ComposerPanel extends StatelessWidget {
   const _ComposerPanel({
     required this.compactMode,
+    this.isDarkPanel = false,
     required this.sending,
     required this.attachments,
     required this.editingMessageId,
@@ -3193,6 +3200,7 @@ class _ComposerPanel extends StatelessWidget {
   });
 
   final bool compactMode;
+  final bool isDarkPanel;
   final bool sending;
   final List<_PickedAttachment> attachments;
   final String? editingMessageId;
@@ -3462,7 +3470,10 @@ class _ComposerPanel extends StatelessWidget {
     required bool showExpandButton,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final darkSurface = isDarkPanel || Theme.of(context).brightness == Brightness.dark;
+    final fgPrimary = darkSurface ? Colors.white : scheme.primary;
+    final fgText = darkSurface ? Colors.white : scheme.onSurface;
+    final fgMuted = darkSurface ? Colors.white70 : scheme.onSurfaceVariant;
     final isMultiline = inputController.text.contains('\n') || textLength > 28;
 
     final micButton = Container(
@@ -3470,16 +3481,9 @@ class _ComposerPanel extends StatelessWidget {
       height: 40,
       decoration: BoxDecoration(
         color: inlineMicListening
-            ? (isDark ? const Color(0xFF27272A) : const Color(0xFF18181B))
-            : (isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7)),
+            ? const Color(0xFFDC2626)
+            : (darkSurface ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFE4E4E7)),
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -3489,12 +3493,10 @@ class _ComposerPanel extends StatelessWidget {
           child: Tooltip(
             message: inlineMicListening ? 'Зупинити мікрофон' : 'Мікрофон',
             child: Center(
-              child: Icon(
-                inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
-                size: 20,
-                color: inlineMicListening
-                    ? Colors.white
-                    : (isDark ? Colors.white : const Color(0xFF18181B)),
+              child: AppSvgIcons.icon(
+                inlineMicListening ? AppSvgIcons.stopSquareSvg : AppSvgIcons.microphoneSvg,
+                size: 19,
+                color: darkSurface ? Colors.white : const Color(0xFF18181B),
               ),
             ),
           ),
@@ -3578,11 +3580,12 @@ class _ComposerPanel extends StatelessWidget {
                       focusNode: inputFocusNode,
                       minLines: isMultiline ? 2 : 1,
                       maxLines: null,
-                      style: TextStyle(color: scheme.onSurface, fontSize: 16, height: 1.25),
+                      cursorColor: fgText,
+                      style: TextStyle(color: fgText, fontSize: 16, height: 1.25),
                       decoration: InputDecoration.collapsed(
                         hintText: AppStrings.of('composer_hint', lang),
                         hintStyle: TextStyle(
-                          color: scheme.onSurfaceVariant.withValues(alpha: .72),
+                          color: fgMuted.withValues(alpha: .78),
                           fontSize: 16,
                         ),
                       ),
@@ -3602,7 +3605,7 @@ class _ComposerPanel extends StatelessWidget {
                 onPressed: sending ? null : onPickAttachments,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-                icon: Icon(Icons.add_rounded, size: 24, color: scheme.primary),
+                icon: AppSvgIcons.icon(AppSvgIcons.plusIconSvg, size: 22, color: fgPrimary),
               ),
               if (onRefinePrompt != null)
                 IconButton(
@@ -3614,12 +3617,12 @@ class _ComposerPanel extends StatelessWidget {
                       ? SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: fgPrimary),
                         )
                       : AppSvgIcons.icon(
                           AppSvgIcons.pencilSparklesSvg,
                           size: 19,
-                          color: scheme.primary,
+                          color: fgPrimary,
                         ),
                 ),
               if (onToggleSearchMode != null)
@@ -3628,10 +3631,12 @@ class _ComposerPanel extends StatelessWidget {
                   onPressed: sending ? null : onToggleSearchMode,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(width: 34, height: 38),
-                  icon: Icon(
-                    CupertinoIcons.globe,
+                  icon: AppSvgIcons.icon(
+                    AppSvgIcons.searchGlobeSvg,
                     size: 18,
-                    color: searchModeEnabled ? scheme.primary : scheme.onSurfaceVariant,
+                    color: searchModeEnabled
+                        ? (darkSurface ? Colors.white : scheme.primary)
+                        : fgMuted,
                   ),
                 ),
               const SizedBox(width: 4),
@@ -3665,7 +3670,9 @@ class _ComposerPanel extends StatelessWidget {
                             height: 32,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: scheme.primaryContainer.withValues(alpha: 0.55),
+                              color: darkSurface
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : scheme.primaryContainer.withValues(alpha: 0.55),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Row(
@@ -3679,12 +3686,12 @@ class _ComposerPanel extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: scheme.primary,
+                                      color: fgPrimary,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 2),
-                                Icon(Icons.expand_more_rounded, size: 16, color: scheme.primary),
+                                Icon(Icons.expand_more_rounded, size: 16, color: fgPrimary),
                               ],
                             ),
                           ),
@@ -3716,7 +3723,11 @@ class _ComposerPanel extends StatelessWidget {
                 ),
               micButton,
               const SizedBox(width: 5),
-              _ActionButton(state: actionState, onPressed: onActionPressed),
+              _ActionButton(
+                state: actionState,
+                isDarkPanel: darkSurface,
+                onPressed: onActionPressed,
+              ),
             ],
           ),
         ],
@@ -4018,16 +4029,23 @@ class _ComposerStatusPill extends StatelessWidget {
 }
 
 class _ActionButton extends StatelessWidget {
-  const _ActionButton({required this.state, required this.onPressed});
+  const _ActionButton({
+    required this.state,
+    required this.onPressed,
+    this.isDarkPanel = false,
+  });
 
   final PromptActionState state;
   final Future<void> Function() onPressed;
+  final bool isDarkPanel;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasCustomAccent = scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF;
+    final isDark = isDarkPanel || Theme.of(context).brightness == Brightness.dark;
+    final hasCustomAccent = !isDarkPanel &&
+        scheme.primary.value != 0xFF000000 &&
+        scheme.primary.value != 0xFFFFFFFF;
 
     final Color circleBg;
     final Color iconColor;
@@ -4042,7 +4060,7 @@ class _ActionButton extends StatelessWidget {
         iconColor = hasCustomAccent
             ? scheme.onPrimary
             : (isDark ? Colors.black : Colors.white);
-        iconWidget = Icon(Icons.graphic_eq_rounded, size: 22, color: iconColor);
+        iconWidget = AppSvgIcons.icon(AppSvgIcons.voiceLiveOrbSvg, size: 20, color: iconColor);
         tooltip = 'Голосовий асистент';
         break;
       case PromptActionState.send:
@@ -4052,13 +4070,13 @@ class _ActionButton extends StatelessWidget {
         iconColor = hasCustomAccent
             ? scheme.onPrimary
             : (isDark ? Colors.black : Colors.white);
-        iconWidget = Icon(Icons.arrow_upward_rounded, size: 22, color: iconColor);
+        iconWidget = AppSvgIcons.icon(AppSvgIcons.arrowUpSendSvg, size: 20, color: iconColor);
         tooltip = 'Надіслати';
         break;
       case PromptActionState.stop:
-        circleBg = isDark ? const Color(0xFF27272A) : const Color(0xFF18181B);
+        circleBg = isDark ? Colors.white.withValues(alpha: 0.22) : const Color(0xFF18181B);
         iconColor = Colors.white;
-        iconWidget = Icon(Icons.stop_rounded, size: 22, color: iconColor);
+        iconWidget = AppSvgIcons.icon(AppSvgIcons.stopSquareSvg, size: 18, color: iconColor);
         tooltip = 'Зупинити';
         break;
     }
