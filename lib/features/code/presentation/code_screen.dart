@@ -15,12 +15,14 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/localization/app_strings.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
+import '../../../shared/widgets/model_picker_sheet.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
 import '../domain/code_studio_state.dart';
 
@@ -418,105 +420,19 @@ Generated at: ${DateTime.now().toIso8601String()}
   Future<void> _openModelPicker({String? subSection}) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
+    final lang = ref.read(appLanguageProvider);
 
-    final models4 = profiles.where((p) => p.id.endsWith('-4') || p.id == 'design-1-3').toList();
-    final models3 = profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules' || p.id == 'design-1-2').toList();
-    final legacyModels = profiles.where((p) => !models4.contains(p) && !models3.contains(p)).toList();
-
-    List<Widget> items;
-    if (subSection == '3.0') {
-      items = [
-        ListTile(
-          leading: const Icon(CupertinoIcons.arrow_left),
-          title: const Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.bold)),
-          onTap: () => Navigator.of(context).pop('__back__'),
-        ),
-        const Divider(),
-        ...models3.map(
-          (profile) => ListTile(
-            leading: Icon(
-              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-            ),
-            title: Text(profile.displayName),
-            onTap: () => Navigator.of(context).pop(profile.id),
-          ),
-        ),
-      ];
-    } else if (subSection == 'old') {
-      items = [
-        ListTile(
-          leading: const Icon(CupertinoIcons.arrow_left),
-          title: const Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.bold)),
-          onTap: () => Navigator.of(context).pop('__back__'),
-        ),
-        const Divider(),
-        ...legacyModels.map(
-          (profile) => ListTile(
-            leading: Icon(
-              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-            ),
-            title: Text(profile.displayName),
-            onTap: () => Navigator.of(context).pop(profile.id),
-          ),
-        ),
-      ];
-    } else {
-      items = [
-        ...models4.map(
-          (profile) => ListTile(
-            leading: Icon(
-              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-            ),
-            title: Text(profile.displayName),
-            onTap: () => Navigator.of(context).pop(profile.id),
-          ),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(CupertinoIcons.folder),
-          title: const Text('Old 3.0 models'),
-          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-          onTap: () => Navigator.of(context).pop('__section_3.0__'),
-        ),
-        ListTile(
-          leading: const Icon(CupertinoIcons.archivebox),
-          title: const Text('Older models (Pro, Flash, Thinking)'),
-          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-          onTap: () => Navigator.of(context).pop('__section_old__'),
-        ),
-      ];
-    }
-
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: items),
-      ),
+    await ModelPickerSheet.show(
+      context,
+      selectedId: selectedId,
+      profiles: profiles,
+      language: lang,
+      onSelected: (picked) async {
+        if (picked.trim().isEmpty) return;
+        ref.read(selectedModelProvider.notifier).state = picked;
+        await ref.read(parityStorageProvider).setAiMode(picked);
+      },
     );
-    if (picked == null) {
-      return;
-    }
-    if (picked == '__back__') {
-      if (mounted) {
-        await _openModelPicker();
-      }
-      return;
-    }
-    if (picked == '__section_3.0__') {
-      if (mounted) {
-        await _openModelPicker(subSection: '3.0');
-      }
-      return;
-    }
-    if (picked == '__section_old__') {
-      if (mounted) {
-        await _openModelPicker(subSection: 'old');
-      }
-      return;
-    }
-    ref.read(selectedModelProvider.notifier).state = picked;
-    await ref.read(parityStorageProvider).setAiMode(picked);
   }
 
   Future<void> _openPromptActions() async {
@@ -751,7 +667,7 @@ Generated at: ${DateTime.now().toIso8601String()}
                 ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
           child: _CodePromptPanel(
             controller: promptController,
             language: state.language,
@@ -770,12 +686,16 @@ Generated at: ${DateTime.now().toIso8601String()}
             onSend: _send,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 10),
-          child: _CodeSegmentedTabs(
-            activeTab: state.activeTab,
-            onTab: (tab) =>
-                setState(() => state = state.copyWith(activeTab: tab)),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
+            child: _CodeSegmentedTabs(
+              activeTab: state.activeTab,
+              appLanguage: ref.watch(appLanguageProvider),
+              onTab: (tab) =>
+                  setState(() => state = state.copyWith(activeTab: tab)),
+            ),
           ),
         ),
       ],
@@ -942,10 +862,10 @@ class _CodePromptPanel extends StatelessWidget {
         final showFullscreen = value.text.trim().length > 300;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: scheme.outlineVariant.withValues(alpha: .55),
             ),
@@ -969,63 +889,113 @@ class _CodePromptPanel extends StatelessWidget {
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.bottomCenter,
-                child: TextField(
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: maxLines,
-                  decoration: const InputDecoration.collapsed(
-                    hintText: 'Опишіть зміни або нові функції...',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: TextField(
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: maxLines,
+                    decoration: const InputDecoration.collapsed(
+                      hintText: 'Опишіть зміни або нові функції...',
+                    ),
+                    onSubmitted: (_) => onSend(),
                   ),
-                  onSubmitted: (_) => onSend(),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  IconButton(
+                    tooltip: 'Додати',
+                    onPressed: sending ? null : onAddTap,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    icon: Icon(
+                      Icons.add_rounded,
+                      size: 23,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: onLanguageTap,
+                    child: Container(
+                      height: 30,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          ActionChip(
-                            avatar: const Icon(CupertinoIcons.gear, size: 16),
-                            label: Text(modelLabel),
-                            onPressed: onModelTap,
+                          Icon(
+                            CupertinoIcons.chevron_left_slash_chevron_right,
+                            size: 13,
+                            color: scheme.onSurface,
                           ),
-                          const SizedBox(width: 8),
-                          ActionChip(
-                            avatar: const Icon(
-                              CupertinoIcons.chevron_left_slash_chevron_right,
-                              size: 16,
-                            ),
-                            label: Text(language),
-                            onPressed: onLanguageTap,
-                          ),
-                          const SizedBox(width: 8),
-                          ActionChip(
-                            avatar: const Icon(CupertinoIcons.globe, size: 16),
-                            label: Text(webEnabled ? 'Web' : 'Local'),
-                            onPressed: onWebTap,
+                          const SizedBox(width: 4),
+                          Text(
+                            language,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   IconButton(
-                    tooltip: 'Додати',
-                    onPressed: sending ? null : onAddTap,
+                    tooltip: webEnabled ? 'Web' : 'Local',
+                    onPressed: onWebTap,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                    constraints: const BoxConstraints.tightFor(width: 32, height: 32),
                     icon: Icon(
-                      Icons.add_rounded,
-                      size: 24,
-                      color: scheme.primary,
+                      CupertinoIcons.globe,
+                      size: 17,
+                      color: webEnabled ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: onModelTap,
+                        child: Container(
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  modelLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(Icons.expand_more_rounded, size: 15, color: scheme.primary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: micListening
                           ? (Theme.of(context).brightness == Brightness.dark
@@ -1046,7 +1016,7 @@ class _CodePromptPanel extends StatelessWidget {
                           child: Center(
                             child: Icon(
                               micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                              size: 22,
+                              size: 19,
                               color: micListening
                                   ? Colors.white
                                   : (Theme.of(context).brightness == Brightness.dark
@@ -1060,9 +1030,9 @@ class _CodePromptPanel extends StatelessWidget {
                   ),
                   if (micListening)
                     Padding(
-                      padding: const EdgeInsets.only(left: 6, right: 4),
+                      padding: const EdgeInsets.only(left: 4, right: 2),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: (Theme.of(context).brightness == Brightness.dark
                                   ? const Color(0xFF27272A)
@@ -1082,15 +1052,15 @@ class _CodePromptPanel extends StatelessWidget {
                                 ? Colors.white
                                 : const Color(0xFF18181B),
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                            fontSize: 11,
                           ),
                         ),
                       ),
                     ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: sending
                           ? (Theme.of(context).brightness == Brightness.dark
@@ -1120,7 +1090,7 @@ class _CodePromptPanel extends StatelessWidget {
                           child: Center(
                             child: Icon(
                               sending ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                              size: 22,
+                              size: 19,
                               color: sending
                                   ? Colors.white
                                   : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
@@ -1160,18 +1130,26 @@ int _promptMaxLines(BuildContext context, String value) {
 }
 
 class _CodeSegmentedTabs extends StatelessWidget {
-  const _CodeSegmentedTabs({required this.activeTab, required this.onTab});
+  const _CodeSegmentedTabs({
+    required this.activeTab,
+    required this.onTab,
+    this.appLanguage = 'uk',
+  });
 
   final CodeStudioTab activeTab;
   final ValueChanged<CodeStudioTab> onTab;
+  final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
+        color: isDark
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.85)
+            : scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
       ),
@@ -1181,13 +1159,13 @@ class _CodeSegmentedTabs extends StatelessWidget {
           _CodeTabButton(
             active: activeTab == CodeStudioTab.chat,
             icon: CupertinoIcons.chat_bubble,
-            label: 'Чат',
+            label: AppStrings.of('code_tab_chat', appLanguage),
             onTap: () => onTab(CodeStudioTab.chat),
           ),
           _CodeTabButton(
             active: activeTab == CodeStudioTab.code,
             icon: CupertinoIcons.square_split_2x2,
-            label: 'Сторінка коду',
+            label: AppStrings.of('code_tab_code', appLanguage),
             onTap: () => onTab(CodeStudioTab.code),
           ),
         ],
@@ -1211,15 +1189,18 @@ class _CodeTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeBg = isDark ? scheme.onSurface : scheme.primary;
+    final activeFg = isDark ? scheme.surface : scheme.onPrimary;
     return TextButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
+      icon: Icon(icon, size: 17),
+      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
       style: TextButton.styleFrom(
-        backgroundColor: active ? Colors.black : Colors.transparent,
-        foregroundColor: active
-            ? Colors.white
-            : Theme.of(context).colorScheme.onSurfaceVariant,
+        backgroundColor: active ? activeBg : Colors.transparent,
+        foregroundColor: active ? activeFg : scheme.onSurfaceVariant,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
     );

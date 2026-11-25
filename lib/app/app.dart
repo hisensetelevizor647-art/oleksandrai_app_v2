@@ -17,10 +17,29 @@ class OleksandrAiApp extends ConsumerWidget {
       data: (_) {
         final router = ref.watch(appRouterProvider);
         final themeMode = ref.watch(themeModeProvider);
+        final gradientEnabled = ref.watch(gradientThemeEnabledProvider);
+        final gradientPreset = ref.watch(gradientThemePresetProvider);
         final showWelcome = ref.watch(showWelcomeProvider);
         final accent = oaAccentColorFromValue(ref.watch(accentColorProvider));
-        final theme = buildLightTheme(seedColor: accent);
-        final darkTheme = buildDarkTheme(seedColor: accent);
+        final theme = buildLightTheme(
+          seedColor: accent,
+          gradientEnabled: gradientEnabled,
+        );
+        final darkTheme = buildDarkTheme(
+          seedColor: accent,
+          gradientEnabled: gradientEnabled,
+        );
+
+        Widget wrapGradient(BuildContext ctx, Widget? child) {
+          if (!gradientEnabled || child == null) {
+            return child ?? const SizedBox.shrink();
+          }
+          final brightness = Theme.of(ctx).brightness;
+          return DecoratedBox(
+            decoration: buildGradientDecoration(gradientPreset, brightness),
+            child: child,
+          );
+        }
 
         if (showWelcome) {
           return MaterialApp(
@@ -29,6 +48,7 @@ class OleksandrAiApp extends ConsumerWidget {
             theme: theme,
             darkTheme: darkTheme,
             themeMode: themeMode,
+            builder: wrapGradient,
             home: const WelcomeScreen(),
           );
         }
@@ -39,6 +59,7 @@ class OleksandrAiApp extends ConsumerWidget {
           theme: theme,
           darkTheme: darkTheme,
           themeMode: themeMode,
+          builder: wrapGradient,
           routerConfig: router,
         );
       },

@@ -12,9 +12,11 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/localization/app_strings.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/model_picker_sheet.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
 import 'saved_tests_screen.dart';
 
@@ -37,9 +39,10 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   Timer? promptMicTimer;
   String promptMicBaseInput = '';
   int questionCount = 8;
-  String testType = 'multiple choice';
+  String testType = 'quiz';
   List<_TestQuestion> questions = const [];
   List<int?> answers = const [];
+  final List<({String name, String base64Data, Uint8List bytes})> attachedImages = [];
 
   @override
   void dispose() {
@@ -86,7 +89,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
 
   Future<void> _generate() async {
     final prompt = promptController.text.trim();
-    if (prompt.isEmpty || generating) {
+    if ((prompt.isEmpty && attachedImages.isEmpty) || generating) {
       return;
     }
     setState(() => generating = true);
@@ -98,16 +101,20 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       final custom = await ref
           .read(appStorageProvider)
           .getString(WebStorageKeys.customSystemPrompt);
+      final ocrHint = attachedImages.isNotEmpty
+          ? 'Analyze the attached image(s) using OCR and extract facts/questions from the content.\n'
+          : '';
       final response = await ref
           .read(aiProviderClientProvider)
           .sendChat(
             history: const [],
             prompt:
-                'Create an interactive test from this request. Return strict JSON array only. '
+                '${ocrHint}Create an interactive test from this request. Return strict JSON array only. '
                 'Each item must be {"question":"...","options":["...","...","...","..."],"correctIndex":0}. '
-                'Make $questionCount questions. Test type: $testType.\n\nRequest:\n$prompt',
+                'Make $questionCount questions. Test format: $testType.\n\nRequest:\n${prompt.isEmpty ? "Create questions based on the attached study photo(s)." : prompt}',
             profile: model,
             ultraPowerLevel: ref.read(selectedUltraPowerProvider),
+            imageBase64: attachedImages.isNotEmpty ? attachedImages.first.base64Data : null,
             systemPrompt: CompanyPrompts.compose(
               basePrompt:
                   'You are OleksandrAi test builder. Return only strict JSON.',
@@ -516,13 +523,21 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     final picked = await imagePicker.pickImage(
       source: source,
       preferredCameraDevice: cameraDevice,
+      imageQuality: 85,
+      maxWidth: 1600,
     );
     if (picked == null) {
       return;
     }
-    _appendPromptParts([
-      'Attached image source: ${picked.name}. Use it as study context if image analysis is available.',
-    ]);
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      attachedImages.add((
+        name: picked.name,
+        base64Data: base64Encode(bytes),
+        bytes: bytes,
+      ));
+    });
   }
 
   void _appendPromptParts(List<String> parts) {
@@ -536,6 +551,8 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   }
 
   Future<void> _openTestTypePicker() async {
+    final lang = ref.read(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -543,24 +560,35 @@ class _TestScreenState extends ConsumerState<TestScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Test type')),
             ListTile(
-              leading: const Icon(CupertinoIcons.checkmark_square),
-              title: const Text('Multiple choice test'),
-              subtitle: const Text('Classic options with one correct answer'),
-              onTap: () => Navigator.of(context).pop('multiple choice'),
+              title: Text(
+                t('test_format_title'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.square_stack_3d_up),
-              title: const Text('Flashcards'),
-              subtitle: const Text('Question and answer cards'),
+              leading: const Icon(Icons.quiz_outlined),
+              title: Text(t('test_format_quiz')),
+              trailing: testType == 'quiz' ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop('quiz'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.compare_arrows_rounded),
+              title: Text(t('test_format_matching')),
+              trailing: testType == 'matching' ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop('matching'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.style_outlined),
+              title: Text(t('test_format_flashcards')),
+              trailing: testType == 'flashcards' ? const Icon(Icons.check_rounded) : null,
               onTap: () => Navigator.of(context).pop('flashcards'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.pencil),
-              title: const Text('Written answers'),
-              subtitle: const Text('User types the answer'),
-              onTap: () => Navigator.of(context).pop('written answers'),
+              leading: const Icon(Icons.edit_note_rounded),
+              title: Text(t('test_format_fill')),
+              trailing: testType == 'fill_blank' ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop('fill_blank'),
             ),
           ],
         ),
@@ -692,105 +720,18 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   Future<void> _openModelPicker({String? subSection}) async {
     final selectedId = ref.read(selectedModelProvider);
     final profiles = ref.read(modelProfilesProvider);
-
-    final models4 = profiles.where((p) => p.id.endsWith('-4') || p.id == 'design-1-3').toList();
-    final models3 = profiles.where((p) => p.id.endsWith('-3') || p.id == 'jules' || p.id == 'design-1-2').toList();
-    final legacyModels = profiles.where((p) => !models4.contains(p) && !models3.contains(p)).toList();
-
-    List<Widget> items;
-    if (subSection == '3.0') {
-      items = [
-        ListTile(
-          leading: const Icon(CupertinoIcons.arrow_left),
-          title: const Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.bold)),
-          onTap: () => Navigator.of(context).pop('__back__'),
-        ),
-        const Divider(),
-        ...models3.map(
-          (profile) => ListTile(
-            leading: Icon(
-              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-            ),
-            title: Text(profile.displayName),
-            onTap: () => Navigator.of(context).pop(profile.id),
-          ),
-        ),
-      ];
-    } else if (subSection == 'old') {
-      items = [
-        ListTile(
-          leading: const Icon(CupertinoIcons.arrow_left),
-          title: const Text('Назад до 4.0 моделей', style: TextStyle(fontWeight: FontWeight.bold)),
-          onTap: () => Navigator.of(context).pop('__back__'),
-        ),
-        const Divider(),
-        ...legacyModels.map(
-          (profile) => ListTile(
-            leading: Icon(
-              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-            ),
-            title: Text(profile.displayName),
-            onTap: () => Navigator.of(context).pop(profile.id),
-          ),
-        ),
-      ];
-    } else {
-      items = [
-        ...models4.map(
-          (profile) => ListTile(
-            leading: Icon(
-              profile.id == selectedId ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-            ),
-            title: Text(profile.displayName),
-            onTap: () => Navigator.of(context).pop(profile.id),
-          ),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(CupertinoIcons.folder),
-          title: const Text('Old 3.0 models'),
-          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-          onTap: () => Navigator.of(context).pop('__section_3.0__'),
-        ),
-        ListTile(
-          leading: const Icon(CupertinoIcons.archivebox),
-          title: const Text('Older models (Pro, Flash, Thinking)'),
-          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-          onTap: () => Navigator.of(context).pop('__section_old__'),
-        ),
-      ];
-    }
-
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: items),
-      ),
+    final lang = ref.read(appLanguageProvider);
+    await ModelPickerSheet.show(
+      context,
+      selectedId: selectedId,
+      profiles: profiles,
+      language: lang,
+      onSelected: (picked) async {
+        if (picked.trim().isEmpty) return;
+        ref.read(selectedModelProvider.notifier).state = picked;
+        await ref.read(parityStorageProvider).setAiMode(picked);
+      },
     );
-    if (picked == null) {
-      return;
-    }
-    if (picked == '__back__') {
-      if (mounted) {
-        await _openModelPicker();
-      }
-      return;
-    }
-    if (picked == '__section_3.0__') {
-      if (mounted) {
-        await _openModelPicker(subSection: '3.0');
-      }
-      return;
-    }
-    if (picked == '__section_old__') {
-      if (mounted) {
-        await _openModelPicker(subSection: 'old');
-      }
-      return;
-    }
-    ref.read(selectedModelProvider.notifier).state = picked;
-    await ref.read(parityStorageProvider).setAiMode(picked);
   }
 
   Future<void> _togglePromptMic() async {
@@ -903,6 +844,8 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       ref.watch(selectedModelProvider),
       profiles: ref.watch(modelProfilesProvider),
     );
+    final lang = ref.watch(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
     final scheme = Theme.of(context).colorScheme;
     final hasResults = questions.isNotEmpty;
     final progress = questions.isEmpty
@@ -910,97 +853,138 @@ class _TestScreenState extends ConsumerState<TestScreen> {
         : _answeredCount / questions.length;
 
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-              child: Row(
-                children: [
-                  _BrandPill(),
-                  const Spacer(),
-                  _RoundIconButton(
-                    tooltip: 'Share test',
-                    customIcon: AppSvgIcons.icon(AppSvgIcons.share2Svg, size: 18, color: scheme.onSurface),
-                    onPressed: () => _shareAsInteractiveHtml(context),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onDoubleTap: _openSavedTests,
-                    child: _RoundIconButton(
-                      tooltip: questions.isEmpty ? 'Saved tests' : 'Save test',
-                      icon: CupertinoIcons.bookmark,
+        child: ClipRect(
+          child: Column(
+            children: [
+              // Layer 1: Toolbar buttons
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _RoundIconButton(
+                      tooltip: t('test_share'),
+                      customIcon: AppSvgIcons.icon(AppSvgIcons.share2Svg, size: 18, color: scheme.onSurface),
+                      onPressed: () => _shareAsInteractiveHtml(context),
+                    ),
+                    const SizedBox(width: 8),
+                    _RoundIconButton(
+                      tooltip: t('test_favorites'),
+                      icon: CupertinoIcons.star,
                       onPressed: _handleSaveTap,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _RoundIconButton(
-                    tooltip: 'Stats',
-                    icon: CupertinoIcons.chart_bar,
-                    onPressed: _showAnalytics,
-                  ),
-                  const SizedBox(width: 8),
-                  _RoundIconButton(
-                    tooltip: 'Settings',
-                    icon: CupertinoIcons.gear,
-                    onPressed: _openTestSettings,
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: hasResults
-                  ? ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
-                      itemCount: questions.length + 1,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return _ScoreRing(
-                            progress: progress,
-                            label: '$_score / ${questions.length}',
-                            subtitle: 'Answered $_answeredCount',
-                          );
-                        }
-                        final questionIndex = index - 1;
-                        final question = questions[questionIndex];
-                        return _QuestionCard(
-                          index: questionIndex,
-                          question: question,
-                          answer: answers[questionIndex],
-                          onSelect: (value) {
-                            final next = [...answers];
-                            next[questionIndex] = value;
-                            setState(() => answers = next);
-                          },
-                        );
-                      },
-                    )
-                  : Center(
-                      child: generating
-                          ? const CircularProgressIndicator()
-                          : const SizedBox.shrink(),
+                    const SizedBox(width: 8),
+                    _RoundIconButton(
+                      tooltip: t('test_history'),
+                      icon: CupertinoIcons.clock,
+                      onPressed: _openSavedTests,
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: _TestPromptPanel(
-                controller: promptController,
-                modelLabel: model.displayName,
-                generating: generating,
-                micListening: promptMicListening,
-                micSeconds: promptMicSeconds,
-                onModelTap: _openModelPicker,
-                onAddSource: _pickTestSources,
-                onToolsTap: _openTestTypePicker,
-                onExpandPrompt: _openPromptEditor,
-                onMic: _togglePromptMic,
-                onGenerate: _generate,
-                onStop: () => setState(() => generating = false),
+                    const SizedBox(width: 8),
+                    _RoundIconButton(
+                      tooltip: t('test_settings'),
+                      icon: CupertinoIcons.gear,
+                      onPressed: _openTestSettings,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              // Layer 2: Oleksandrtest title + Points badge + Reset button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                child: Row(
+                  children: [
+                    Expanded(child: _BrandPill(label: t('test_brand'))),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${t('test_points')}: $_score',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    _RoundIconButton(
+                      tooltip: t('test_reset_points'),
+                      icon: CupertinoIcons.refresh,
+                      onPressed: () {
+                        setState(() {
+                          answers = List<int?>.filled(questions.length, null);
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: hasResults
+                    ? ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                        itemCount: questions.length + 1,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          if (index == 0) {
+                            return _ScoreRing(
+                              progress: progress,
+                              label: '$_score / ${questions.length}',
+                              subtitle: '${t('test_points')}: $_score ($_answeredCount/${questions.length})',
+                            );
+                          }
+                          final questionIndex = index - 1;
+                          final question = questions[questionIndex];
+                          return _QuestionCard(
+                            index: questionIndex,
+                            question: question,
+                            answer: answers[questionIndex],
+                            onSelect: (value) {
+                              final next = [...answers];
+                              next[questionIndex] = value;
+                              setState(() => answers = next);
+                            },
+                          );
+                        },
+                      )
+                    : Center(
+                        child: generating
+                            ? const CircularProgressIndicator()
+                            : const SizedBox.shrink(),
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                child: _TestPromptPanel(
+                  controller: promptController,
+                  modelLabel: model.displayName,
+                  appLanguage: lang,
+                  testType: testType,
+                  attachedImages: attachedImages,
+                  onRemoveImage: (i) => setState(() => attachedImages.removeAt(i)),
+                  generating: generating,
+                  micListening: promptMicListening,
+                  micSeconds: promptMicSeconds,
+                  onModelTap: _openModelPicker,
+                  onAddSource: _pickTestSources,
+                  onToolsTap: _openTestTypePicker,
+                  onExpandPrompt: _openPromptEditor,
+                  onMic: _togglePromptMic,
+                  onGenerate: _generate,
+                  onStop: () => setState(() => generating = false),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1008,30 +992,41 @@ class _TestScreenState extends ConsumerState<TestScreen> {
 }
 
 class _BrandPill extends StatelessWidget {
+  const _BrandPill({this.label = 'Oleksandrtest'});
+  final String label;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      height: 54,
-      padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+      height: 44,
+      padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(11),
             child: Image.asset(
               'assets/branding/logo_square.png',
-              width: 38,
-              height: 38,
+              width: 30,
+              height: 30,
               fit: BoxFit.cover,
             ),
           ),
-          const SizedBox(width: 10),
-          const Text('Oleksandr Test', style: TextStyle(fontSize: 16)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
     );
@@ -1074,6 +1069,10 @@ class _TestPromptPanel extends StatelessWidget {
   const _TestPromptPanel({
     required this.controller,
     required this.modelLabel,
+    required this.appLanguage,
+    required this.testType,
+    required this.attachedImages,
+    required this.onRemoveImage,
     required this.generating,
     required this.micListening,
     required this.micSeconds,
@@ -1088,6 +1087,10 @@ class _TestPromptPanel extends StatelessWidget {
 
   final TextEditingController controller;
   final String modelLabel;
+  final String appLanguage;
+  final String testType;
+  final List<({String name, String base64Data, Uint8List bytes})> attachedImages;
+  final ValueChanged<int> onRemoveImage;
   final bool generating;
   final bool micListening;
   final int micSeconds;
@@ -1099,6 +1102,13 @@ class _TestPromptPanel extends StatelessWidget {
   final Future<void> Function() onGenerate;
   final VoidCallback? onStop;
 
+  IconData _formatIcon() => switch (testType) {
+        'matching' => Icons.compare_arrows_rounded,
+        'flashcards' => Icons.style_outlined,
+        'fill_blank' => Icons.edit_note_rounded,
+        _ => Icons.quiz_outlined,
+      };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -1106,14 +1116,13 @@ class _TestPromptPanel extends StatelessWidget {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
-        final maxLines = _promptMaxLines(context, value.text);
         final showFullscreen = value.text.trim().length >= 300;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: scheme.outlineVariant.withValues(alpha: .55),
             ),
@@ -1138,70 +1147,136 @@ class _TestPromptPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                ),
-                child: TextField(
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: null,
-                  decoration: const InputDecoration.collapsed(
-                    hintText: 'Про що створити тест?',
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Додати джерело',
-                    onPressed: generating ? null : onAddSource,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    icon: Icon(CupertinoIcons.plus, size: 20, color: scheme.primary),
-                  ),
-                  const SizedBox(width: 2),
-                  IconButton(
-                    tooltip: 'Формат тесту',
-                    onPressed: onToolsTap,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    icon: AppSvgIcons.icon(
-                      AppSvgIcons.testFormatSwitchSvg,
-                      size: 18,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  TextButton(
-                    onPressed: onModelTap,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+              if (attachedImages.isNotEmpty) ...[
+                SizedBox(
+                  height: 54,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: attachedImages.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) => Stack(
                       children: [
-                        Text(
-                          modelLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.memory(
+                            attachedImages[i].bytes,
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
                           ),
                         ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          CupertinoIcons.chevron_down,
-                          size: 12,
-                          color: scheme.onSurfaceVariant,
+                        Positioned(
+                          right: 2,
+                          top: 2,
+                          child: InkWell(
+                            onTap: () => onRemoveImage(i),
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: const BoxDecoration(
+                                color: Colors.black87,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, size: 12, color: Colors.white),
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const Spacer(),
+                ),
+                const SizedBox(height: 6),
+              ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+                  ),
+                  child: TextField(
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: null,
+                    decoration: InputDecoration.collapsed(
+                      hintText: AppStrings.of('test_prompt_hint', appLanguage),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: AppStrings.of('test_attach_files', appLanguage),
+                    onPressed: generating ? null : onAddSource,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    icon: Icon(CupertinoIcons.plus, size: 20, color: scheme.primary),
+                  ),
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: AppStrings.of('test_format_title', appLanguage),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: onToolsTap,
+                      child: Container(
+                        width: 46,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(_formatIcon(), size: 16, color: scheme.onSurface),
+                            Icon(Icons.arrow_drop_down_rounded, size: 16, color: scheme.onSurfaceVariant),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: onModelTap,
+                        child: Container(
+                          height: 32,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  modelLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(Icons.expand_more_rounded, size: 15, color: scheme.primary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   if (micListening)
                     Padding(
                       padding: const EdgeInsets.only(right: 4),

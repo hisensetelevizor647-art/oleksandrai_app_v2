@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class WidgetsScreen extends ConsumerStatefulWidget {
@@ -30,7 +31,14 @@ class _WeatherCoordinates {
 
 class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   static const _widgetsChannel = MethodChannel('ai.oleksandrai.app/widgets');
-  static const _widgetIds = <String>['quick_actions', 'weather', 'reminders', 'health', 'news'];
+  static const _widgetIds = <String>[
+    'weather',
+    'calendar',
+    'motivation',
+    'reminders',
+    'health',
+    'news',
+  ];
 
   final cityController = TextEditingController(text: 'Kyiv');
   final reminderController = TextEditingController();
@@ -44,8 +52,12 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
   bool healthAvailable = false;
   bool healthConnected = false;
   int stepsToday = 0;
+  int waterGlasses = 0;
   double sleepHours = 0;
   int dailyStepsGoal = 8000;
+  int motivationIndex = 0;
+  DateTime selectedDate = DateTime.now();
+  Set<String> enabledWidgets = <String>{..._widgetIds};
 
   String weatherLocationLabel = 'Device location';
   Map<String, dynamic>? weather;
@@ -86,6 +98,18 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     final rawManual = await storage.getString('oa_widget_weather_manual_v1');
     final rawCity = await storage.getString('oa_widget_weather_city_v1');
     final rawOrder = await storage.getString('oa_widget_order_v1');
+    final rawEnabled = await storage.getString('oa_enabled_widgets_v1');
+    final rawWater = await storage.getString('oa_widget_water_v1');
+    waterGlasses = int.tryParse(rawWater ?? '') ?? 0;
+    if (rawEnabled != null && rawEnabled.isNotEmpty) {
+      final decoded = jsonDecode(rawEnabled);
+      if (decoded is List) {
+        enabledWidgets = decoded
+            .map((e) => e.toString())
+            .where(_widgetIds.contains)
+            .toSet();
+      }
+    }
 
     if (rawReminders != null && rawReminders.isNotEmpty) {
       final decoded = jsonDecode(rawReminders);
@@ -142,6 +166,11 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
       cityController.text.trim(),
     );
     await storage.setString('oa_widget_order_v1', jsonEncode(widgetOrder));
+    await storage.setString(
+      'oa_enabled_widgets_v1',
+      jsonEncode(enabledWidgets.toList()),
+    );
+    await storage.setString('oa_widget_water_v1', '$waterGlasses');
     await _syncHomeWidgets();
   }
 
@@ -466,20 +495,110 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     await _saveLocalCards();
   }
 
-  BoxDecoration _sectionDecoration(dynamic startColor, dynamic endColor) {
+  BoxDecoration _sectionDecoration(
+    BuildContext context,
+    Color lightStart,
+    Color lightEnd,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
-      gradient: LinearGradient(
-        colors: [startColor, endColor],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      gradient: isDark
+          ? LinearGradient(
+              colors: [
+                scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+                scheme.surfaceContainerLow.withValues(alpha: 0.92),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            )
+          : LinearGradient(
+              colors: [lightStart.withValues(alpha: 0.72), lightEnd.withValues(alpha: 0.72)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+      border: Border.all(
+        color: isDark
+            ? scheme.outlineVariant.withValues(alpha: 0.45)
+            : Colors.white.withValues(alpha: 0.75),
       ),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
+    );
+  }
+
+  String _widgetLabel(String id, String lang) {
+    final t = (String key) => AppStrings.of(key, lang);
+    return switch (id) {
+      'weather' => t('w_weather'),
+      'calendar' => t('w_calendar'),
+      'motivation' => t('w_motivation'),
+      'reminders' => t('w_reminders'),
+      'health' => t('w_health'),
+      'news' => t('w_news'),
+      _ => id,
+    };
+  }
+
+  Future<void> _openManageWidgetsDialog(String lang) async {
+    final t = (String key) => AppStrings.of(key, lang);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: Text(t('w_manage')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: _widgetIds.map((id) {
+              final active = enabledWidgets.contains(id);
+              return SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_widgetLabel(id, lang)),
+                value: active,
+                onChanged: (v) async {
+                  setDialogState(() {});
+                  setState(() {
+                    if (v) {
+                      enabledWidgets.add(id);
+                    } else {
+                      enabledWidgets.remove(id);
+                    }
+                  });
+                  await _saveLocalCards();
+                },
+              );
+            }).toList(growable: false),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: Text(t('common_close')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDetailDialog(String title, String body, String lang) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(AppStrings.of('common_close', lang)),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
     final progress = dailyStepsGoal <= 0
         ? 0.0
         : (stepsToday / dailyStepsGoal).clamp(0, 1).toDouble();
@@ -501,16 +620,35 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           }
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t('w_title'),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(shape: const StadiumBorder()),
+                  onPressed: () => _openManageWidgetsDialog(lang),
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(t('w_manage')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             _WidgetsHero(
               progress: progress,
               remindersDone: completedReminders.length,
               remindersTotal: reminders.length,
             ),
             const SizedBox(height: 14),
-            for (final id in widgetOrder) ...[
-              _buildWidgetSection(id, progress),
+            for (final id in widgetOrder.where(enabledWidgets.contains)) ...[
+              _buildWidgetSection(id, progress, lang),
               const SizedBox(height: 14),
             ],
           ],
@@ -519,35 +657,20 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     );
   }
 
-  Widget _buildWidgetSection(String id, double progress) {
+  Widget _buildWidgetSection(String id, double progress, String lang) {
+    final t = (String key) => AppStrings.of(key, lang);
     final index = widgetOrder.indexOf(id);
     final canMoveUp = index > 0;
     final canMoveDown = index >= 0 && index < widgetOrder.length - 1;
 
     switch (id) {
-      case 'quick_actions':
-        return _MovableWidgetCard(
-          icon: CupertinoIcons.sparkles,
-          title: 'ШІ Віджети швидкого доступу',
-          subtitle: 'Голосовий режим, панель промпта, голосове введення',
-          decoration: _sectionDecoration(
-            Colors.indigo.shade100,
-            Colors.blue.shade50,
-          ),
-          canMoveUp: canMoveUp,
-          canMoveDown: canMoveDown,
-          onMoveUp: () => _moveWidgetCard(id, -1),
-          onMoveDown: () => _moveWidgetCard(id, 1),
-          child: _buildQuickActionsCard(),
-        );
       case 'weather':
         return _MovableWidgetCard(
           icon: CupertinoIcons.cloud_sun_fill,
-          title: 'Weather',
-          subtitle: manualWeatherRegion
-              ? 'Manual region'
-              : 'Device geolocation',
+          title: t('w_weather'),
+          subtitle: manualWeatherRegion ? t('w_weather_manual') : t('w_weather_geo'),
           decoration: _sectionDecoration(
+            context,
             Colors.lightBlue.shade100,
             Colors.lightBlue.shade50,
           ),
@@ -555,16 +678,66 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           canMoveDown: canMoveDown,
           onMoveUp: () => _moveWidgetCard(id, -1),
           onMoveDown: () => _moveWidgetCard(id, 1),
-          child: _buildWeatherCard(),
+          onDetails: () => _openDetailDialog(
+            t('w_weather'),
+            weather == null
+                ? weatherLocationLabel
+                : '${weatherLocationLabel}: ${weather!['temperature']} °C, ${weather!['windspeed']} km/h',
+            lang,
+          ),
+          child: _buildWeatherCard(lang),
+        );
+      case 'calendar':
+        return _MovableWidgetCard(
+          icon: CupertinoIcons.calendar,
+          title: t('w_calendar'),
+          subtitle: '${selectedDate.day}.${selectedDate.month}.${selectedDate.year}',
+          decoration: _sectionDecoration(
+            context,
+            Colors.indigo.shade100,
+            Colors.blue.shade50,
+          ),
+          canMoveUp: canMoveUp,
+          canMoveDown: canMoveDown,
+          onMoveUp: () => _moveWidgetCard(id, -1),
+          onMoveDown: () => _moveWidgetCard(id, 1),
+          onDetails: () => _openDetailDialog(
+            t('w_calendar'),
+            '${selectedDate.day}.${selectedDate.month}.${selectedDate.year}',
+            lang,
+          ),
+          child: _buildCalendarCard(lang),
+        );
+      case 'motivation':
+        return _MovableWidgetCard(
+          icon: CupertinoIcons.sparkles,
+          title: t('w_motivation'),
+          subtitle: t('w_motivation_next'),
+          decoration: _sectionDecoration(
+            context,
+            Colors.pink.shade100,
+            Colors.purple.shade50,
+          ),
+          canMoveUp: canMoveUp,
+          canMoveDown: canMoveDown,
+          onMoveUp: () => _moveWidgetCard(id, -1),
+          onMoveDown: () => _moveWidgetCard(id, 1),
+          onDetails: () => _openDetailDialog(
+            t('w_motivation'),
+            _motivationQuotes(lang)[motivationIndex % _motivationQuotes(lang).length],
+            lang,
+          ),
+          child: _buildMotivationCard(lang),
         );
       case 'reminders':
         return _MovableWidgetCard(
           icon: CupertinoIcons.checkmark_circle_fill,
-          title: 'Reminders',
+          title: t('w_reminders'),
           subtitle: reminders.isEmpty
-              ? 'Nothing planned'
-              : '${completedReminders.length}/${reminders.length} done',
+              ? t('w_reminders_empty')
+              : '${completedReminders.length}/${reminders.length}',
           decoration: _sectionDecoration(
+            context,
             Colors.amber.shade100,
             Colors.orange.shade50,
           ),
@@ -572,14 +745,20 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           canMoveDown: canMoveDown,
           onMoveUp: () => _moveWidgetCard(id, -1),
           onMoveDown: () => _moveWidgetCard(id, 1),
-          child: _buildRemindersCard(),
+          onDetails: () => _openDetailDialog(
+            t('w_reminders'),
+            reminders.isEmpty ? t('w_reminders_empty') : reminders.join('\n• '),
+            lang,
+          ),
+          child: _buildRemindersCard(lang),
         );
       case 'health':
         return _MovableWidgetCard(
           icon: CupertinoIcons.heart_fill,
-          title: 'Health',
-          subtitle: healthConnected ? 'Live Health Connect' : 'Connect steps',
+          title: t('w_health'),
+          subtitle: '$stepsToday / $dailyStepsGoal',
           decoration: _sectionDecoration(
+            context,
             Colors.green.shade100,
             Colors.green.shade50,
           ),
@@ -587,15 +766,21 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           canMoveDown: canMoveDown,
           onMoveUp: () => _moveWidgetCard(id, -1),
           onMoveDown: () => _moveWidgetCard(id, 1),
-          child: _buildHealthCard(progress),
+          onDetails: () => _openDetailDialog(
+            t('w_health'),
+            '${t('w_steps')}: $stepsToday\n${t('w_water')}: $waterGlasses',
+            lang,
+          ),
+          child: _buildHealthCard(progress, lang),
         );
       case 'news':
       default:
         return _MovableWidgetCard(
           icon: CupertinoIcons.news,
-          title: 'News',
-          subtitle: newsLoading ? 'Refreshing' : '${news.length} stories',
+          title: t('w_news'),
+          subtitle: newsLoading ? '...' : '${news.length}',
           decoration: _sectionDecoration(
+            context,
             Colors.purple.shade100,
             Colors.purple.shade50,
           ),
@@ -603,9 +788,163 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           canMoveDown: canMoveDown,
           onMoveUp: () => _moveWidgetCard(id, -1),
           onMoveDown: () => _moveWidgetCard(id, 1),
-          child: _buildNewsCard(),
+          onDetails: () => _openDetailDialog(
+            t('w_news'),
+            news.isEmpty
+                ? t('w_news_empty')
+                : news.take(5).map((e) => '• ${e['title']}').join('\n'),
+            lang,
+          ),
+          child: _buildNewsCard(lang),
         );
     }
+  }
+
+  List<String> _motivationQuotes(String lang) => switch (lang) {
+        'uk' => const [
+          'Малі кроки щодня ведуть до великих результатів.',
+          'Фокус важливіший за швидкість — роби головне першим.',
+          'Складна задача стає простою, коли розбити її на частини.',
+        ],
+        'sk' => const [
+          'Malé kroky každý deň vedú k veľkým výsledkom.',
+          'Sústredenie je dôležitejšie než rýchlosť.',
+          'Zložitá úloha sa zjednoduší, keď ju rozdelíš na časti.',
+        ],
+        _ => const [
+          'Small consistent steps lead to remarkable results.',
+          'Focus beats speed — finish what matters first.',
+          'Every complex problem becomes manageable when broken down.',
+        ],
+      };
+
+  Widget _buildMotivationCard(String lang) {
+    final quotes = _motivationQuotes(lang);
+    final quote = quotes[motivationIndex % quotes.length];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '“$quote”',
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            fontStyle: FontStyle.italic,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+            onPressed: () => setState(() => motivationIndex++),
+            icon: const Icon(Icons.refresh_rounded, size: 17),
+            label: Text(AppStrings.of('w_motivation_next', lang)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCalendarCard(String lang) {
+    final now = DateTime.now();
+    final months = switch (lang) {
+      'uk' => const [
+        'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
+        'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
+      ],
+      'sk' => const [
+        'Január', 'Február', 'Marec', 'Apríl', 'Máj', 'Jún',
+        'Júl', 'August', 'September', 'Október', 'November', 'December',
+      ],
+      _ => const [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ],
+    };
+    final weekdays = switch (lang) {
+      'uk' => const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
+      'sk' => const ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'],
+      _ => const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+    };
+    final first = DateTime(now.year, now.month, 1);
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final leading = first.weekday - 1;
+    final cells = leading + daysInMonth;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${months[now.month - 1]} ${now.year}',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: weekdays
+              .map(
+                (w) => Expanded(
+                  child: Center(
+                    child: Text(
+                      w,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        ),
+        const SizedBox(height: 4),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+            childAspectRatio: 1.25,
+          ),
+          itemCount: cells,
+          itemBuilder: (context, idx) {
+            if (idx < leading) return const SizedBox.shrink();
+            final day = idx - leading + 1;
+            final isToday = day == now.day;
+            final isSelected =
+                selectedDate.day == day && selectedDate.month == now.month;
+            return InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(
+                () => selectedDate = DateTime(now.year, now.month, day),
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isToday
+                      ? scheme.primary
+                      : (isSelected
+                          ? scheme.primaryContainer
+                          : Colors.transparent),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Center(
+                  child: Text(
+                    '$day',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                      color: isToday ? scheme.onPrimary : scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
   }
 
   Widget _buildQuickActionsCard() {
@@ -651,7 +990,8 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     );
   }
 
-  Widget _buildWeatherCard() {
+  Widget _buildWeatherCard(String lang) {
+    final t = (String key) => AppStrings.of(key, lang);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -659,11 +999,9 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
           contentPadding: EdgeInsets.zero,
           value: manualWeatherRegion,
           onChanged: weatherLoading ? null : _setManualWeatherRegion,
-          title: const Text('Enter region manually'),
+          title: Text(t('w_weather_manual')),
           subtitle: Text(
-            manualWeatherRegion
-                ? 'Using the city field below.'
-                : 'Using phone geolocation when permission is available.',
+            manualWeatherRegion ? t('w_weather_search') : t('w_weather_geo'),
           ),
           secondary: const Icon(CupertinoIcons.location),
         ),
@@ -674,9 +1012,8 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                 controller: cityController,
                 enabled: manualWeatherRegion,
                 decoration: InputDecoration(
-                  hintText: 'City',
+                  hintText: t('w_weather_search'),
                   prefixIcon: const Icon(CupertinoIcons.location_solid),
-                  suffixText: manualWeatherRegion ? null : 'fallback',
                 ),
               ),
             ),
@@ -690,7 +1027,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(CupertinoIcons.arrow_clockwise),
-              label: Text(manualWeatherRegion ? 'Update' : 'Locate'),
+              label: Text(t('w_news_refresh')),
             ),
           ],
         ),
@@ -702,8 +1039,8 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
             children: [
               _MetricPill(
                 icon: CupertinoIcons.thermometer,
-                label: 'Temp',
-                value: '${weather!['temperature']} C',
+                label: t('w_weather'),
+                value: '${weather!['temperature']} °C',
               ),
               _MetricPill(
                 icon: CupertinoIcons.wind,
@@ -712,25 +1049,25 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
               ),
               _MetricPill(
                 icon: CupertinoIcons.location,
-                label: 'Place',
+                label: t('w_weather_manual'),
                 value: weatherLocationLabel,
               ),
             ],
-          )
-        else
-          const Text('No weather data yet.'),
+          ),
       ],
     );
   }
 
-  Widget _buildNewsCard() {
+  Widget _buildNewsCard(String lang) {
+    final t = (String key) => AppStrings.of(key, lang);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Expanded(child: Text('Latest local feed')),
+            Expanded(child: Text(t('w_news'))),
             IconButton.filledTonal(
+              tooltip: t('w_news_refresh'),
               onPressed: newsLoading ? null : _loadNews,
               icon: const Icon(CupertinoIcons.arrow_clockwise),
             ),
@@ -752,12 +1089,13 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                 subtitle: Text((item['pubDate'] ?? '').toString()),
               ),
             ),
-        if (!newsLoading && news.isEmpty) const Text('No news feed available.'),
+        if (!newsLoading && news.isEmpty) Text(t('w_news_empty')),
       ],
     );
   }
 
-  Widget _buildRemindersCard() {
+  Widget _buildRemindersCard(String lang) {
+    final t = (String key) => AppStrings.of(key, lang);
     final total = reminders.length;
     final completed = completedReminders.length;
     final progress = total == 0
@@ -790,11 +1128,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                total > 0 && completed == total
-                    ? 'All done. The ring is closed.'
-                    : 'Close the ring by checking off reminders.',
-              ),
+              child: Text(t('w_reminders')),
             ),
           ],
         ),
@@ -804,9 +1138,9 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
             Expanded(
               child: TextField(
                 controller: reminderController,
-                decoration: const InputDecoration(
-                  hintText: 'Add reminder...',
-                  prefixIcon: Icon(CupertinoIcons.bell),
+                decoration: InputDecoration(
+                  hintText: t('w_reminders_add_hint'),
+                  prefixIcon: const Icon(CupertinoIcons.bell),
                 ),
               ),
             ),
@@ -829,7 +1163,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
         ),
         const SizedBox(height: 8),
         if (reminders.isEmpty)
-          const Text('No reminders yet.')
+          Text(t('w_reminders_empty'))
         else
           ...reminders.map((item) {
             final done = completedReminders.contains(item);
@@ -876,131 +1210,62 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
     );
   }
 
-  Widget _buildHealthCard(double progress) {
+  Widget _buildHealthCard(double progress, String lang) {
+    final t = (String key) => AppStrings.of(key, lang);
     final calories = (stepsToday * 0.045).round();
-    final distanceKm = stepsToday * 0.00078;
     final activeMinutes = math.max(0, (stepsToday / 95).round());
-    final sleepScore = sleepHours <= 0
-        ? 0
-        : ((sleepHours / 8.0).clamp(0, 1) * 100).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              healthAvailable
-                  ? CupertinoIcons.heart_circle
-                  : CupertinoIcons.exclamationmark_shield,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                !healthAvailable
-                    ? 'Health Connect is unavailable on this device.'
-                    : (healthConnected
-                          ? 'Health Connect linked.'
-                          : 'Health Connect available, tap Connect.'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            FilledButton.icon(
-              onPressed: healthLoading ? null : _connectHealth,
-              icon: healthLoading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(CupertinoIcons.link),
-              label: const Text('Connect'),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: healthLoading || !healthConnected || !healthAvailable
-                  ? null
-                  : _refreshHealth,
-              icon: const Icon(CupertinoIcons.arrow_clockwise),
-              label: const Text('Refresh'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             _MetricPill(
               icon: CupertinoIcons.flame,
-              label: 'Calories',
+              label: t('w_calories'),
               value: '$calories kcal',
             ),
             _MetricPill(
               icon: CupertinoIcons.bolt,
-              label: 'Steps',
+              label: t('w_steps'),
               value: '$stepsToday',
             ),
             _MetricPill(
-              icon: CupertinoIcons.map,
-              label: 'Distance',
-              value: '${distanceKm.toStringAsFixed(1)} km',
+              icon: CupertinoIcons.drop_fill,
+              label: t('w_water'),
+              value: '$waterGlasses',
             ),
             _MetricPill(
               icon: CupertinoIcons.timer,
-              label: 'Active',
+              label: t('w_activity'),
               value: '$activeMinutes min',
-            ),
-            _MetricPill(
-              icon: CupertinoIcons.moon,
-              label: 'Sleep',
-              value: '${sleepHours.toStringAsFixed(1)} h',
-            ),
-            _MetricPill(
-              icon: CupertinoIcons.star,
-              label: 'Sleep score',
-              value: '$sleepScore%',
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: workoutGoalController,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            hintText: 'Daily steps goal',
-            prefixIcon: Icon(CupertinoIcons.flag),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton(
-                onPressed: () async {
-                  final parsed =
-                      int.tryParse(workoutGoalController.text.trim()) ??
-                      dailyStepsGoal;
-                  setState(() => dailyStepsGoal = math.max(0, parsed));
-                  await _saveLocalCards();
-                },
-                child: const Text('Save goal'),
-              ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        LinearProgressIndicator(value: progress),
-        const SizedBox(height: 6),
-        Text(
-          dailyStepsGoal <= 0
-              ? 'Goal is not set.'
-              : '${(progress * 100).toStringAsFixed(0)}% of goal',
+        Row(
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                setState(() => waterGlasses = math.max(0, waterGlasses + 1));
+                await _saveLocalCards();
+              },
+              icon: const Icon(CupertinoIcons.drop, size: 16),
+              label: Text('+1 ${t('w_water')}'),
+            ),
+            const SizedBox(width: 8),
+            if (healthAvailable)
+              OutlinedButton.icon(
+                onPressed: healthLoading ? null : _refreshHealth,
+                icon: const Icon(CupertinoIcons.arrow_clockwise, size: 16),
+                label: Text(t('w_news_refresh')),
+              ),
+          ],
         ),
+        const SizedBox(height: 10),
+        LinearProgressIndicator(value: progress),
       ],
     );
   }
@@ -1126,6 +1391,7 @@ class _MovableWidgetCard extends StatelessWidget {
     required this.canMoveDown,
     required this.onMoveUp,
     required this.onMoveDown,
+    this.onDetails,
     required this.child,
   });
 
@@ -1137,10 +1403,12 @@ class _MovableWidgetCard extends StatelessWidget {
   final bool canMoveDown;
   final void Function() onMoveUp;
   final void Function() onMoveDown;
+  final VoidCallback? onDetails;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
       color: Colors.transparent,
@@ -1153,7 +1421,17 @@ class _MovableWidgetCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, size: 20, color: scheme.primary),
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1161,25 +1439,37 @@ class _MovableWidgetCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: Theme.of(context).textTheme.titleMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         Text(
                           subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
+                  if (onDetails != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onDetails,
+                      icon: const Icon(CupertinoIcons.info_circle, size: 19),
+                    ),
                   IconButton.filledTonal(
-                    tooltip: 'Move up',
+                    visualDensity: VisualDensity.compact,
                     onPressed: canMoveUp ? onMoveUp : null,
-                    icon: const Icon(CupertinoIcons.chevron_up),
+                    icon: const Icon(CupertinoIcons.chevron_up, size: 16),
                   ),
                   const SizedBox(width: 4),
                   IconButton.filledTonal(
-                    tooltip: 'Move down',
+                    visualDensity: VisualDensity.compact,
                     onPressed: canMoveDown ? onMoveDown : null,
-                    icon: const Icon(CupertinoIcons.chevron_down),
+                    icon: const Icon(CupertinoIcons.chevron_down, size: 16),
                   ),
                 ],
               ),

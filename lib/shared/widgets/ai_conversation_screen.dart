@@ -22,6 +22,7 @@ import '../../core/connectors/mcp_connectors.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/enums/prompt_action_state.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../core/prompts/company_prompts.dart';
 import '../../core/utils/external_link_launcher.dart';
@@ -33,6 +34,7 @@ import '../../shared/providers/message_store_provider.dart';
 import '../../shared/providers/chat_timeline_provider.dart';
 import '../../shared/providers/chat_threads_provider.dart';
 import 'chat_extension_sheets.dart';
+import 'model_picker_sheet.dart';
 import 'neural_spark_icon.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
@@ -471,11 +473,11 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                 adaptiveComposerBottomPadding,
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
+                borderRadius: BorderRadius.circular(isMobile ? 24 : 26),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: composerBg,
-                    borderRadius: BorderRadius.circular(isMobile ? 42 : 28),
+                    borderRadius: BorderRadius.circular(isMobile ? 24 : 26),
                     border: Border.all(color: composerBorder),
                   ),
                   child: _ComposerPanel(
@@ -3461,38 +3463,11 @@ class _ComposerPanel extends StatelessWidget {
   }) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasThinking = ultraPowerLevel != null && onSelectUltraPowerLevel != null;
     final isMultiline = inputController.text.contains('\n') || textLength > 28;
 
-    final thinkingButton = hasThinking
-        ? PopupMenuButton<String>(
-            tooltip: 'Мислення (Ultra)',
-            initialValue: ultraPowerLevel,
-            onSelected: onSelectUltraPowerLevel,
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'ultra', child: Text('Мислення: Ultra')),
-              PopupMenuItem(value: 'high', child: Text('Мислення: High')),
-              PopupMenuItem(value: 'medium', child: Text('Мислення: Medium')),
-              PopupMenuItem(value: 'low', child: Text('Мислення: Low')),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: Icon(
-                Icons.lightbulb_rounded,
-                size: 24,
-                color: ultraPowerLevel == 'ultra' || ultraPowerLevel == 'high'
-                    ? (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
-                        ? scheme.primary
-                        : Colors.amber.shade700)
-                    : scheme.onSurfaceVariant,
-              ),
-            ),
-          )
-        : null;
-
     final micButton = Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         color: inlineMicListening
             ? (isDark ? const Color(0xFF27272A) : const Color(0xFF18181B))
@@ -3516,7 +3491,7 @@ class _ComposerPanel extends StatelessWidget {
             child: Center(
               child: Icon(
                 inlineMicListening ? Icons.stop_rounded : Icons.mic_rounded,
-                size: 22,
+                size: 20,
                 color: inlineMicListening
                     ? Colors.white
                     : (isDark ? Colors.white : const Color(0xFF18181B)),
@@ -3528,7 +3503,7 @@ class _ComposerPanel extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3589,66 +3564,141 @@ class _ComposerPanel extends StatelessWidget {
 
           // ── TextField — always its own row ──────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
             child: Scrollbar(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * 0.4,
                 ),
-                child: TextField(
-                  controller: inputController,
-                  focusNode: inputFocusNode,
-                  minLines: isMultiline ? 2 : 1,
-                  maxLines: null,
-                  style: TextStyle(color: scheme.onSurface, fontSize: 18, height: 1.25),
-                  decoration: InputDecoration.collapsed(
-                    hintText: 'Ask OleksandrAi',
-                    hintStyle: TextStyle(
-                      color: scheme.onSurfaceVariant.withValues(alpha: .72),
-                      fontSize: 18,
-                    ),
-                  ),
-                  onSubmitted: (_) => onActionPressed(),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final lang = ref.watch(appLanguageProvider);
+                    return TextField(
+                      controller: inputController,
+                      focusNode: inputFocusNode,
+                      minLines: isMultiline ? 2 : 1,
+                      maxLines: null,
+                      style: TextStyle(color: scheme.onSurface, fontSize: 16, height: 1.25),
+                      decoration: InputDecoration.collapsed(
+                        hintText: AppStrings.of('composer_hint', lang),
+                        hintStyle: TextStyle(
+                          color: scheme.onSurfaceVariant.withValues(alpha: .72),
+                          fontSize: 16,
+                        ),
+                      ),
+                      onSubmitted: (_) => onActionPressed(),
+                    );
+                  },
                 ),
               ),
             ),
           ),
 
-          // ── Buttons — always their own row, guaranteed visible ──────
+          // ── Buttons — strictly 1 compact row ────────────────────────
           Row(
             children: [
               IconButton(
                 tooltip: enableLearnShortcut ? 'Add / Learn' : 'Add attachment',
                 onPressed: sending ? null : onPickAttachments,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                icon: Icon(Icons.add_rounded, size: 26, color: scheme.primary),
+                constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                icon: Icon(Icons.add_rounded, size: 24, color: scheme.primary),
               ),
               if (onRefinePrompt != null)
                 IconButton(
                   tooltip: 'Покращити промпт (ШІ)',
                   onPressed: (sending || refiningPrompt) ? null : onRefinePrompt,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 38),
                   icon: refiningPrompt
                       ? SizedBox(
-                          width: 18,
-                          height: 18,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
                         )
                       : AppSvgIcons.icon(
                           AppSvgIcons.pencilSparklesSvg,
-                          size: 22,
+                          size: 19,
                           color: scheme.primary,
                         ),
                 ),
-              if (thinkingButton != null) thinkingButton,
-              const Spacer(),
+              if (onToggleSearchMode != null)
+                IconButton(
+                  tooltip: 'Search',
+                  onPressed: sending ? null : onToggleSearchMode,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 38),
+                  icon: Icon(
+                    CupertinoIcons.globe,
+                    size: 18,
+                    color: searchModeEnabled ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Consumer(
+                    builder: (context, ref, _) {
+                      final id = ref.watch(selectedModelProvider);
+                      final lang = ref.watch(appLanguageProvider);
+                      final profiles = ref.watch(modelProfilesProvider);
+                      final profile = AiModelProfile.byId(id, profiles: profiles);
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: sending
+                              ? null
+                              : () => ModelPickerSheet.show(
+                                    context,
+                                    selectedId: id,
+                                    profiles: profiles,
+                                    language: lang,
+                                    onSelected: (picked) {
+                                      if (picked.trim().isEmpty) return;
+                                      ref.read(selectedModelProvider.notifier).state = picked;
+                                      ref.read(parityStorageProvider).setAiMode(picked);
+                                    },
+                                  ),
+                          child: Container(
+                            height: 32,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    profile.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(Icons.expand_more_rounded, size: 16, color: scheme.primary),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
               if (inlineMicListening)
                 Padding(
-                  padding: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.only(right: 4),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                     decoration: BoxDecoration(
                       color: const Color(0xFFDC2626).withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(999),
@@ -3659,13 +3709,13 @@ class _ComposerPanel extends StatelessWidget {
                       style: const TextStyle(
                         color: Color(0xFFDC2626),
                         fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ),
                 ),
               micButton,
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               _ActionButton(state: actionState, onPressed: onActionPressed),
             ],
           ),
@@ -4014,8 +4064,8 @@ class _ActionButton extends StatelessWidget {
     }
 
     return Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         color: circleBg,
         shape: BoxShape.circle,

@@ -29,21 +29,59 @@ oaAccentColorFromValue(int value) {
   }
 }
 
-ThemeData buildLightTheme({seedColor}) {
+const List<String> oaGradientPresets = <String>[
+  'aurora',
+  'sunset',
+  'ocean',
+  'midnight',
+];
+
+BoxDecoration buildGradientDecoration(String preset, Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  final colors = switch (preset) {
+    'sunset' => isDark
+        ? const [Color(0xFF1F1224), Color(0xFF2D162C), Color(0xFF141824)]
+        : const [Color(0xFFFFEFE6), Color(0xFFFCE3EC), Color(0xFFEAF0FF)],
+    'ocean' => isDark
+        ? const [Color(0xFF0B192C), Color(0xFF11293E), Color(0xFF0A141E)]
+        : const [Color(0xFFE3F4FD), Color(0xFFDFF6F0), Color(0xFFEEF2FF)],
+    'midnight' => isDark
+        ? const [Color(0xFF0B1020), Color(0xFF161D36), Color(0xFF090D16)]
+        : const [Color(0xFFE9ECFF), Color(0xFFF1E8FF), Color(0xFFE4F1FF)],
+    _ => isDark
+        ? const [Color(0xFF0E1726), Color(0xFF16243B), Color(0xFF101826)]
+        : const [Color(0xFFE8F1FF), Color(0xFFF2ECFF), Color(0xFFE9FBF6)],
+  };
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: colors,
+    ),
+  );
+}
+
+ThemeData buildLightTheme({seedColor, bool gradientEnabled = false}) {
   return _buildTheme(
     brightness: Brightness.light,
     accentColor: seedColor ?? oaAccentColorFromValue(0xFF000000),
+    gradientEnabled: gradientEnabled,
   );
 }
 
-ThemeData buildDarkTheme({seedColor}) {
+ThemeData buildDarkTheme({seedColor, bool gradientEnabled = false}) {
   return _buildTheme(
     brightness: Brightness.dark,
     accentColor: seedColor ?? oaAccentColorFromValue(0xFF000000),
+    gradientEnabled: gradientEnabled,
   );
 }
 
-ThemeData _buildTheme({required Brightness brightness, required accentColor}) {
+ThemeData _buildTheme({
+  required Brightness brightness,
+  required accentColor,
+  bool gradientEnabled = false,
+}) {
   final isDark = brightness == Brightness.dark;
   const baseRadius = 24.0;
   final colorScheme = isDark
@@ -96,9 +134,11 @@ ThemeData _buildTheme({required Brightness brightness, required accentColor}) {
       opticalSize: 24,
       color: colorScheme.onPrimary,
     ),
-    scaffoldBackgroundColor: colorScheme.surface,
+    scaffoldBackgroundColor: gradientEnabled ? Colors.transparent : colorScheme.surface,
     canvasColor: colorScheme.surface,
-    cardColor: colorScheme.surfaceContainerLowest,
+    cardColor: gradientEnabled
+        ? colorScheme.surfaceContainerLowest.withValues(alpha: 0.90)
+        : colorScheme.surfaceContainerLowest,
     applyElevationOverlayColor: false,
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
@@ -119,7 +159,9 @@ ThemeData _buildTheme({required Brightness brightness, required accentColor}) {
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: colorScheme.surfaceContainerLowest,
+      color: gradientEnabled
+          ? colorScheme.surfaceContainerLowest.withValues(alpha: 0.90)
+          : colorScheme.surfaceContainerLowest,
       surfaceTintColor: Colors.transparent,
       shape: cardShape,
     ),

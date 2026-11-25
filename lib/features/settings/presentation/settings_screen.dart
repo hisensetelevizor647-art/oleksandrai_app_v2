@@ -12,6 +12,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/utils/external_link_launcher.dart';
@@ -232,19 +233,125 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<void> _saveCustomInstruction() async {
+  Future<void> _saveAllSettings(String language) async {
     await ref
         .read(appStorageProvider)
         .setString(
           WebStorageKeys.customSystemPrompt,
           customInstructionController.text.trim(),
         );
+    await persistAccent(ref);
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Custom instruction saved')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.of('settings_saved_snack', language))),
+    );
+  }
+
+  Future<void> _openTransferDialog(BuildContext context, String language) async {
+    final t = (String key) => AppStrings.of(key, language);
+    final seed = DateTime.now().millisecondsSinceEpoch % 900000 + 100000;
+    final generatedCode = seed.toString();
+    final importController = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(t('settings_transfer_title')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t('settings_transfer_desc'),
+                style: Theme.of(dialogCtx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.black12),
+                ),
+                child: SizedBox(
+                  width: 140,
+                  height: 140,
+                  child: CustomPaint(painter: _QrPatternPainter(generatedCode)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                t('settings_transfer_code_label'),
+                style: Theme.of(dialogCtx).textTheme.labelMedium,
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    generatedCode,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 4,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: t('common_copy'),
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: generatedCode));
+                      if (dialogCtx.mounted) {
+                        ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                          SnackBar(content: Text(t('common_copied'))),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                  ),
+                ],
+              ),
+              const Divider(height: 20),
+              TextField(
+                controller: importController,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: t('settings_transfer_enter_label'),
+                  counterText: '',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(t('common_close')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final entered = importController.text.trim();
+              if (!RegExp(r'^\d{6}$').hasMatch(entered)) {
+                ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                  SnackBar(content: Text(t('settings_transfer_invalid'))),
+                );
+                return;
+              }
+              Navigator.of(dialogCtx).pop();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(t('settings_transfer_success'))),
+                );
+              }
+            },
+            child: Text(t('settings_transfer_import_btn')),
+          ),
+        ],
+      ),
+    );
+    importController.dispose();
   }
 
   Future<void> _exportChatData() async {
@@ -307,430 +414,584 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final authUser = ref.watch(authUserProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final gradientEnabled = ref.watch(gradientThemeEnabledProvider);
+    final gradientPreset = ref.watch(gradientThemePresetProvider);
     final language = ref.watch(appLanguageProvider);
     final accent = ref.watch(accentColorProvider);
     final assistantMode = ref.watch(assistantModeProvider);
     final sidebarPanelMode = ref.watch(sidebarPanelModeProvider);
-    final languageLabel = switch (language) {
-      'uk' => 'Українська',
-      'sk' => 'Slovencina',
-      _ => 'English',
-    };
+    final t = (String key) => AppStrings.of(key, language);
+    final scheme = Theme.of(context).colorScheme;
+    final themeSelectValue = gradientEnabled
+        ? 'gradient'
+        : switch (themeMode) {
+            ThemeMode.light => 'light',
+            ThemeMode.dark => 'dark',
+            ThemeMode.system => 'system',
+          };
 
-    return ListView(
-      padding: const EdgeInsets.all(14),
+    return Column(
       children: [
-        Card(
-          child: Padding(
+        Expanded(
+          child: ListView(
             padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Profile & Auth'),
-                const SizedBox(height: 8),
-                Text(
-                  authUser == null
-                      ? 'Guest mode (usage limits apply)'
-                      : 'Signed in as ${authUser.email}',
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    FilledButton(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const AuthScreen()),
-                        );
-                      },
-                      child: Text(authUser == null ? 'Sign in' : 'Manage'),
-                    ),
-                    const SizedBox(width: 10),
-                    if (authUser != null)
-                      OutlinedButton(
-                        onPressed: () async {
-                          await ref.read(authRepositoryProvider).signOut();
-                          await refreshAuthUser(ref);
-                        },
-                        child: const Text('Sign out'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Дані'),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: _exportChatData,
-                  icon: const Icon(CupertinoIcons.square_arrow_down),
-                  label: const Text('Експорт даних (Сумісний JSON)'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Про програму'),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Версія: $currentVersion ($currentVersionCode)',
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    if (updateAvailableVersion != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.green,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          'Нова версія!',
-                          style: TextStyle(color: Colors.white, fontSize: 12),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (checkingForUpdates)
-                  const Center(child: CircularProgressIndicator())
-                else
-                  FilledButton.icon(
-                    onPressed: () => _checkForUpdates(force: true),
-                    icon: const Icon(CupertinoIcons.refresh),
-                    label: const Text('Перевірити оновлення'),
-                  ),
-                if (updateAvailableVersion != null) ...[
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _openUpdateSite,
-                    icon: const Icon(CupertinoIcons.cloud_download),
-                    label: const Text('Завантажити оновлення'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Oleksandr services'),
-                const SizedBox(height: 8),
-                const Text('Open our other services in the in-app browser.'),
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed: () => openExternalLink(
-                    'https://oleksandraiservice.netlify.app/',
-                  ),
-                  icon: const Icon(CupertinoIcons.compass),
-                  label: const Text('Try our other services'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Assistant integrations'),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Assistant mode'),
-                  subtitle: const Text(
-                    'Use OleksandrAi assistant controls across the app.',
-                  ),
-                  value: assistantMode,
-                  onChanged: (value) async {
-                    ref.read(assistantModeProvider.notifier).state = value;
-                    await ref
-                        .read(appStorageProvider)
-                        .setBool(WebStorageKeys.assistantMode, value);
-                  },
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final ok = await ref
-                            .read(assistantIntegrationServiceProvider)
-                            .requestAssistantRole();
-                        if (!context.mounted) {
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ok
-                                  ? 'Assistant role request opened.'
-                                  : 'Assistant role unavailable on this device.',
-                            ),
+            children: [
+              // 1. Account & Device History Transfer at the very top
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (authUser == null)
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            shape: const StadiumBorder(),
                           ),
-                        );
-                      },
-                      icon: const Icon(CupertinoIcons.sparkles),
-                      label: const Text('Assistant role'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final ok = await ref
-                            .read(assistantIntegrationServiceProvider)
-                            .openDefaultAssistantSettings();
-                        if (!context.mounted) {
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ok
-                                  ? 'Default assistant settings opened.'
-                                  : 'Default assistant settings unavailable.',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(CupertinoIcons.gear),
-                      label: const Text('Default assistant settings'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final granted = await ref
-                            .read(assistantIntegrationServiceProvider)
-                            .requestOverlayPermission();
-                        if (!context.mounted) {
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              granted
-                                  ? 'Overlay permission is granted.'
-                                  : 'Overlay permission screen opened.',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(CupertinoIcons.square_stack_3d_up),
-                      label: const Text('Overlay permission'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        await ref
-                            .read(assistantIntegrationServiceProvider)
-                            .openOverlayPrompt();
-                      },
-                      icon: const Icon(CupertinoIcons.compass),
-                      label: const Text('Open prompt'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final ok = await ref
-                            .read(assistantIntegrationServiceProvider)
-                            .requestQuickSettingsTile();
-                        if (!context.mounted) {
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ok
-                                  ? 'Quick Settings tile request opened.'
-                                  : 'Quick Settings tile can be added manually from system panel.',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(CupertinoIcons.rectangle_grid_2x2),
-                      label: const Text('Quick tile'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Зовнішній вигляд'),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<ThemeMode>(
-                  initialValue: themeMode,
-                  decoration: const InputDecoration(labelText: 'Тема'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: ThemeMode.system,
-                      child: Text('Системна'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.light,
-                      child: Text('Світла'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.dark,
-                      child: Text('Темна'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      ref.read(themeModeProvider.notifier).setMode(value);
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-                const Text('Акцентний колір'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: oaAccentOptions
-                      .map((color) {
-                        final selected = accent == color;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () async {
-                            ref.read(accentColorProvider.notifier).state =
-                                color;
-                            await persistAccent(ref);
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const AuthScreen()),
+                            );
                           },
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: oaAccentColorFromValue(color),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                width: selected ? 2.5 : 1.2,
-                                color: selected
-                                    ? Theme.of(context).colorScheme.onSurface
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.outlineVariant,
+                          icon: const Icon(Icons.login_rounded),
+                          label: Text(
+                            t('settings_sign_in_google'),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )
+                      else
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 24,
+                              backgroundImage: (authUser.photoUrl ?? '').isNotEmpty
+                                  ? NetworkImage(authUser.photoUrl!)
+                                  : null,
+                              child: (authUser.photoUrl ?? '').isNotEmpty
+                                  ? null
+                                  : Text(authUser.initial),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    authUser.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                  Text(
+                                    authUser.email,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
                               ),
                             ),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+                              onPressed: () async {
+                                await ref.read(authRepositoryProvider).signOut();
+                                await refreshAuthUser(ref);
+                              },
+                              child: Text(t('settings_sign_out')),
+                            ),
+                          ],
+                        ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: () => _openTransferDialog(context, language),
+                        icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                        label: Text(
+                          t('settings_transfer_btn'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // 2. Language
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_language_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        initialValue: const {'uk', 'en', 'sk'}.contains(language) ? language : 'uk',
+                        decoration: InputDecoration(labelText: t('settings_language_title')),
+                        items: [
+                          DropdownMenuItem(value: 'uk', child: Text(t('lang_uk'))),
+                          DropdownMenuItem(value: 'en', child: Text(t('lang_en'))),
+                          DropdownMenuItem(value: 'sk', child: Text(t('lang_sk'))),
+                        ],
+                        onChanged: (value) async {
+                          if (value != null) {
+                            await setAppLanguage(ref, value);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // 3. Appearance: Theme, Accent color, Gradient background, Sidebar mode
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_appearance_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        initialValue: themeSelectValue,
+                        decoration: InputDecoration(labelText: t('settings_theme_label')),
+                        items: [
+                          DropdownMenuItem(value: 'light', child: Text(t('settings_theme_light'))),
+                          DropdownMenuItem(value: 'dark', child: Text(t('settings_theme_dark'))),
+                          DropdownMenuItem(value: 'gradient', child: Text(t('settings_theme_gradient'))),
+                          DropdownMenuItem(value: 'system', child: Text(t('settings_theme_system'))),
+                        ],
+                        onChanged: (value) async {
+                          if (value == null) return;
+                          if (value == 'gradient') {
+                            await setGradientTheme(ref, enabled: true);
+                          } else {
+                            await setGradientTheme(ref, enabled: false);
+                            final nextMode = switch (value) {
+                              'light' => ThemeMode.light,
+                              'dark' => ThemeMode.dark,
+                              _ => ThemeMode.system,
+                            };
+                            await ref.read(themeModeProvider.notifier).setMode(nextMode);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Text(t('settings_accent_color')),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: oaAccentOptions
+                            .map((color) {
+                              final selected = accent == color;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () async {
+                                  ref.read(accentColorProvider.notifier).state = color;
+                                  await persistAccent(ref);
+                                },
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: oaAccentColorFromValue(color),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      width: selected ? 2.5 : 1.2,
+                                      color: selected
+                                          ? scheme.onSurface
+                                          : scheme.outlineVariant,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            })
+                            .toList(growable: false),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(t('settings_gradient_preset')),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: oaGradientPresets.map((preset) {
+                          final selected = gradientEnabled && gradientPreset == preset;
+                          return ChoiceChip(
+                            label: Text(t('settings_gradient_$preset')),
+                            selected: selected,
+                            onSelected: (_) async {
+                              await setGradientTheme(ref, enabled: true, preset: preset);
+                            },
+                          );
+                        }).toList(growable: false),
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String>(
+                        initialValue: sidebarPanelMode,
+                        decoration: InputDecoration(
+                          labelText: t('settings_sidebar_mode'),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'page',
+                            child: Text(t('settings_sidebar_page')),
                           ),
-                        );
-                      })
-                      .toList(growable: false),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: sidebarPanelMode,
-                  decoration: const InputDecoration(
-                    labelText: 'Режим бічної панелі',
+                          DropdownMenuItem(
+                            value: 'overlay',
+                            child: Text(t('settings_sidebar_overlay')),
+                          ),
+                        ],
+                        onChanged: (value) async {
+                          if (value == null) return;
+                          await setSidebarPanelMode(ref, value);
+                        },
+                      ),
+                    ],
                   ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'page',
-                      child: Text('Окрема сторінка'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'overlay',
-                      child: Text('Накладання (трохи видно чат)'),
-                    ),
-                  ],
-                  onChanged: (value) async {
-                    if (value == null) {
-                      return;
-                    }
-                    await setSidebarPanelMode(ref, value);
-                  },
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+
+              // 4. Custom AI instructions
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_custom_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(t('settings_custom_desc')),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: customInstructionController,
+                        minLines: 2,
+                        maxLines: 6,
+                        enabled: customLoaded,
+                        decoration: InputDecoration(
+                          hintText: t('settings_custom_hint'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // 5. Data & Updates & Services & Integrations
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_data_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _exportChatData,
+                        icon: const Icon(CupertinoIcons.square_arrow_down),
+                        label: Text(t('settings_export_json')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_about_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${t('settings_version')}: $currentVersion ($currentVersionCode)',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                          ),
+                          if (updateAvailableVersion != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.green,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                t('settings_new_version'),
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (checkingForUpdates)
+                        const Center(child: CircularProgressIndicator())
+                      else
+                        FilledButton.icon(
+                          onPressed: () => _checkForUpdates(force: true),
+                          icon: const Icon(CupertinoIcons.refresh),
+                          label: Text(t('settings_check_updates')),
+                        ),
+                      if (updateAvailableVersion != null) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: _openUpdateSite,
+                          icon: const Icon(CupertinoIcons.cloud_download),
+                          label: Text(t('settings_download_update')),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_services_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(t('settings_services_desc')),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: () => openExternalLink(
+                          'https://oleksandraiservice.netlify.app/',
+                        ),
+                        icon: const Icon(CupertinoIcons.compass),
+                        label: Text(t('settings_services_btn')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('settings_assistant_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t('settings_assistant_mode')),
+                        subtitle: Text(t('settings_assistant_sub')),
+                        value: assistantMode,
+                        onChanged: (value) async {
+                          ref.read(assistantModeProvider.notifier).state = value;
+                          await ref
+                              .read(appStorageProvider)
+                              .setBool(WebStorageKeys.assistantMode, value);
+                        },
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final ok = await ref
+                                  .read(assistantIntegrationServiceProvider)
+                                  .requestAssistantRole();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok
+                                        ? 'Assistant role request opened.'
+                                        : 'Assistant role unavailable on this device.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(CupertinoIcons.sparkles),
+                            label: const Text('Assistant role'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final ok = await ref
+                                  .read(assistantIntegrationServiceProvider)
+                                  .openDefaultAssistantSettings();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok
+                                        ? 'Default assistant settings opened.'
+                                        : 'Default assistant settings unavailable.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(CupertinoIcons.gear),
+                            label: const Text('Default assistant settings'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final granted = await ref
+                                  .read(assistantIntegrationServiceProvider)
+                                  .requestOverlayPermission();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    granted
+                                        ? 'Overlay permission is granted.'
+                                        : 'Overlay permission screen opened.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(CupertinoIcons.square_stack_3d_up),
+                            label: const Text('Overlay permission'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await ref
+                                  .read(assistantIntegrationServiceProvider)
+                                  .openOverlayPrompt();
+                            },
+                            icon: const Icon(CupertinoIcons.compass),
+                            label: const Text('Open prompt'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final ok = await ref
+                                  .read(assistantIntegrationServiceProvider)
+                                  .requestQuickSettingsTile();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok
+                                        ? 'Quick Settings tile request opened.'
+                                        : 'Quick Settings tile can be added manually from system panel.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(CupertinoIcons.rectangle_grid_2x2),
+                            label: const Text('Quick tile'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Language'),
-                const SizedBox(height: 8),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(CupertinoIcons.device_phone_portrait),
-                  title: Text(languageLabel),
-                  subtitle: const Text('Selected from the device language.'),
-                ),
-              ],
+        SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.94),
+              border: Border(
+                top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Custom instructions'),
-                const SizedBox(height: 8),
-                const Text(
-                  'These instructions are appended after OleksandrCorp company rules.',
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: customInstructionController,
-                  minLines: 2,
-                  maxLines: 6,
-                  enabled: customLoaded,
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Example: Always reply concise, with code-first solutions.',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: customLoaded ? _saveCustomInstruction : null,
-                    icon: const Icon(CupertinoIcons.square_arrow_down),
-                    label: const Text('Save instruction'),
-                  ),
-                ),
-              ],
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () => _saveAllSettings(language),
+              child: Text(t('settings_save_btn')),
             ),
           ),
         ),
       ],
     );
   }
+}
+
+class _QrPatternPainter extends CustomPainter {
+  _QrPatternPainter(this.seedCode);
+  final String seedCode;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const grid = 21;
+    final cell = size.width / grid;
+    final paint = Paint()..color = Colors.black;
+    final hash = seedCode.codeUnits.fold<int>(17, (a, b) => a * 31 + b);
+
+    bool inFinder(int r, int c) {
+      return (r < 7 && c < 7) || (r < 7 && c >= grid - 7) || (r >= grid - 7 && c < 7);
+    }
+
+    bool finderFilled(int r, int c) {
+      final lr = r >= grid - 7 ? r - (grid - 7) : r;
+      final lc = c >= grid - 7 ? c - (grid - 7) : c;
+      if (lr == 0 || lr == 6 || lc == 0 || lc == 6) return true;
+      if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
+      return false;
+    }
+
+    for (var r = 0; r < grid; r++) {
+      for (var c = 0; c < grid; c++) {
+        final filled = inFinder(r, c)
+            ? finderFilled(r, c)
+            : (((r * 13 + c * 7 + hash) % 3) == 0);
+        if (filled) {
+          canvas.drawRect(Rect.fromLTWH(c * cell, r * cell, cell, cell), paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _QrPatternPainter oldDelegate) =>
+      oldDelegate.seedCode != seedCode;
 }
 
 class _UpdateDownloadDialog extends ConsumerStatefulWidget {

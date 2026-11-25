@@ -41,6 +41,13 @@ abstract interface class AiProviderClient {
     required String to,
   });
 
+  Future<String> translateWithImages({
+    required String text,
+    required String from,
+    required String to,
+    List<({String base64Data, String mimeType})> images = const [],
+  });
+
   Future<String> generateVideo({
     required String prompt,
     required String provider,

@@ -1,3 +1,4 @@
+import '../models/thinking_budget.dart';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -272,6 +273,102 @@ class UnifiedAiProviderClient implements AiProviderClient {
   }
 
   @override
+  Future<String> translateWithImages({
+    required String text,
+    required String from,
+    required String to,
+    List<({String base64Data, String mimeType})> images = const [],
+  }) async {
+    if (images.isEmpty) {
+      return translate(text: text, from: from, to: to);
+    }
+
+    final key = getApiKey('gemini');
+    if (key.isEmpty) {
+      throw Exception('Gemini API key is empty');
+    }
+
+    final targetLang = switch (to) {
+      'uk' => 'Ukrainian (uk)',
+      'sk' => 'Slovak (sk)',
+      'en' => 'English (en)',
+      'de' => 'German (de)',
+      'pl' => 'Polish (pl)',
+      'fr' => 'French (fr)',
+      'es' => 'Spanish (es)',
+      _ => to,
+    };
+    final sourceHint = from == 'auto' ? 'auto-detected source language' : from;
+    final instruction =
+        'Perform OCR on the attached image(s)${text.trim().isNotEmpty ? " and read the provided text" : ""}, '
+        'then translate all extracted text from $sourceHint strictly into $targetLang. '
+        'Return ONLY the final translation in $targetLang without explanations, commentary, markdown wrappers, or source text.'
+        '${text.trim().isNotEmpty ? "\n\nAdditional text:\n${text.trim()}" : ""}';
+
+    final parts = <Map<String, dynamic>>[
+      {'text': instruction},
+      ...images.map(
+        (img) => {
+          'inline_data': {
+            'mime_type': img.mimeType,
+            'data': img.base64Data,
+          },
+        },
+      ),
+    ];
+
+    final base = _endpointOrFallback(
+      'geminiBase',
+      'https://generativelanguage.googleapis.com/v1beta/models',
+    );
+    const visionModels = <String>[
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+      'gemini-2.5-pro',
+    ];
+
+    Object? lastError;
+    for (final model in visionModels) {
+      try {
+        final endpoint = '$base/$model:generateContent?key=$key';
+        final response = await httpClient.postJson(
+          endpoint,
+          headers: const {},
+          body: {
+            'contents': [
+              {'parts': parts},
+            ],
+            'generationConfig': {
+              'temperature': 0.2,
+              'maxOutputTokens': 8192,
+              'thinking_config': {'thinking_budget': 0},
+            },
+          },
+        );
+        final status = response.statusCode ?? 500;
+        if (status >= 200 && status < 300) {
+          final decoded = _map(response.data);
+          final candidates = decoded['candidates'];
+          if (candidates is List && candidates.isNotEmpty) {
+            final content = (candidates.first as Map?)?['content'];
+            final outParts = (content as Map?)?['parts'];
+            if (outParts is List && outParts.isNotEmpty) {
+              final textOut = (outParts.first as Map?)?['text']?.toString().trim();
+              if (textOut != null && textOut.isNotEmpty) {
+                return textOut;
+              }
+            }
+          }
+        }
+        lastError = Exception('Vision status $status');
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw Exception('Multimodal translate failed: $lastError');
+  }
+
+  @override
   Future<String> generateVideo({
     required String prompt,
     required String provider,
@@ -392,7 +489,9 @@ class UnifiedAiProviderClient implements AiProviderClient {
       'temperature': 0.7,
       'maxOutputTokens': 16384,
     };
-    if (thinkingLevel != null && thinkingLevel.isNotEmpty && thinkingLevel != 'low') {
+    if (modelName.contains('3.7') && thinkingLevel == 'medium') {
+      generationConfig['thinking_config'] = {'thinking_budget': ThinkingBudget.value};
+    } else if (thinkingLevel != null && thinkingLevel.isNotEmpty && thinkingLevel != 'low') {
       final normalizedLevel = thinkingLevel.toLowerCase();
       generationConfig['thinking_config'] = {
         'thinking_level': normalizedLevel == 'ultra' ? 'high' : normalizedLevel,

@@ -570,7 +570,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             customGreeting: AppStrings.of('work_greeting', language),
           ),
         ),
-        const SizedBox(height: 72),
+        const SizedBox(height: 62),
       ],
     );
   }
@@ -963,59 +963,70 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   Widget _buildIos26BottomBar() {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gradientEnabled = ref.watch(gradientThemeEnabledProvider);
+    final lang = ref.watch(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
 
     final tabs = [
       (
         tab: WorkTab.chat,
-        label: 'Чат',
+        label: t('work_tab_chat'),
         icon: CupertinoIcons.chat_bubble_2,
         activeIcon: CupertinoIcons.chat_bubble_2_fill,
       ),
       (
-        tab: WorkTab.history,
-        label: 'Історія',
-        icon: CupertinoIcons.clock,
-        activeIcon: CupertinoIcons.clock_fill,
-      ),
-      (
         tab: WorkTab.canvas,
-        label: 'Канвас',
+        label: t('work_tab_canvas'),
         icon: CupertinoIcons.doc_text,
         activeIcon: CupertinoIcons.doc_richtext,
       ),
+      (
+        tab: WorkTab.history,
+        label: t('work_tab_apps'),
+        icon: CupertinoIcons.square_grid_2x2,
+        activeIcon: CupertinoIcons.square_grid_2x2_fill,
+      ),
     ];
+
+    final highContrastInverted = isDark || gradientEnabled;
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(999),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
             child: Container(
-              height: 62,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              height: 54,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               decoration: BoxDecoration(
                 color: isDark
-                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.68)
-                    : scheme.surface.withValues(alpha: 0.82),
+                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.78)
+                    : scheme.surface.withValues(alpha: 0.88),
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+                  color: scheme.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.5),
                   width: 1,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.1),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
               child: Row(
                 children: tabs.map((item) {
                   final active = activeTab == item.tab;
+                  final activeBg = highContrastInverted
+                      ? (isDark ? scheme.onSurface : scheme.onSurface)
+                      : scheme.primary;
+                  final activeFg = highContrastInverted
+                      ? scheme.surface
+                      : scheme.onPrimary;
                   return Expanded(
                     child: InkWell(
                       borderRadius: BorderRadius.circular(999),
@@ -1024,11 +1035,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOutCubic,
                         decoration: BoxDecoration(
-                          color: active
-                              ? (isDark
-                                  ? scheme.primaryContainer.withValues(alpha: 0.75)
-                                  : scheme.primary.withValues(alpha: 0.14))
-                              : Colors.transparent,
+                          color: active ? activeBg : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Center(
@@ -1037,20 +1044,22 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                             children: [
                               Icon(
                                 active ? item.activeIcon : item.icon,
-                                size: 20,
-                                color: active ? scheme.primary : scheme.onSurfaceVariant,
+                                size: 18,
+                                color: active ? activeFg : scheme.onSurfaceVariant,
                               ),
-                              if (active) ...[
-                                const SizedBox(width: 6),
-                                Text(
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
                                   item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: scheme.primary,
+                                    color: active ? activeFg : scheme.onSurfaceVariant,
                                   ),
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                         ),

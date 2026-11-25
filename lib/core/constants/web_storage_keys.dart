@@ -60,4 +60,6 @@ class WebStorageKeys {
   static const olbookSearchEngine = 'olbook_search_engine';
 
   static const usageCounter = 'oa_usage_counter';
+  static const gradientThemeEnabled = 'oa_gradient_theme_enabled';
+  static const gradientThemePreset = 'oa_gradient_theme_preset';
 }

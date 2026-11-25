@@ -1,8 +1,41 @@
 import 'dart:ui' show ImageFilter;
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/models/ai_model_profile.dart';
+import '../../core/models/ai_model_profile.dart';
+import '../../core/models/thinking_budget.dart';
+
+const _pickerTexts = <String, Map<String, String>>{
+  'title': {'uk': 'Моделі', 'en': 'Models', 'sk': 'Modely'},
+  'old': {'uk': 'Старі моделі', 'en': 'Older models', 'sk': 'Staršie modely'},
+  'thinking': {'uk': 'Рівень мислення', 'en': 'Thinking effort', 'sk': 'Úroveň uvažovania'},
+  'off': {'uk': 'Off', 'en': 'Off', 'sk': 'Off'},
+  'low': {'uk': 'Low', 'en': 'Low', 'sk': 'Low'},
+  'med': {'uk': 'Med', 'en': 'Medium', 'sk': 'Med'},
+  'high': {'uk': 'High', 'en': 'High', 'sk': 'High'},
+  'super': {'uk': 'Супер', 'en': 'Super', 'sk': 'Super'},
+  'super_long': {'uk': 'Супер думання', 'en': 'Super thinking', 'sk': 'Super uvažovanie'},
+};
+
+const _modelDescriptions = <String, Map<String, String>>{
+  'ultra-4': {'uk': 'Флагман, мислення', 'en': 'Flagship, thinking', 'sk': 'Vlajková, uvažovanie'},
+  'pro-4': {'uk': 'Розумний, точний', 'en': 'Smart, precise', 'sk': 'Múdry, presný'},
+  'fast-4': {'uk': 'Швидкі відповіді', 'en': 'Fast replies', 'sk': 'Rýchle odpovede'},
+  'thinking-4': {'uk': 'Глибокі міркування', 'en': 'Deep reasoning', 'sk': 'Hlboké úvahy'},
+  'jules-4': {'uk': 'Агент, код', 'en': 'Agent, code', 'sk': 'Agent, kód'},
+  'design-1-3': {'uk': 'Дизайн, інтерфейси', 'en': 'Design, UI', 'sk': 'Dizajn, rozhrania'},
+  'pro-3': {'uk': 'Класичний універсал', 'en': 'Classic all-rounder', 'sk': 'Klasický univerzál'},
+  'fast-3': {'uk': 'Легка швидка модель', 'en': 'Light fast model', 'sk': 'Ľahký rýchly model'},
+  'thinking-3': {'uk': 'Покрокова логіка', 'en': 'Step-by-step logic', 'sk': 'Kroková logika'},
+  'ultra-3': {'uk': 'Попередній флагман', 'en': 'Previous flagship', 'sk': 'Predošlá vlajková'},
+  'jules': {'uk': 'Кодинг-асистент', 'en': 'Coding assistant', 'sk': 'Kódovací asistent'},
+  'design-1-2': {'uk': 'Ранній дизайн-модель', 'en': 'Earlier design model', 'sk': 'Starší dizajn model'},
+  'pro': {'uk': 'Базова Pro-модель', 'en': 'Base Pro model', 'sk': 'Základný Pro model'},
+  'flash': {'uk': 'Базова швидка модель', 'en': 'Base fast model', 'sk': 'Základný rýchly model'},
+  'thinking': {'uk': 'Базове мислення', 'en': 'Base reasoning', 'sk': 'Základné uvažovanie'},
+};
+
+String _tr(String key, String lang) =>
+    _pickerTexts[key]?[lang] ?? _pickerTexts[key]?['en'] ?? key;
 
 class ModelPickerSheet extends StatefulWidget {
   const ModelPickerSheet({
@@ -10,17 +43,20 @@ class ModelPickerSheet extends StatefulWidget {
     required this.selectedId,
     required this.profiles,
     required this.onSelected,
+    this.language = 'uk',
   });
 
   final String selectedId;
   final List<AiModelProfile> profiles;
   final ValueChanged<String> onSelected;
+  final String language;
 
   static Future<void> show(
     BuildContext context, {
     required String selectedId,
     required List<AiModelProfile> profiles,
     required ValueChanged<String> onSelected,
+    String language = 'uk',
   }) {
     return showModalBottomSheet(
       context: context,
@@ -30,6 +66,7 @@ class ModelPickerSheet extends StatefulWidget {
         selectedId: selectedId,
         profiles: profiles,
         onSelected: onSelected,
+        language: language,
       ),
     );
   }
@@ -39,103 +76,170 @@ class ModelPickerSheet extends StatefulWidget {
 }
 
 class _ModelPickerSheetState extends State<ModelPickerSheet> {
-  late bool _expandOld30;
-  late bool _expandOldest;
+  static const _activeIds = ['ultra-4', 'pro-4', 'fast-4', 'thinking-4', 'jules-4', 'design-1-3'];
+  static const _oldIds = [
+    'pro-3', 'fast-3', 'thinking-3', 'ultra-3', 'jules', 'design-1-2', 'pro', 'flash', 'thinking',
+  ];
+  static const double _cardHeight = 50;
 
-  // Group identifiers
-  static const _top40Ids = ['ultra-4', 'pro-4', 'fast-4', 'thinking-4', 'jules-4', 'design-1-3'];
-  static const _old30Ids = ['pro-3', 'fast-3', 'thinking-3', 'ultra-3', 'jules', 'design-1-2'];
-  static const _oldestIds = ['pro', 'flash', 'thinking'];
+  late String _selected = widget.selectedId;
 
-  @override
-  void initState() {
-    super.initState();
-    // Auto-expand if the active model belongs to that section
-    _expandOld30 = _old30Ids.contains(widget.selectedId);
-    _expandOldest = _oldestIds.contains(widget.selectedId);
-  }
-
-  AiModelProfile? _findProfile(String id) {
+  AiModelProfile? _find(String id) {
     for (final p in widget.profiles) {
       if (p.id == id) return p;
     }
-    // Fallback if not found in custom profiles list
     for (final p in AiModelProfile.fallbackProfiles) {
       if (p.id == id) return p;
     }
     return null;
   }
 
-  Widget _buildModelItem(BuildContext context, AiModelProfile profile) {
-    final isSelected = profile.id == widget.selectedId;
+  Widget _card(BuildContext context, AiModelProfile p) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final selected = p.id == _selected;
+    final desc = _modelDescriptions[p.id]?[widget.language];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () {
-          widget.onSelected(profile.id);
-          Navigator.of(context).pop();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (isDark
-                    ? Colors.white.withValues(alpha: 0.12)
-                    : Colors.black.withValues(alpha: 0.07))
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected
-                  ? (isDark
-                      ? Colors.white.withValues(alpha: 0.5)
-                      : Colors.black.withValues(alpha: 0.5))
-                  : Colors.transparent,
-              width: 1,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: SizedBox(
+        height: _cardHeight,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            setState(() => _selected = p.id);
+            widget.onSelected(p.id);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? scheme.primary.withValues(alpha: 0.5) : Colors.transparent,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              p.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (p.id == 'design-1-3') ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'new',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (desc != null)
+                        Text(
+                          desc,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
+                ),
+                if (selected) Icon(Icons.check_rounded, size: 20, color: scheme.primary),
+              ],
             ),
           ),
-          child: Row(
+        ),
+      ),
+    );
+  }
+
+  Widget _slider(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final lang = widget.language;
+    final labels = [
+      _tr('off', lang),
+      _tr('low', lang),
+      _tr('med', lang),
+      _tr('high', lang),
+      _tr('super', lang),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Icon(
-                isSelected ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
-                size: 20,
-                color: isSelected
-                    ? (isDark ? Colors.white : Colors.black)
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  profile.displayName,
+                  _tr('thinking', lang),
                   style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: scheme.onSurface,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
-              if (profile.id == 'jules-4' || profile.id == 'ultra-4')
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    profile.id == 'jules-4' ? 'Agent' : 'Ultra',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: scheme.primary,
+              Text(
+                ThinkingBudget.index == 4 ? _tr('super_long', lang) : labels[ThinkingBudget.index],
+                style: TextStyle(fontSize: 12, color: scheme.primary, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(trackHeight: 3),
+            child: Slider(
+              min: 0,
+              max: 4,
+              divisions: 4,
+              value: ThinkingBudget.index.toDouble(),
+              onChanged: (v) => setState(() => ThinkingBudget.index = v.round()),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                InkWell(
+                  onTap: () => setState(() => ThinkingBudget.index = i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                    child: Text(
+                      labels[i],
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: i == ThinkingBudget.index ? FontWeight.w700 : FontWeight.w500,
+                        color: i == ThinkingBudget.index ? scheme.primary : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -143,220 +247,80 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // Top 4.0 models and design 1.3
-    final topProfiles = _top40Ids
-        .map(_findProfile)
-        .whereType<AiModelProfile>()
-        .toList();
-
-    // Old 3.0 models and design 1.2
-    final old30Profiles = _old30Ids
-        .map(_findProfile)
-        .whereType<AiModelProfile>()
-        .toList();
-
-    // Oldest models
-    final oldestProfiles = _oldestIds
-        .map(_findProfile)
-        .whereType<AiModelProfile>()
-        .toList();
-
+    final active = _activeIds.map(_find).whereType<AiModelProfile>().toList();
+    final old = _oldIds.map(_find).whereType<AiModelProfile>().toList();
+    final lang = widget.language;
     return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-      ),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       decoration: BoxDecoration(
-        color: isDark
-            ? scheme.surface.withValues(alpha: 0.94)
-            : scheme.surface.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.18)
-              : Colors.black.withValues(alpha: 0.12),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.15),
-            blurRadius: 32,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        color: scheme.surface.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(26),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header Drag handle
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(top: 10, bottom: 6),
-                decoration: BoxDecoration(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-
-              // Title Row
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 12, 8),
-                child: Row(
-                  children: [
-                    const Icon(CupertinoIcons.sparkles, size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Вибір моделі ШІ',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(CupertinoIcons.xmark, size: 18),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-
-              // Scrollable list of models
-              Flexible(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  shrinkWrap: true,
-                  children: [
-                    // 1. All 4.0 models and design 1.3
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                      child: Text(
-                        'Моделі 4.0 та Design',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurfaceVariant,
-                          letterSpacing: 0.5,
-                        ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        _tr('title', lang),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
-                    ),
-                    ...topProfiles.map((p) => _buildModelItem(context, p)),
-
-                    const SizedBox(height: 8),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    const SizedBox(height: 4),
-
-                    // 2. Old 3.0 models (collapsible/expandable)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => setState(() => _expandOld30 = !_expandOld30),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _expandOld30
-                                    ? CupertinoIcons.chevron_down
-                                    : CupertinoIcons.chevron_forward,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Old 3.0 models',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: scheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${old30Profiles.length} моделей',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      const Spacer(),
+                      Text(
+                        '${active.length + old.length}',
+                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                       ),
-                    ),
-                    if (_expandOld30) ...[
-                      const SizedBox(height: 4),
-                      ...old30Profiles.map((p) => _buildModelItem(context, p)),
                     ],
-
-                    const SizedBox(height: 4),
-
-                    // 3. Oldest models (collapsible/expandable)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => setState(() => _expandOldest = !_expandOldest),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _expandOldest
-                                    ? CupertinoIcons.chevron_down
-                                    : CupertinoIcons.chevron_forward,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Oldest models',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: scheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${oldestProfiles.length} моделей',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                  ),
+                ),
+                SizedBox(
+                  height: _cardHeight * 3 + 12,
+                  child: ShaderMask(
+                    shaderCallback: (rect) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00FFFFFF),
+                        Color(0xFFFFFFFF),
+                        Color(0xFFFFFFFF),
+                        Color(0x00FFFFFF),
+                      ],
+                      stops: [0, .06, .94, 1],
+                    ).createShader(rect),
+                    blendMode: BlendMode.dstIn,
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      children: [
+                        ...active.map((p) => _card(context, p)),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
+                          child: Text(
+                            _tr('old', lang),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
+                        ...old.map((p) => _card(context, p)),
+                      ],
                     ),
-                    if (_expandOldest) ...[
-                      const SizedBox(height: 4),
-                      ...oldestProfiles.map((p) => _buildModelItem(context, p)),
-                    ],
-
-                    const SizedBox(height: 12),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                if (_selected == 'ultra-4') _slider(context) else const SizedBox(height: 10),
+              ],
+            ),
           ),
         ),
       ),

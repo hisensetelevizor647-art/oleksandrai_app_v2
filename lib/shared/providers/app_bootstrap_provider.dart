@@ -124,11 +124,24 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   final resolvedTheme = switch (themeRaw) {
     'light' => ThemeMode.light,
     'dark' => ThemeMode.dark,
+    'system' => ThemeMode.system,
     _ => (dark ? ThemeMode.dark : ThemeMode.system),
   };
   ref.read(themeModeProvider.notifier).setMode(resolvedTheme);
 
-  final language = _systemAppLanguage();
+  final gradEnabled =
+      await storage.getBool(WebStorageKeys.gradientThemeEnabled) ?? false;
+  ref.read(gradientThemeEnabledProvider.notifier).state = gradEnabled;
+  final gradPreset =
+      await storage.getString(WebStorageKeys.gradientThemePreset) ?? 'aurora';
+  ref.read(gradientThemePresetProvider.notifier).state =
+      gradPreset.trim().isEmpty ? 'aurora' : gradPreset;
+
+  final savedLang = await storage.getString(WebStorageKeys.language);
+  final language = (savedLang != null &&
+          const {'uk', 'en', 'sk'}.contains(savedLang.trim()))
+      ? savedLang.trim()
+      : _systemAppLanguage();
   await storage.setString(WebStorageKeys.language, language);
   ref.read(appLanguageProvider.notifier).state = language;
   ref.read(assistantModeProvider.notifier).state =
@@ -349,6 +362,8 @@ final sidebarPanelModeProvider = StateProvider<String>((ref) => 'page');
 final activeMcpConnectorIdProvider = StateProvider<String?>((ref) => null);
 
 final accentColorProvider = StateProvider<int>((ref) => 0xFF000000);
+final gradientThemeEnabledProvider = StateProvider<bool>((ref) => false);
+final gradientThemePresetProvider = StateProvider<String>((ref) => 'aurora');
 final appLanguageProvider = StateProvider<String>((ref) => 'en');
 final showWelcomeProvider = StateProvider<bool>((ref) => false);
 
@@ -380,6 +395,20 @@ Future<void> persistAccent(WidgetRef ref) async {
   final storage = ref.read(appStorageProvider);
   final value = ref.read(accentColorProvider).toRadixString(16);
   await storage.setString(WebStorageKeys.accentColor, value);
+}
+
+Future<void> setGradientTheme(
+  WidgetRef ref, {
+  required bool enabled,
+  String? preset,
+}) async {
+  ref.read(gradientThemeEnabledProvider.notifier).state = enabled;
+  final storage = ref.read(appStorageProvider);
+  await storage.setBool(WebStorageKeys.gradientThemeEnabled, enabled);
+  if (preset != null && preset.isNotEmpty) {
+    ref.read(gradientThemePresetProvider.notifier).state = preset;
+    await storage.setString(WebStorageKeys.gradientThemePreset, preset);
+  }
 }
 
 Future<void> refreshAuthUser(WidgetRef ref) async {

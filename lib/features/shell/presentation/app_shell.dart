@@ -333,13 +333,11 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   PreferredSizeWidget _buildMobileTopBar(BuildContext context) {
-    ref.watch(selectedModelProvider);
-    ref.watch(modelProfilesProvider);
-    if (widget.mode == AppMode.images) {
-      ref.watch(selectedImageModelProvider);
-    }
-    final modelLabel = _selectedModeModelLabel();
     final scheme = Theme.of(context).colorScheme;
+    final lang = ref.watch(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
+    final temporaryActive =
+        ref.watch(chatSessionModeProvider) == ChatSessionMode.temporary;
     final chatState = ref.watch(chatThreadsProvider).value;
     final activeThread = chatState?.activeThread;
     final chatMessages =
@@ -353,164 +351,134 @@ class _AppShellState extends ConsumerState<AppShell> {
             (activeThread?.preview.trim().isEmpty ?? true));
     final activeChatHasMessages =
         widget.mode == AppMode.chat && !activeChatIsEmpty;
-    final canPickModel =
-        widget.mode == AppMode.chat ||
-        widget.mode == AppMode.work ||
-        widget.mode == AppMode.images ||
-        widget.mode == AppMode.learn;
-    final showModelTitle =
-        widget.mode == AppMode.chat ||
-        widget.mode == AppMode.work ||
-        widget.mode == AppMode.images ||
-        widget.mode == AppMode.learn;
+
     return AppBar(
-      toolbarHeight: 62,
+      toolbarHeight: 58,
       titleSpacing: 0,
       backgroundColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      leadingWidth: 58,
+      leadingWidth: 54,
       leading: Padding(
         padding: const EdgeInsets.only(left: 8),
         child: Center(
           child: Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
               shape: BoxShape.circle,
             ),
             child: Builder(
               builder: (barContext) => IconButton(
-                tooltip: 'Menu',
+                tooltip: t('top_menu'),
                 padding: EdgeInsets.zero,
                 onPressed: () => Scaffold.of(barContext).openDrawer(),
-                icon: Icon(Icons.menu_rounded, size: 24, color: scheme.onSurface),
+                icon: Icon(Icons.menu_rounded, size: 22, color: scheme.onSurface),
               ),
             ),
           ),
         ),
       ),
-      title: Builder(
-        builder: (ctx) {
-          final isPrimaryMode = widget.mode == AppMode.chat ||
-              widget.mode == AppMode.work ||
-              widget.mode == AppMode.code ||
-              widget.mode == AppMode.learn;
-          final modeName = switch (widget.mode) {
-            AppMode.chat => 'Чат',
-            AppMode.work => 'Ворк',
-            AppMode.code => 'Код',
-            AppMode.learn => 'Learn',
-            _ => widget.mode.title,
-          };
-
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(999),
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipOval(
+            child: Image.asset(
+              'assets/branding/logo_square.png',
+              width: 22,
+              height: 22,
+              fit: BoxFit.cover,
             ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: isPrimaryMode
-                  ? () => ModeSwitchPopup.show(context, currentMode: widget.mode)
-                  : null,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipOval(
-                    child: Image.asset(
-                      'assets/branding/logo_square.png',
-                      width: 22,
-                      height: 22,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    'OleksandrAi $modeName',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (isPrimaryMode) ...[
-                    const SizedBox(width: 3),
-                    Icon(
-                      CupertinoIcons.chevron_down,
-                      size: 14,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
-                ],
-              ),
+          ),
+          const SizedBox(width: 7),
+          const Flexible(
+            child: Text(
+              'OleksandrAi',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          );
-        },
+          ),
+        ],
       ),
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLowest.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (canPickModel)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => _openModelPickerMenu(context),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              modelLabel,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: scheme.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Icon(CupertinoIcons.chevron_down, size: 11, color: scheme.primary),
-                          ],
-                        ),
-                      ),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLowest.withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: t('top_back_to_chat'),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: () => context.go(AppMode.chat.route),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.backToChatSvg,
+                      size: 18,
+                      color: widget.mode == AppMode.chat
+                          ? scheme.primary
+                          : scheme.onSurface,
                     ),
                   ),
-                if (widget.mode == AppMode.chat) ...[
                   IconButton(
-                    tooltip: 'New chat',
+                    tooltip: t('top_guide'),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    onPressed: () => _handleNewChat(context),
-                    icon: Icon(Icons.edit_square, size: 20, color: scheme.onSurface),
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: () => _openGuideSheet(context),
+                    icon: Icon(
+                      Icons.menu_book_outlined,
+                      size: 18,
+                      color: scheme.onSurface,
+                    ),
                   ),
                   IconButton(
-                    tooltip: 'Widgets',
+                    tooltip: t('sidebar_temporary_chat'),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: _startTemporaryChatFromTopBar,
+                    icon: Icon(
+                      Icons.visibility_off_outlined,
+                      size: 18,
+                      color: temporaryActive ? scheme.primary : scheme.onSurface,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: t('top_widgets'),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                     onPressed: () => context.go(AppMode.widgets.route),
-                    icon: Icon(Icons.widgets_outlined, size: 20, color: scheme.onSurface),
+                    icon: Icon(
+                      Icons.widgets_outlined,
+                      size: 18,
+                      color: widget.mode == AppMode.widgets
+                          ? scheme.primary
+                          : scheme.onSurface,
+                    ),
                   ),
                   if (activeChatHasMessages)
                     PopupMenuButton<String>(
-                      tooltip: 'Chat actions',
+                      tooltip: t('sidebar_chat'),
                       padding: EdgeInsets.zero,
-                      icon: Icon(CupertinoIcons.ellipsis_circle, size: 22, color: scheme.onSurface),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      constraints: const BoxConstraints.tightFor(width: 32, height: 34),
+                      icon: Icon(
+                        CupertinoIcons.ellipsis_circle,
+                        size: 19,
+                        color: scheme.onSurface,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       color: scheme.surfaceContainerHigh,
                       elevation: 6,
                       onSelected: _handleChatMoreAction,
@@ -519,11 +487,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                           value: 'pin_home',
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.push_pin_outlined,
-                                size: 20,
-                                color: scheme.onSurface,
-                              ),
+                              Icon(Icons.push_pin_outlined, size: 20, color: scheme.onSurface),
                               const SizedBox(width: 12),
                               const Text('Додати на екран'),
                             ],
@@ -533,13 +497,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                           value: 'rename',
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.drive_file_rename_outline_rounded,
-                                size: 20,
-                                color: scheme.onSurface,
-                              ),
+                              Icon(Icons.drive_file_rename_outline_rounded, size: 20, color: scheme.onSurface),
                               const SizedBox(width: 12),
-                              const Text('Перейменувати'),
+                              Text(t('sidebar_rename_chat')),
                             ],
                           ),
                         ),
@@ -557,66 +517,75 @@ class _AppShellState extends ConsumerState<AppShell> {
                           value: 'delete',
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.delete_outline_rounded,
-                                size: 20,
-                                color: scheme.error,
-                              ),
+                              Icon(Icons.delete_outline_rounded, size: 20, color: scheme.error),
                               const SizedBox(width: 12),
-                              Text('Видалити чат', style: TextStyle(color: scheme.error)),
+                              Text(t('common_delete'), style: TextStyle(color: scheme.error)),
                             ],
                           ),
                         ),
                       ],
                     ),
                 ],
-                if (widget.mode != AppMode.chat) ...[
-                  IconButton(
-                    tooltip: 'New chat',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    onPressed: () => _handleNewChat(context),
-                    icon: Icon(Icons.edit_square, size: 20, color: scheme.onSurface),
-                  ),
-                  IconButton(
-                    tooltip: 'Back to chat',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    onPressed: () => context.go(AppMode.chat.route),
-                    icon: AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 20, color: scheme.onSurface),
-                  ),
-                ],
-                if (widget.mode == AppMode.learn)
-                  PopupMenuButton<String>(
-                    tooltip: 'Learn actions',
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    color: scheme.surfaceContainerHigh,
-                    elevation: 6,
-                    icon: Icon(CupertinoIcons.ellipsis_circle, size: 23, color: scheme.onSurface),
-                    onSelected: (value) {
-                      if (value == 'chat') {
-                        context.go(AppMode.chat.route);
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'chat',
-                        child: Row(
-                          children: [
-                            AppSvgIcons.icon(AppSvgIcons.backToChatSvg, size: 20, color: scheme.onSurface),
-                            const SizedBox(width: 10),
-                            const Text('Повернутись до звичайного чату'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openGuideSheet(BuildContext context) async {
+    final lang = ref.read(appLanguageProvider);
+    final t = (String key) => AppStrings.of(key, lang);
+    final scheme = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t('guide_title'),
+                style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t('guide_subtitle'),
+                style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (final item in [
+                (Icons.chat_bubble_outline_rounded, t('guide_chat_desc'), AppMode.chat),
+                (CupertinoIcons.briefcase, t('guide_work_desc'), AppMode.work),
+                (Icons.code_rounded, t('guide_code_desc'), AppMode.code),
+                (CupertinoIcons.checkmark_seal, t('guide_tests_desc'), AppMode.test),
+                (Icons.translate_rounded, t('guide_translator_desc'), AppMode.translator),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: scheme.primaryContainer.withValues(alpha: 0.55),
+                    child: Icon(item.$1, size: 18, color: scheme.primary),
+                  ),
+                  title: Text(item.$2, style: const TextStyle(fontSize: 13)),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    context.go(item.$3.route);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1214,20 +1183,20 @@ class _MobileModeDrawer extends StatelessWidget {
       final confirmed = await showDialog<bool>(
         context: ctx,
         builder: (dialogCtx) => AlertDialog(
-          title: const Text('Перейменувати чат'),
+          title: Text(t('sidebar_rename_chat')),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(hintText: 'Нова назва чату...'),
+            decoration: InputDecoration(hintText: t('sidebar_rename_hint')),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(false),
-              child: const Text('Скасувати'),
+              child: Text(t('common_cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogCtx).pop(true),
-              child: const Text('Зберегти'),
+              child: Text(t('common_save')),
             ),
           ],
         ),
@@ -1297,86 +1266,170 @@ class _MobileModeDrawer extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Close panel',
+                          tooltip: t('common_close'),
                           onPressed: onClose,
                           icon: const Icon(Icons.close_rounded, size: 24),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHigh
-                            .withValues(alpha: 0.72),
-                        border: Border.all(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    Row(
+                      children: [
+                        for (final m in const [
+                          (AppMode.chat, 'sidebar_chat', CupertinoIcons.chat_bubble_2),
+                          (AppMode.work, 'sidebar_work', CupertinoIcons.briefcase),
+                          (AppMode.learn, 'Learn', CupertinoIcons.book),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 3),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => onNavigate(m.$1),
+                                child: Container(
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  decoration: BoxDecoration(
+                                    color: currentMode == m.$1
+                                        ? scheme.primaryContainer
+                                        : scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: currentMode == m.$1
+                                          ? scheme.primary.withValues(alpha: 0.5)
+                                          : scheme.outlineVariant.withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        m.$3,
+                                        size: 16,
+                                        color: currentMode == m.$1
+                                            ? scheme.primary
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          m.$2 == 'Learn' ? 'Learn' : t(m.$2),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: currentMode == m.$1
+                                                ? scheme.primary
+                                                : scheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => onNavigate(AppMode.code),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: currentMode == AppMode.code
+                              ? scheme.primaryContainer
+                              : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: currentMode == AppMode.code
+                                ? scheme.primary.withValues(alpha: 0.55)
+                                : scheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                CupertinoIcons.chevron_left_slash_chevron_right,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    t('sidebar_code_studio'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: currentMode == AppMode.code
+                                          ? scheme.primary
+                                          : scheme.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    t('sidebar_code_studio_sub'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 8,
-                            child: TextButton.icon(
-                              onPressed: onNewChat,
-                              icon: const Icon(
-                                Icons.edit_square,
-                                size: 18,
-                              ),
-                              label: Text(t('sidebar_new_chat')),
-                            ),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: IconButton(
-                              tooltip: t('sidebar_temporary_chat'),
-                              onPressed: onTemporaryChat,
-                              icon: _TemporaryChatGlyph(
-                                active: temporaryChatActive,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
                     _ToolsDrawerMenu(
                       onNavigate: onNavigate,
                       currentMode: currentMode,
+                      appLanguage: appLanguage,
                     ),
                     const SizedBox(height: 4),
                     _WorkspaceDrawerMenu(
                       onNavigate: onNavigate,
                       currentMode: currentMode,
+                      appLanguage: appLanguage,
                     ),
                     const SizedBox(height: 6),
                     _DrawerHistoryFoldersSwitch(
                       onHistory: () => onNavigate(AppMode.history),
                       onFolders: () => _showCreateFolderDialog(context),
+                      appLanguage: appLanguage,
                     ),
                     const SizedBox(height: 10),
                     Expanded(
                       child: ListView(
                         children: [
-                          Text(
-                            'Folders',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 6),
                           Row(
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Saved folders',
+                                  t('sidebar_saved_folders'),
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                               ),
@@ -1393,7 +1446,7 @@ class _MobileModeDrawer extends StatelessWidget {
                           if (foldersState.folders.isEmpty)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: const Text('No folders yet'),
+                              child: Text(t('sidebar_no_folders')),
                             )
                           else
                             ...foldersState.folders.map(
@@ -1445,14 +1498,19 @@ class _MobileModeDrawer extends StatelessWidget {
                                   children: [
                                     Icon(CupertinoIcons.briefcase_fill, size: 16, color: Theme.of(context).colorScheme.primary),
                                     const SizedBox(width: 8),
-                                    const Expanded(child: Text('Робочі проекти', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
+                                    Expanded(
+                                      child: Text(
+                                        t('sidebar_work_projects'),
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      ),
+                                    ),
                                     TextButton(
                                       style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
                                       onPressed: () {
                                         Navigator.of(context).pop();
                                         context.go('/history');
                                       },
-                                      child: const Text('Повна історія →', style: TextStyle(fontSize: 11)),
+                                      child: Text(t('sidebar_full_history'), style: const TextStyle(fontSize: 11)),
                                     ),
                                   ],
                                 ),
@@ -1480,12 +1538,96 @@ class _MobileModeDrawer extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _DrawerItem(
-                      icon: AppMode.settings.icon,
-                      activeIcon: AppMode.settings.selectedIcon,
-                      label: t('sidebar_settings'),
-                      active: currentMode == AppMode.settings,
-                      onTap: () => onNavigate(AppMode.settings),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final user = ref.watch(authUserProvider);
+                        final cs = Theme.of(context).colorScheme;
+                        final dark = Theme.of(context).brightness == Brightness.dark;
+                        final grad = dark
+                            ? const [Color(0xFF1E3A5F), Color(0xFF263238)]
+                            : [cs.primary, Color.lerp(cs.primary, cs.tertiary, .55)!];
+                        final isWork = currentMode == AppMode.work;
+                        return Row(
+                          children: [
+                            SizedBox.square(
+                              dimension: 40,
+                              child: IconButton.filledTonal(
+                                padding: EdgeInsets.zero,
+                                tooltip: t('sidebar_settings'),
+                                onPressed: () => onNavigate(AppMode.settings),
+                                icon: const Icon(Icons.settings_rounded, size: 20),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (user != null)
+                              InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => onNavigate(AppMode.settings),
+                                child: CircleAvatar(
+                                  radius: 20,
+                                  backgroundImage: (user.photoUrl ?? '').isNotEmpty
+                                      ? NetworkImage(user.photoUrl!)
+                                      : null,
+                                  child: (user.photoUrl ?? '').isNotEmpty
+                                      ? null
+                                      : Text(user.initial),
+                                ),
+                              )
+                            else
+                              FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  shape: const StadiumBorder(),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  context.push('/auth');
+                                },
+                                child: Text(
+                                  t('sidebar_sign_in'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: Ink(
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: grad),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: onNewChat,
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.edit_square, size: 18, color: Colors.white),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            t(isWork ? 'sidebar_new_project' : 'sidebar_new_chat'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -1512,12 +1654,12 @@ class _MobileModeDrawer extends StatelessWidget {
                 TextField(
                   controller: controller,
                   autofocus: true,
-                  decoration: const InputDecoration(hintText: 'Project name'),
+                  decoration: InputDecoration(hintText: AppStrings.of('sidebar_project_name_hint', appLanguage)),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: selectedIcon,
-                  decoration: const InputDecoration(labelText: 'Folder icon'),
+                  decoration: InputDecoration(labelText: AppStrings.of('sidebar_folder_icon', appLanguage)),
                   items: _folderIconOptions.entries
                       .map(
                         (entry) => DropdownMenuItem<String>(
@@ -1906,10 +2048,15 @@ class _DrawerItem extends StatelessWidget {
 }
 
 class _ToolsDrawerMenu extends StatelessWidget {
-  const _ToolsDrawerMenu({required this.onNavigate, required this.currentMode});
+  const _ToolsDrawerMenu({
+    required this.onNavigate,
+    required this.currentMode,
+    this.appLanguage = 'uk',
+  });
 
   final ValueChanged<AppMode> onNavigate;
   final AppMode currentMode;
+  final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
@@ -1918,7 +2065,7 @@ class _ToolsDrawerMenu extends StatelessWidget {
     return _DrawerExpandableMenu(
       customIcon: AppSvgIcons.icon(AppSvgIcons.toolCaseSvg, size: 20, color: scheme.onSurfaceVariant),
       icon: CupertinoIcons.square_grid_2x2,
-      label: 'Tools',
+      label: AppStrings.of('sidebar_tools', appLanguage),
       active: modes.contains(currentMode),
       children: [
         _DrawerSubItem(
@@ -1938,7 +2085,7 @@ class _ToolsDrawerMenu extends StatelessWidget {
         _DrawerSubItem(
           customIcon: AppSvgIcons.icon(AppSvgIcons.translateSvg, size: 18, color: currentMode == AppMode.translator ? scheme.primary : scheme.onSurfaceVariant),
           icon: AppMode.translator.icon,
-          label: AppMode.translator.title,
+          label: AppStrings.of('tr_title', appLanguage),
           active: currentMode == AppMode.translator,
           onTap: () => onNavigate(AppMode.translator),
         ),
@@ -1951,10 +2098,12 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
   const _WorkspaceDrawerMenu({
     required this.onNavigate,
     required this.currentMode,
+    this.appLanguage = 'uk',
   });
 
   final ValueChanged<AppMode> onNavigate;
   final AppMode currentMode;
+  final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
@@ -1973,14 +2122,14 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
         _DrawerSubItem(
           customIcon: AppSvgIcons.icon(AppSvgIcons.connectorsSvg, size: 18, color: currentMode == AppMode.alexander ? scheme.primary : scheme.onSurfaceVariant),
           icon: CupertinoIcons.link_circle,
-          label: 'Connectors',
+          label: AppStrings.of('sidebar_oleksandr_test', appLanguage),
           active: currentMode == AppMode.alexander,
           onTap: () => onNavigate(AppMode.alexander),
         ),
         _DrawerSubItem(
           customIcon: AppSvgIcons.icon(AppSvgIcons.testChecklistSvg, size: 18, color: currentMode == AppMode.test ? scheme.primary : scheme.onSurfaceVariant),
           icon: CupertinoIcons.checkmark_seal,
-          label: 'Oleksandr Test',
+          label: AppStrings.of('test_brand', appLanguage),
           active: currentMode == AppMode.test,
           onTap: () => onNavigate(AppMode.test),
         ),
@@ -2084,10 +2233,12 @@ class _DrawerHistoryFoldersSwitch extends StatelessWidget {
   const _DrawerHistoryFoldersSwitch({
     required this.onHistory,
     required this.onFolders,
+    this.appLanguage = 'uk',
   });
 
   final void Function() onHistory;
   final void Function() onFolders;
+  final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
@@ -2106,7 +2257,11 @@ class _DrawerHistoryFoldersSwitch extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onHistory,
               icon: const Icon(CupertinoIcons.clock, size: 18),
-              label: const Text('History'),
+              label: Text(
+                AppStrings.of('sidebar_history', appLanguage),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
           Container(
@@ -2118,7 +2273,11 @@ class _DrawerHistoryFoldersSwitch extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onFolders,
               icon: const Icon(CupertinoIcons.folder, size: 18),
-              label: const Text('Folders'),
+              label: Text(
+                AppStrings.of('sidebar_folders', appLanguage),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],
