@@ -437,35 +437,40 @@ class _AppShellState extends ConsumerState<AppShell> {
                     constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                     onPressed: () => _openGuideSheet(context),
                     icon: AppSvgIcons.icon(
-                      AppSvgIcons.guideSparkleBookSvg,
+                      AppSvgIcons.appHelpQuestionSvg,
                       size: 18,
                       color: scheme.onSurface,
                     ),
                   ),
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: temporaryActive
-                          ? (Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white.withValues(alpha: 0.18)
-                              : const Color(0xFF18181B))
-                          : Colors.transparent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      tooltip: t('sidebar_temporary_chat'),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                      onPressed: _startTemporaryChatFromTopBar,
-                      icon: AppSvgIcons.icon(
-                        AppSvgIcons.temporaryChatGhostSvg,
-                        size: 18,
-                        color: temporaryActive
-                            ? Colors.white
-                            : scheme.onSurface,
-                      ),
-                    ),
+                  Builder(
+                    builder: (ctx) {
+                      final isDark = Theme.of(ctx).brightness == Brightness.dark;
+                      return Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: temporaryActive
+                              ? (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF18181B))
+                              : Colors.transparent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          tooltip: t('sidebar_temporary_chat'),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                          onPressed: _startTemporaryChatFromTopBar,
+                          icon: AppSvgIcons.icon(
+                            AppSvgIcons.temporaryChatGhostSvg,
+                            size: 18,
+                            color: temporaryActive
+                                ? (isDark ? Colors.black : Colors.white)
+                                : scheme.onSurface,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   IconButton(
                     tooltip: t('top_widgets'),
@@ -856,6 +861,14 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   Future<void> _startTemporaryChatFromTopBar() async {
+    final isTemporary =
+        ref.read(chatSessionModeProvider) == ChatSessionMode.temporary;
+    if (isTemporary && widget.mode == AppMode.chat) {
+      ref.read(chatSessionModeProvider.notifier).state =
+          ChatSessionMode.persistent;
+      ref.read(temporaryMessagesProvider.notifier).state = const [];
+      return;
+    }
     ref.read(chatSessionModeProvider.notifier).state =
         ChatSessionMode.temporary;
     ref.read(chatResetCounterProvider.notifier).state++;
@@ -1287,7 +1300,7 @@ class _MobileModeDrawer extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _ModesDrawerSwitcher(
+                    _DrawerChatWorkSwitch(
                       currentMode: currentMode,
                       appLanguage: appLanguage,
                       onNavigate: onNavigate,
@@ -1936,8 +1949,8 @@ class _DrawerItem extends StatelessWidget {
   }
 }
 
-class _ModesDrawerSwitcher extends StatelessWidget {
-  const _ModesDrawerSwitcher({
+class _DrawerChatWorkSwitch extends StatelessWidget {
+  const _DrawerChatWorkSwitch({
     required this.currentMode,
     required this.appLanguage,
     required this.onNavigate,
@@ -1953,62 +1966,65 @@ class _ModesDrawerSwitcher extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = (String key) => AppStrings.of(key, appLanguage);
 
-    final modes = [
-      (AppMode.chat, t('sidebar_chat'), AppSvgIcons.modeChatSvg),
-      (AppMode.work, t('sidebar_work'), AppSvgIcons.modeWorkSvg),
-      (AppMode.code, t('sidebar_code'), AppSvgIcons.modeCodeSvg),
-      (AppMode.learn, t('sidebar_learn'), AppSvgIcons.modeLearnSvg),
-    ];
-
-    Widget buildBtn((AppMode, String, String) item) {
-      final active = currentMode == item.$1;
+    Widget buildHalf({
+      required AppMode mode,
+      required String label,
+      required String svg,
+    }) {
+      final active = currentMode == mode;
       final activeBg = isDark ? Colors.white : const Color(0xFF18181B);
       final activeFg = isDark ? Colors.black : Colors.white;
-      final inactiveBg = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : scheme.surfaceContainerLowest.withValues(alpha: 0.85);
-      final inactiveFg = isDark ? Colors.white : scheme.onSurface;
+      final inactiveFg = scheme.onSurface;
 
       return Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => onNavigate(item.$1),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: active ? activeBg : inactiveBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: active
-                    ? Colors.transparent
-                    : scheme.outlineVariant.withValues(alpha: 0.35),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () => onNavigate(mode),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: active ? activeBg : Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: active
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDark ? 0.22 : 0.10,
+                          ),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
               ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AppSvgIcons.icon(
-                  item.$3,
-                  size: 17,
-                  color: active ? activeFg : inactiveFg,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    item.$2,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: active ? activeFg : inactiveFg,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppSvgIcons.icon(
+                    svg,
+                    size: 18,
+                    color: active ? activeFg : inactiveFg,
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        color: active ? activeFg : inactiveFg,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -2016,44 +2032,31 @@ class _ModesDrawerSwitcher extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(22),
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(
           color: scheme.outlineVariant.withValues(alpha: 0.36),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 2, 6, 7),
-            child: Text(
-              t('sidebar_modes'),
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+          buildHalf(
+            mode: AppMode.chat,
+            label: t('sidebar_chat'),
+            svg: AppSvgIcons.chatModeUniqueSvg,
           ),
-          Row(
-            children: [
-              buildBtn(modes[0]),
-              const SizedBox(width: 6),
-              buildBtn(modes[1]),
-            ],
+          Container(
+            width: 1,
+            height: 24,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              buildBtn(modes[2]),
-              const SizedBox(width: 6),
-              buildBtn(modes[3]),
-            ],
+          buildHalf(
+            mode: AppMode.work,
+            label: t('sidebar_work'),
+            svg: AppSvgIcons.workModeUniqueSvg,
           ),
         ],
       ),
@@ -2075,9 +2078,20 @@ class _ToolsDrawerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const modes = <AppMode>[AppMode.images, AppMode.search, AppMode.translator];
+    const modes = <AppMode>[
+      AppMode.images,
+      AppMode.search,
+      AppMode.translator,
+      AppMode.learn,
+    ];
     return _DrawerExpandableMenu(
-      customIcon: AppSvgIcons.icon(AppSvgIcons.toolCaseSvg, size: 20, color: scheme.onSurfaceVariant),
+      customIcon: AppSvgIcons.icon(
+        AppSvgIcons.toolCaseSvg,
+        size: 20,
+        color: modes.contains(currentMode)
+            ? scheme.primary
+            : scheme.onSurfaceVariant,
+      ),
       icon: CupertinoIcons.square_grid_2x2,
       label: AppStrings.of('sidebar_tools', appLanguage),
       active: modes.contains(currentMode),
@@ -2103,6 +2117,19 @@ class _ToolsDrawerMenu extends StatelessWidget {
           active: currentMode == AppMode.translator,
           onTap: () => onNavigate(AppMode.translator),
         ),
+        _DrawerSubItem(
+          customIcon: AppSvgIcons.icon(
+            AppSvgIcons.modeLearnSvg,
+            size: 18,
+            color: currentMode == AppMode.learn
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
+          ),
+          icon: AppMode.learn.icon,
+          label: AppStrings.of('sidebar_learn', appLanguage),
+          active: currentMode == AppMode.learn,
+          onTap: () => onNavigate(AppMode.learn),
+        ),
       ],
     );
   }
@@ -2122,7 +2149,11 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const modes = <AppMode>[AppMode.alexander, AppMode.test];
+    const modes = <AppMode>[
+      AppMode.alexander,
+      AppMode.test,
+      AppMode.code,
+    ];
     return _DrawerExpandableMenu(
       customIcon: AppSvgIcons.icon(
         AppSvgIcons.workspaceSvg,
@@ -2146,6 +2177,19 @@ class _WorkspaceDrawerMenu extends StatelessWidget {
           label: AppStrings.of('test_brand', appLanguage),
           active: currentMode == AppMode.test,
           onTap: () => onNavigate(AppMode.test),
+        ),
+        _DrawerSubItem(
+          customIcon: AppSvgIcons.icon(
+            AppSvgIcons.modeCodeSvg,
+            size: 18,
+            color: currentMode == AppMode.code
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
+          ),
+          icon: AppMode.code.icon,
+          label: AppStrings.of('sidebar_code_studio', appLanguage),
+          active: currentMode == AppMode.code,
+          onTap: () => onNavigate(AppMode.code),
         ),
       ],
     );

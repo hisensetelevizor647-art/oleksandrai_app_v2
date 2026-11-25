@@ -76,6 +76,12 @@ class AppSvgIcons {
 
   static const String voiceLiveOrbSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg>';
 
+  static const String appHelpQuestionSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14.33 3.31A9 9 0 1 0 20.69 9.67"/><path d="M18.5 2.5 19.2 4.8 21.5 5.5 19.2 6.2 18.5 8.5 17.8 6.2 15.5 5.5 17.8 4.8Z" fill="currentColor" stroke="none"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.8c0 1.6-2.4 2.1-2.4 3.5"/><circle cx="12" cy="17" r="1.05" fill="currentColor" stroke="none"/></svg>';
+
+  static const String chatModeUniqueSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 8.5V5.5A2.5 2.5 0 0 1 12 3h6.5A2.5 2.5 0 0 1 21 5.5v6a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M5.5 8.5h8A2.5 2.5 0 0 1 16 11v5a2.5 2.5 0 0 1-2.5 2.5H8.2L4.2 21.2V18.3A2.5 2.5 0 0 1 3 16v-5a2.5 2.5 0 0 1 2.5-2.5Z"/><circle cx="7.6" cy="13.5" r="0.95" fill="currentColor" stroke="none"/><circle cx="11.4" cy="13.5" r="0.95" fill="currentColor" stroke="none"/></svg>';
+
+  static const String workModeUniqueSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.8" height="10" rx="2.2"/><rect x="13.2" y="3" width="7.8" height="6.5" rx="2.1"/><rect x="13.2" y="12" width="7.8" height="9" rx="2.2"/><rect x="3" y="15.5" width="7.8" height="5.5" rx="2"/><path d="M5.4 6.6h3"/><path d="M5.4 9.4h2"/></svg>';
+
   static Widget icon(
     String svgString, {
     double size = 22,
