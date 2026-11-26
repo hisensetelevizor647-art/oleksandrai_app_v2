@@ -5,7 +5,6 @@ import android.app.assist.AssistStructure
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
@@ -13,6 +12,7 @@ import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 import android.view.View
+import android.view.WindowManager
 
 class OleksandrAiVoiceInteractionService : VoiceInteractionService()
 
@@ -25,19 +25,42 @@ class OleksandrAiVoiceInteractionSessionService : VoiceInteractionSessionService
 class OleksandrAiVoiceInteractionSession(
   private val appContext: Context,
 ) : VoiceInteractionSession(appContext) {
-  private var hasAssistContext = false
-  private var hasScreenshot = false
+  private var overlayController: AssistantOverlayController? = null
+
+  override fun onCreateContentView(): View {
+    overlayController?.destroy()
+    val controller = AssistantOverlayController(
+      context = appContext,
+      onDismiss = {
+        hide()
+        finish()
+      },
+    )
+    overlayController = controller
+    return controller.buildView()
+  }
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
-    // Launch the overlay prompt service instead of showing the simple panel
-    launchOverlayPromptService()
-    finish()
+    try {
+      window?.window?.setSoftInputMode(
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+          WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE,
+      )
+    } catch (_: Throwable) {
+    }
+    overlayController?.focusPrompt()
   }
 
-  override fun onCreateContentView(): View {
-    // Return empty view since we're using OverlayPromptService
-    return View(appContext)
+  override fun onHide() {
+    overlayController?.hideKeyboard()
+    super.onHide()
+  }
+
+  override fun onDestroy() {
+    overlayController?.destroy()
+    overlayController = null
+    super.onDestroy()
   }
 
   override fun onHandleAssist(
@@ -46,21 +69,10 @@ class OleksandrAiVoiceInteractionSession(
     content: AssistContent?,
   ) {
     super.onHandleAssist(data, structure, content)
-    hasAssistContext = data != null || structure != null || content != null
   }
 
   override fun onHandleScreenshot(screenshot: Bitmap?) {
     super.onHandleScreenshot(screenshot)
-    hasScreenshot = screenshot != null
-  }
-
-  private fun launchOverlayPromptService() {
-    val intent = Intent(appContext, OverlayPromptService::class.java)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      appContext.startForegroundService(intent)
-    } else {
-      appContext.startService(intent)
-    }
   }
 }
 

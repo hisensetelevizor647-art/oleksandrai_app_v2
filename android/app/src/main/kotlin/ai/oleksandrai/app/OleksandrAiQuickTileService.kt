@@ -1,5 +1,6 @@
 package ai.oleksandrai.app
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -11,7 +12,12 @@ class OleksandrAiQuickTileService : TileService() {
     super.onClick()
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
       try {
-        startService(Intent(this, OverlayPromptService::class.java))
+        val intent = Intent(this, OverlayPromptService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          startForegroundService(intent)
+        } else {
+          startService(intent)
+        }
       } catch (_: Throwable) {
         openChat()
       }
@@ -37,7 +43,13 @@ class OleksandrAiQuickTileService : TileService() {
 
   private fun startAndCollapse(intent: Intent) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      startActivityAndCollapse(intent)
+      val pendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+      )
+      startActivityAndCollapse(pendingIntent)
     } else {
       @Suppress("DEPRECATION")
       startActivityAndCollapse(intent)

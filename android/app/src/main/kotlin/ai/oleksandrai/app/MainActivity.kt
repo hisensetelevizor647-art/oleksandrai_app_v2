@@ -829,11 +829,10 @@ class MainActivity : FlutterFragmentActivity() {
         val route = intent.getStringExtra("initial_route")
         val startScreenshot = intent.getBooleanExtra("start_screenshot", false)
         if (!route.isNullOrBlank()) {
-          val normalizedRoute = if (route == "/voice") "/chat" else route
           pendingIntentPayload = mapOf(
             "type" to "open_route",
-            "route" to normalizedRoute,
-            "openVoicePanel" to (route == "/voice"),
+            "route" to route,
+            "openVoicePanel" to false,
             "startScreenshot" to startScreenshot,
           )
         }

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +16,7 @@ import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/test/presentation/test_screen.dart';
 import '../../features/translator/presentation/translator_screen.dart';
+import '../../features/voice/presentation/voice_screen.dart';
 import '../../features/widgets/presentation/widgets_screen.dart';
 import '../../features/work/presentation/work_screen.dart';
 
@@ -87,7 +89,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppMode.voice.route,
-        redirect: (context, state) => AppMode.chat.route,
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          opaque: false,
+          child: const VoiceScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
       ),
       GoRoute(
         path: AppMode.alexander.route,

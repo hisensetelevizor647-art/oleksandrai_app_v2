@@ -20,6 +20,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/connectors/mcp_connector_health.dart';
 import '../../core/connectors/mcp_connectors.dart';
 import '../../core/constants/web_storage_keys.dart';
+import '../../core/enums/app_mode.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/enums/prompt_action_state.dart';
 import '../../core/localization/app_strings.dart';
@@ -403,7 +404,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
           if (!mounted) {
             return;
           }
-          setState(() => voicePanelOpen = true);
+          context.push(AppMode.voice.route);
         });
       }
     }
@@ -505,7 +506,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                     },
                     onMicPressed: _toggleInlineMic,
                     onVoiceModePressed: () {
-                      setState(() => voicePanelOpen = true);
+                      context.push(AppMode.voice.route);
                     },
                     enableLearnShortcut: widget.enableLearnShortcut,
                     inlineMicListening: inlineMicListening,
@@ -2018,7 +2019,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   Future<void> _handlePrimaryAction(PromptActionState state) async {
     switch (state) {
       case PromptActionState.mic:
-        setState(() => voicePanelOpen = true);
+        context.push(AppMode.voice.route);
         break;
       case PromptActionState.send:
         final sessionMode = widget.enableTemporaryChat

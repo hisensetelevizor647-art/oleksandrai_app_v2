@@ -6,11 +6,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/enums/app_mode.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
@@ -46,7 +48,9 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   String? screenshotPath;
   String? screenshotImageBase64;
   bool notificationPermissionGranted = false;
-  bool _isFullScreen = false;
+  bool _isFullScreen = true;
+  final List<({bool isUser, String text})> _sessionLog = [];
+  final ScrollController _logScrollController = ScrollController();
   dynamic _assistantIntegration;
 
   @override
@@ -98,7 +102,31 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     tts.stop();
     unawaited(_clearLiveStatus());
     promptController.dispose();
+    _logScrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollLogToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_logScrollController.hasClients) {
+        return;
+      }
+      _logScrollController.animateTo(
+        _logScrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  void _closeVoice() {
+    tts.stop();
+    speech.stop();
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go(AppMode.chat.route);
+    }
   }
 
   Future<bool> _ensureNotificationPermission() async {
@@ -387,6 +415,10 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   }
 
   Future<void> _requestReply(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
     if (loading && !interruptEnabled) {
       return;
     }
@@ -400,9 +432,12 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
     }
 
     setState(() {
+      _sessionLog.add((isUser: true, text: trimmed));
+      transcript = '';
       loading = true;
       response = '';
     });
+    _scrollLogToBottom();
 
     try {
       final model = AiModelProfile.byId(
@@ -414,7 +449,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
           .read(appStorageProvider)
           .getString(WebStorageKeys.customSystemPrompt);
       final prompt =
-          '$text\n\nVoice settings:\nsubtitles=$subtitlesEnabled\nscreen_analysis=$screenAnalysisEnabled\ncamera_attached=$cameraAttached';
+          '$trimmed\n\nVoice settings:\nsubtitles=$subtitlesEnabled\nscreen_analysis=$screenAnalysisEnabled\ncamera_attached=$cameraAttached';
       final reply = await ref
           .read(aiProviderClientProvider)
           .sendChat(
@@ -430,12 +465,21 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
             imageBase64: imagePayload,
           );
 
-      setState(() => response = reply);
+      setState(() {
+        response = reply;
+        _sessionLog.add((isUser: false, text: reply));
+      });
+      _scrollLogToBottom();
       if (!muted) {
         await tts.speak(reply);
       }
     } catch (error) {
-      setState(() => response = 'Voice request failed: $error');
+      final errMsg = 'Voice request failed: $error';
+      setState(() {
+        response = errMsg;
+        _sessionLog.add((isUser: false, text: errMsg));
+      });
+      _scrollLogToBottom();
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -775,7 +819,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                 if (subtitlesEnabled) ...[
                   const SizedBox(height: 10),
                   Expanded(
-                    child: (transcript.isEmpty && response.isEmpty)
+                    child: (_sessionLog.isEmpty && transcript.isEmpty)
                         ? Center(
                             child: Text(
                               t('voice_tap_hint'),
@@ -787,46 +831,61 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                             ),
                           )
                         : ListView(
+                            controller: _logScrollController,
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             children: [
-                              if (transcript.isNotEmpty)
+                              for (final entry in _sessionLog)
                                 Align(
-                                  alignment: Alignment.centerRight,
+                                  alignment: entry.isUser
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
                                   child: Container(
-                                    margin: const EdgeInsets.only(bottom: 6, left: 32),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    margin: EdgeInsets.only(
+                                      bottom: 8,
+                                      left: entry.isUser ? 32 : 0,
+                                      right: entry.isUser ? 0 : 24,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 9,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: isDark
-                                          ? Colors.white.withValues(alpha: 0.14)
-                                          : scheme.primaryContainer.withValues(alpha: 0.6),
+                                      color: entry.isUser
+                                          ? (isDark
+                                              ? Colors.white.withValues(alpha: 0.14)
+                                              : scheme.primaryContainer.withValues(alpha: 0.6))
+                                          : (isDark
+                                              ? const Color(0xFF232329)
+                                              : scheme.surfaceContainerHigh),
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     child: Text(
-                                      transcript,
+                                      entry.text,
                                       style: TextStyle(
-                                        fontSize: 13,
+                                        fontSize: 13.5,
                                         color: isDark ? Colors.white : scheme.onSurface,
                                       ),
                                     ),
                                   ),
                                 ),
-                              if (response.isNotEmpty)
+                              if (transcript.isNotEmpty)
                                 Align(
-                                  alignment: Alignment.centerLeft,
+                                  alignment: Alignment.centerRight,
                                   child: Container(
-                                    margin: const EdgeInsets.only(right: 24),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    margin: const EdgeInsets.only(bottom: 6, left: 32),
+                                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                                     decoration: BoxDecoration(
                                       color: isDark
-                                          ? const Color(0xFF232329)
-                                          : scheme.surfaceContainerHigh,
+                                          ? Colors.white.withValues(alpha: 0.10)
+                                          : scheme.primaryContainer.withValues(alpha: 0.45),
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     child: Text(
-                                      response,
+                                      transcript,
                                       style: TextStyle(
-                                        fontSize: 13,
-                                        color: isDark ? Colors.white : scheme.onSurface,
+                                        fontSize: 13.5,
+                                        fontStyle: FontStyle.italic,
+                                        color: isDark ? Colors.white70 : scheme.onSurface,
                                       ),
                                     ),
                                   ),
@@ -949,11 +1008,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                   message: t('voice_end_btn'),
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: () {
-                      tts.stop();
-                      speech.stop();
-                      Navigator.of(context).pop();
-                    },
+                    onTap: _closeVoice,
                     child: Container(
                       width: 44,
                       height: 44,
@@ -985,7 +1040,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         children: [
           Expanded(
             child: GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
+              onTap: _closeVoice,
               child: Container(color: Colors.black54),
             ),
           ),
