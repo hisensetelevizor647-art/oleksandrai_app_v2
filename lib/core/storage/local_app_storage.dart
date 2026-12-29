@@ -19,8 +19,8 @@ class LocalAppStorage implements AppStorage {
 
   @override
   Future<String?> getString(String key) async {
-    final inPrefs = _prefs?.getString(key);
-    if (inPrefs != null) {
+    final inPrefs = _prefs?.get(key);
+    if (inPrefs is String) {
       return inPrefs;
     }
 
@@ -46,17 +46,43 @@ class LocalAppStorage implements AppStorage {
 
   @override
   Future<bool?> getBool(String key) async {
-    final inPrefs = _prefs?.getBool(key);
-    if (inPrefs != null) {
+    final inPrefs = _prefs?.get(key);
+    if (inPrefs is bool) {
       return inPrefs;
+    }
+    if (inPrefs is String) {
+      final parsed = _parseBoolString(inPrefs);
+      if (parsed != null) {
+        return parsed;
+      }
     }
 
     final inHive = _box?.get(key);
     if (inHive is bool) {
       return inHive;
     }
+    if (inHive is String) {
+      return _parseBoolString(inHive);
+    }
 
     return null;
+  }
+
+  bool? _parseBoolString(String raw) {
+    switch (raw.trim().toLowerCase()) {
+      case 'true':
+      case '1':
+      case 'yes':
+      case 'on':
+        return true;
+      case 'false':
+      case '0':
+      case 'no':
+      case 'off':
+        return false;
+      default:
+        return null;
+    }
   }
 
   @override
@@ -67,9 +93,9 @@ class LocalAppStorage implements AppStorage {
 
   @override
   Future<List<String>> getStringList(String key) async {
-    final inPrefs = _prefs?.getStringList(key);
-    if (inPrefs != null) {
-      return List<String>.from(inPrefs);
+    final inPrefs = _prefs?.get(key);
+    if (inPrefs is List) {
+      return inPrefs.map((e) => e.toString()).toList();
     }
 
     final inHive = _box?.get(key);
