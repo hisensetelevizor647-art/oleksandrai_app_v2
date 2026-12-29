@@ -12,12 +12,15 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/enums/app_mode.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
+import '../../../core/services/firestore_sync_service.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/widgets/model_picker_sheet.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
+import '../../../shared/widgets/oa_icons.dart';
 import 'saved_tests_screen.dart';
 
 class TestScreen extends ConsumerStatefulWidget {
@@ -29,6 +32,7 @@ class TestScreen extends ConsumerStatefulWidget {
 
 class _TestScreenState extends ConsumerState<TestScreen> {
   static const _testHistoryKey = 'oa_test_history_v1';
+  static const _testFavoritesKey = CloudFirestoreSyncService.favoriteTestsStorageKey;
 
   final promptController = TextEditingController();
   final speech = SpeechToText();
@@ -42,7 +46,17 @@ class _TestScreenState extends ConsumerState<TestScreen> {
   String testType = 'quiz';
   List<_TestQuestion> questions = const [];
   List<int?> answers = const [];
+  String? currentTestId;
+  bool currentIsFavorite = false;
   final List<({String name, String base64Data, Uint8List bytes})> attachedImages = [];
+
+  static String _tLocal(String lang, String uk, String en, String sk) {
+    return switch (lang) {
+      'uk' => uk,
+      'sk' => sk,
+      _ => en,
+    };
+  }
 
   @override
   void dispose() {
@@ -125,6 +139,8 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       setState(() {
         questions = parsed;
         answers = List<int?>.filled(parsed.length, null);
+        currentTestId = 'test_${DateTime.now().millisecondsSinceEpoch}';
+        currentIsFavorite = false;
       });
     } catch (error) {
       if (!mounted) {
@@ -186,11 +202,14 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     return score;
   }
 
-  Future<void> _saveCurrentTest() async {
+  Future<void> _saveCurrentTest({bool asFavorite = false}) async {
+    final lang = ref.read(appLanguageProvider);
     if (questions.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Generate a test first.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_tLocal(lang, 'Спочатку згенеруйте тест.', 'Generate a test first.', 'Najprv vygenerujte test.')),
+        ),
+      );
       return;
     }
     final storage = ref.read(appStorageProvider);
@@ -198,21 +217,58 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     final existing = raw == null || raw.isEmpty
         ? <dynamic>[]
         : (jsonDecode(raw) as List<dynamic>);
-    final entry = {
+    final testId = currentTestId ?? 'test_${DateTime.now().millisecondsSinceEpoch}';
+    currentTestId = testId;
+    final entry = <String, dynamic>{
+      'id': testId,
+      'title': promptController.text.trim().isNotEmpty
+          ? promptController.text.trim()
+          : 'Oleksandrtest ($testType)',
+      'testType': testType,
       'createdAt': DateTime.now().toIso8601String(),
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
       'score': _score,
       'answered': _answeredCount,
       'total': questions.length,
       'questions': questions.map((item) => item.toJson()).toList(),
     };
-    final next = [entry, ...existing].take(30).toList(growable: false);
+    final filtered = existing.where((e) => e is Map && e['id'] != testId).toList();
+    final next = [entry, ...filtered].take(50).toList(growable: false);
     await storage.setString(_testHistoryKey, jsonEncode(next));
+
+    List<dynamic>? nextFav;
+    if (asFavorite) {
+      final favRaw = await storage.getString(_testFavoritesKey);
+      final favExisting = favRaw == null || favRaw.isEmpty
+          ? <dynamic>[]
+          : (jsonDecode(favRaw) as List<dynamic>);
+      final favFiltered = favExisting.where((e) => e is Map && e['id'] != testId).toList();
+      nextFav = [entry, ...favFiltered].take(50).toList(growable: false);
+      await storage.setString(_testFavoritesKey, jsonEncode(nextFav));
+      if (mounted) {
+        setState(() => currentIsFavorite = true);
+      }
+    }
+
+    unawaited(
+      ref.read(firestoreSyncServiceProvider).syncTestsState(
+            savedTests: next,
+            favoriteTests: nextFav,
+          ),
+    );
+
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Test saved.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          asFavorite
+              ? _tLocal(lang, 'Додано в обране та збережено.', 'Saved to favorites.', 'Uložené do obľúbených.')
+              : _tLocal(lang, 'Тест збережено.', 'Test saved.', 'Test uložený.'),
+        ),
+      ),
+    );
   }
 
   Future<void> _exportTestAsInteractiveHtml() async {
@@ -325,7 +381,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       ),
     );
     if (choice == 'save_local') {
-      await _saveCurrentTest();
+      await _saveCurrentTest(asFavorite: true);
     } else if (choice == 'share_html') {
       await _exportTestAsInteractiveHtml();
     }
@@ -726,6 +782,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       selectedId: selectedId,
       profiles: profiles,
       language: lang,
+      mode: AppMode.test,
       onSelected: (picked) async {
         if (picked.trim().isEmpty) return;
         ref.read(selectedModelProvider.notifier).state = picked;
@@ -827,9 +884,11 @@ class _TestScreenState extends ConsumerState<TestScreen> {
       promptMicSeconds = 0;
       promptMicBaseInput = '';
       questionCount = 8;
-      testType = 'multiple choice';
+      testType = 'quiz';
       questions = const [];
       answers = const [];
+      currentTestId = null;
+      currentIsFavorite = false;
     });
   }
 
@@ -847,87 +906,101 @@ class _TestScreenState extends ConsumerState<TestScreen> {
     final lang = ref.watch(appLanguageProvider);
     final t = (String key) => AppStrings.of(key, lang);
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
     final hasResults = questions.isNotEmpty;
     final progress = questions.isEmpty
         ? 0.0
         : _answeredCount / questions.length;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: pageBg,
       body: SafeArea(
         child: ClipRect(
           child: Column(
             children: [
-              // Layer 1: Toolbar buttons
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+              // Pinned single-bar header: full non-wrapping Oleksandrtest title, score, reset, compact icons
+              Container(
+                color: pageBg,
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _RoundIconButton(
-                      tooltip: t('test_share'),
-                      customIcon: AppSvgIcons.icon(AppSvgIcons.share2Svg, size: 18, color: scheme.onSurface),
-                      onPressed: () => _shareAsInteractiveHtml(context),
-                    ),
-                    const SizedBox(width: 8),
-                    _RoundIconButton(
-                      tooltip: t('test_favorites'),
-                      icon: CupertinoIcons.star,
-                      onPressed: _handleSaveTap,
-                    ),
-                    const SizedBox(width: 8),
-                    _RoundIconButton(
-                      tooltip: t('test_history'),
-                      icon: CupertinoIcons.clock,
-                      onPressed: _openSavedTests,
-                    ),
-                    const SizedBox(width: 8),
-                    _RoundIconButton(
-                      tooltip: t('test_settings'),
-                      icon: CupertinoIcons.gear,
-                      onPressed: _openTestSettings,
-                    ),
-                  ],
-                ),
-              ),
-              // Layer 2: Oleksandrtest title + Points badge + Reset button
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-                child: Row(
-                  children: [
-                    Expanded(child: _BrandPill(label: t('test_brand'))),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${t('test_points')}: $_score',
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onPrimaryContainer,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _BrandPill(label: t('test_brand')),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isDark ? Colors.white12 : Colors.black12,
+                            ),
+                          ),
+                          child: Text(
+                            '$_score/${questions.isEmpty ? questionCount : questions.length}',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        _CompactHeaderIcon(
+                          tooltip: t('test_reset_points'),
+                          icon: CupertinoIcons.refresh,
+                          onPressed: () {
+                            setState(() {
+                              answers = List<int?>.filled(questions.length, null);
+                            });
+                          },
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    _RoundIconButton(
-                      tooltip: t('test_reset_points'),
-                      icon: CupertinoIcons.refresh,
-                      onPressed: () {
-                        setState(() {
-                          answers = List<int?>.filled(questions.length, null);
-                        });
-                      },
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        _CompactHeaderIcon(
+                          tooltip: t('test_share'),
+                          customIcon: AppSvgIcons.icon(AppSvgIcons.share2Svg, size: 17, color: scheme.onSurface),
+                          onPressed: () => _shareAsInteractiveHtml(context),
+                        ),
+                        const SizedBox(width: 6),
+                        _CompactHeaderIcon(
+                          tooltip: t('test_favorites'),
+                          customIcon: OaIcons.icon(
+                            OaIcons.star,
+                            size: 16,
+                            color: currentIsFavorite ? Colors.amber : scheme.onSurface,
+                          ),
+                          onPressed: _handleSaveTap,
+                        ),
+                        const SizedBox(width: 6),
+                        _CompactHeaderIcon(
+                          tooltip: t('test_history'),
+                          customIcon: OaIcons.icon(OaIcons.history, size: 16, color: scheme.onSurface),
+                          onPressed: _openSavedTests,
+                        ),
+                        const SizedBox(width: 6),
+                        _CompactHeaderIcon(
+                          tooltip: t('test_settings'),
+                          customIcon: OaIcons.icon(OaIcons.settings, size: 16, color: scheme.onSurface),
+                          onPressed: _openTestSettings,
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
+              Divider(height: 1, color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06)),
               Expanded(
                 child: hasResults
                     ? ListView.separated(
@@ -959,28 +1032,69 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                     : Center(
                         child: generating
                             ? const CircularProgressIndicator()
-                            : const SizedBox.shrink(),
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 28),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    OaIcons.icon(
+                                      OaIcons.tests,
+                                      size: 40,
+                                      color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _tLocal(
+                                        lang,
+                                        'Опишіть тему або додайте фото/файл для генерації тесту',
+                                        'Describe a topic or attach a photo/file to generate a test',
+                                        'Opíšte tému alebo priložte fotku/súbor na vytvorenie testu',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
               ),
-              Padding(
+              Container(
+                color: pageBg,
                 padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-                child: _TestPromptPanel(
-                  controller: promptController,
-                  modelLabel: model.displayName,
-                  appLanguage: lang,
-                  testType: testType,
-                  attachedImages: attachedImages,
-                  onRemoveImage: (i) => setState(() => attachedImages.removeAt(i)),
-                  generating: generating,
-                  micListening: promptMicListening,
-                  micSeconds: promptMicSeconds,
-                  onModelTap: _openModelPicker,
-                  onAddSource: _pickTestSources,
-                  onToolsTap: _openTestTypePicker,
-                  onExpandPrompt: _openPromptEditor,
-                  onMic: _togglePromptMic,
-                  onGenerate: _generate,
-                  onStop: () => setState(() => generating = false),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Stylized icon pill selectors anchored directly above PromptBar (stay visible while typing)
+                    _TestControlPillsRow(
+                      appLanguage: lang,
+                      testType: testType,
+                      questionCount: questionCount,
+                      onSelectType: (type) => setState(() => testType = type),
+                      onSelectCount: (count) => setState(() => questionCount = count),
+                    ),
+                    const SizedBox(height: 8),
+                    _TestPromptPanel(
+                      controller: promptController,
+                      modelLabel: safeModelDisplayName(model),
+                      appLanguage: lang,
+                      testType: testType,
+                      attachedImages: attachedImages,
+                      onRemoveImage: (i) => setState(() => attachedImages.removeAt(i)),
+                      generating: generating,
+                      micListening: promptMicListening,
+                      micSeconds: promptMicSeconds,
+                      onModelTap: _openModelPicker,
+                      onAddSource: _pickTestSources,
+                      onToolsTap: _openTestTypePicker,
+                      onExpandPrompt: _openPromptEditor,
+                      onMic: _togglePromptMic,
+                      onGenerate: _generate,
+                      onStop: () => setState(() => generating = false),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -997,34 +1111,40 @@ class _BrandPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 44,
-      padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+      height: 40,
+      padding: const EdgeInsets.fromLTRB(5, 4, 12, 4),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
+        color: isDark ? const Color(0xFF18181B) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.black12,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(10),
             child: Image.asset(
               'assets/branding/logo_square.png',
-              width: 30,
-              height: 30,
+              width: 28,
+              height: 28,
               fit: BoxFit.cover,
             ),
           ),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -1033,8 +1153,8 @@ class _BrandPill extends StatelessWidget {
   }
 }
 
-class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
+class _CompactHeaderIcon extends StatelessWidget {
+  const _CompactHeaderIcon({
     required this.tooltip,
     this.icon,
     this.customIcon,
@@ -1044,22 +1164,155 @@ class _RoundIconButton extends StatelessWidget {
   final String tooltip;
   final IconData? icon;
   final Widget? customIcon;
-  final void Function() onPressed;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: customIcon ?? Icon(icon ?? CupertinoIcons.circle),
-      style: ButtonStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          Theme.of(context).colorScheme.surfaceContainerLowest,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        icon: customIcon ?? Icon(icon ?? CupertinoIcons.circle, size: 17),
+        style: ButtonStyle(
+          backgroundColor: WidgetStatePropertyAll(
+            isDark ? const Color(0xFF18181B) : Colors.white,
+          ),
+          shape: const WidgetStatePropertyAll(CircleBorder()),
+          side: WidgetStatePropertyAll(
+            BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+          ),
         ),
-        shape: const WidgetStatePropertyAll(CircleBorder()),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-        ),
+      ),
+    );
+  }
+}
+
+class _TestControlPillsRow extends StatelessWidget {
+  const _TestControlPillsRow({
+    required this.appLanguage,
+    required this.testType,
+    required this.questionCount,
+    required this.onSelectType,
+    required this.onSelectCount,
+  });
+
+  final String appLanguage;
+  final String testType;
+  final int questionCount;
+  final ValueChanged<String> onSelectType;
+  final ValueChanged<int> onSelectCount;
+
+  String _label(String uk, String en, String sk) => switch (appLanguage) {
+        'uk' => uk,
+        'sk' => sk,
+        _ => en,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final types = <(String id, IconData icon, String label)>[
+      ('quiz', Icons.quiz_outlined, _label('Квіз', 'Quiz', 'Kvíz')),
+      ('flashcards', Icons.style_outlined, _label('Картки', 'Flashcards', 'Kartičky')),
+      ('fill_blank', Icons.edit_note_rounded, _label('Пропуски', 'Fill-in', 'Doplnenie')),
+      ('matching', Icons.compare_arrows_rounded, _label('Пари', 'Matching', 'Párovanie')),
+    ];
+    const counts = <int>[5, 8, 12, 20];
+
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final item in types) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => onSelectType(item.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: testType == item.$1
+                      ? (isDark ? Colors.white : const Color(0xFF18181B))
+                      : (isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5)),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: testType == item.$1
+                        ? Colors.transparent
+                        : (isDark ? Colors.white12 : Colors.black12),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      item.$2,
+                      size: 14,
+                      color: testType == item.$1
+                          ? (isDark ? Colors.black : Colors.white)
+                          : scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      item.$3,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: testType == item.$1
+                            ? (isDark ? Colors.black : Colors.white)
+                            : scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Container(
+            width: 1,
+            height: 20,
+            margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            color: isDark ? Colors.white12 : Colors.black12,
+          ),
+          for (final count in counts) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => onSelectCount(count),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: questionCount == count
+                      ? scheme.primary.withValues(alpha: 0.14)
+                      : (isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5)),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: questionCount == count
+                        ? scheme.primary.withValues(alpha: 0.5)
+                        : (isDark ? Colors.white12 : Colors.black12),
+                  ),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: questionCount == count ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+        ],
       ),
     );
   }
@@ -1121,15 +1374,15 @@ class _TestPromptPanel extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
+            color: isDark ? const Color(0xFF121215) : Colors.white,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: .55),
+              color: isDark ? Colors.white12 : Colors.black12,
             ),
             boxShadow: [
               BoxShadow(
-                color: scheme.shadow.withValues(alpha: .05),
-                blurRadius: 20,
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                blurRadius: 16,
               ),
             ],
           ),
@@ -1197,6 +1450,7 @@ class _TestPromptPanel extends StatelessWidget {
                     controller: controller,
                     minLines: 1,
                     maxLines: null,
+                    style: const TextStyle(fontSize: 16),
                     decoration: InputDecoration.collapsed(
                       hintText: AppStrings.of('test_prompt_hint', appLanguage),
                     ),

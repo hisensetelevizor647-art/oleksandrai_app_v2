@@ -26,6 +26,7 @@ import '../../core/enums/prompt_action_state.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../core/prompts/company_prompts.dart';
+import '../../core/services/url_content_fetcher.dart';
 import '../../core/utils/external_link_launcher.dart';
 import '../../shared/models/app_message.dart';
 import '../../shared/models/chat_thread.dart';
@@ -37,6 +38,8 @@ import '../../shared/providers/chat_threads_provider.dart';
 import 'chat_extension_sheets.dart';
 import 'model_picker_sheet.dart';
 import 'neural_spark_icon.dart';
+import 'oa_icons.dart';
+import 'unified_prompt_bar.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
   const AiConversationScreen({
@@ -155,6 +158,7 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   String? editingMessageId;
   String? regeneratingAssistantId;
   List<_PickedAttachment> attachments = const [];
+  List<PromptLinkAttachment> linkAttachments = const [];
   List<String> templates = const <String>[
     'Summarize this clearly',
     'Explain step by step',
@@ -440,127 +444,157 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         .map((message) => message.content.trim())
         .firstWhere((content) => content.isNotEmpty, orElse: () => '');
 
-    final isUltraModel = modelId == 'ultra-4' || safeModelId == 'ultra-4';
+    final activeProfile = AiModelProfile.byId(safeModelId, profiles: modelProfiles);
     final isTempChat = _isTemporarySession(sessionMode);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isDarkPanel = isTempChat || isDark;
-    final hasCustomAccent = scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF;
-    final composerBg = isTempChat
-        ? const Color(0xFF18181B)
-        : (isDark
-            ? const Color(0xFF18181C)
-            : (hasCustomAccent
-                ? scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.85)
-                : scheme.surfaceContainerLowest.withValues(alpha: isMobile ? 0.98 : 0.82)));
-    final composerBorder = isTempChat
-        ? Colors.white.withValues(alpha: 0.24)
-        : (isDark
-            ? Colors.white.withValues(alpha: 0.16)
-            : (hasCustomAccent
-                ? scheme.primary.withValues(alpha: isMobile ? 0.35 : 0.5)
-                : scheme.outlineVariant.withValues(alpha: isMobile ? 0.18 : 0.88)));
+    final photoGenActiveLabel = switch (appLanguage) {
+      'uk' => 'Генерація фото',
+      'sk' => 'Generovanie fotiek',
+      _ => 'Photo Generation',
+    };
+    final editingLabel = switch (appLanguage) {
+      'uk' => 'Редагування повідомлення',
+      'sk' => 'Úprava správy',
+      _ => 'Editing message',
+    };
+    final footerDisclaimer = switch (appLanguage) {
+      'uk' => 'ШІ може помилятись. Політика конфіденційності',
+      'sk' => 'AI sa môže mýliť. Ochrana súkromia',
+      _ => 'AI can make mistakes. Privacy policy',
+    };
+
+    String? activeModeBadgeLabel;
+    String? activeModeBadgeSvg;
+    VoidCallback? onClearActiveMode;
+    if (widget.allowImageGenerationInChat && imageModeEnabled) {
+      activeModeBadgeLabel = photoGenActiveLabel;
+      activeModeBadgeSvg = OaIcons.photoStudio;
+      onClearActiveMode = () => setState(() => imageModeEnabled = false);
+    } else if (searchModeEnabled) {
+      activeModeBadgeLabel = 'Fast Research';
+      activeModeBadgeSvg = OaIcons.fastResearch;
+      onClearActiveMode = () => setState(() => searchModeEnabled = false);
+    } else if (activeConnector != null) {
+      activeModeBadgeLabel = activeConnector.name;
+      activeModeBadgeSvg = OaIcons.connectors;
+      onClearActiveMode = () => setActiveMcpConnector(ref, null);
+    }
+
+    Widget? promptTopControls;
+    if (editingMessageId != null ||
+        ((widget.allowImageGenerationInChat && imageModeEnabled || searchModeEnabled) &&
+            activeConnector != null)) {
+      promptTopControls = Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          if (editingMessageId != null)
+            _ComposerStatusPill(
+              label: editingLabel,
+              actionLabel: AppStrings.of('common_cancel', appLanguage),
+              onAction: () {
+                setState(() => editingMessageId = null);
+                inputController.clear();
+              },
+              color: scheme.secondaryContainer.withValues(alpha: 0.45),
+            ),
+          if ((widget.allowImageGenerationInChat && imageModeEnabled || searchModeEnabled) &&
+              activeConnector != null)
+            _ComposerStatusPill(
+              label: 'Connectors: ${activeConnector.name}',
+              icon: CupertinoIcons.link,
+              actionIcon: CupertinoIcons.xmark_circle,
+              onAction: sending ? null : () => setActiveMcpConnector(ref, null),
+              color: scheme.primaryContainer.withValues(alpha: 0.45),
+            ),
+        ],
+      );
+    }
+
+    Widget? attachmentsStrip;
+    if (attachments.isNotEmpty) {
+      attachmentsStrip = SizedBox(
+        height: 40,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: attachments.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final item = attachments[index];
+            return InputChip(
+              avatar: OaIcons.icon(
+                item.isImage ? OaIcons.gallery : OaIcons.files,
+                size: 14,
+                color: isTempChat || isDark ? Colors.white : scheme.onSurface,
+              ),
+              label: Text(
+                item.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
+              onDeleted: () => _removeAttachment(index),
+            );
+          },
+        ),
+      );
+    }
 
     Widget buildComposerSection() {
-      return SafeArea(
-        left: false,
-        top: false,
-        right: false,
-        bottom: true,
-        maintainBottomViewPadding: true,
-        minimum: EdgeInsets.only(bottom: adaptiveSafeAreaBottomPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                isMobile ? 18 : 12,
-                isMobile ? 6 : 8,
-                isMobile ? 18 : 12,
-                adaptiveComposerBottomPadding,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(isMobile ? 24 : 26),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: composerBg,
-                    borderRadius: BorderRadius.circular(isMobile ? 24 : 26),
-                    border: Border.all(color: composerBorder),
-                  ),
-                  child: _ComposerPanel(
-                    compactMode: compactMode,
-                    isDarkPanel: isDarkPanel,
-                    sending: sending,
-                    attachments: attachments,
-                    editingMessageId: editingMessageId,
-                    inputController: inputController,
-                    inputFocusNode: inputFocusNode,
-                    actionState: actionState,
-                    onPickAttachments: _showAttachmentPicker,
-                    onRemoveAttachment: _removeAttachment,
-                    onCancelEdit: () {
-                      setState(() => editingMessageId = null);
-                      inputController.clear();
-                    },
-                    onActionPressed: () {
-                      return _handlePrimaryAction(actionState);
-                    },
-                    onMicPressed: _toggleInlineMic,
-                    onVoiceModePressed: () {
-                      context.push(AppMode.voice.route);
-                    },
-                    enableLearnShortcut: widget.enableLearnShortcut,
-                    inlineMicListening: inlineMicListening,
-                    inlineMicSeconds: inlineMicSeconds,
-                    templates: templates,
-                    onTemplateTap: _applyTemplate,
-                    onExpandEditor: _showFullscreenEditor,
-                    showVoiceShortcut: widget.enableTemporaryChat,
-                    activeConnectorName: activeConnector?.name,
-                    onClearActiveConnector: () =>
-                        setActiveMcpConnector(ref, null),
-                    ultraPowerLevel: isUltraModel ? ref.watch(selectedUltraPowerProvider) : null,
-                    onSelectUltraPowerLevel: isUltraModel
-                        ? (level) {
-                            ref.read(selectedUltraPowerProvider.notifier).state = level;
-                            ref.read(parityStorageProvider).setUltraPowerLevel(level);
-                          }
-                        : null,
-                    searchModeEnabled: searchModeEnabled,
-                    onToggleSearchMode: () => setState(() => searchModeEnabled = !searchModeEnabled),
-                    onRefinePrompt: _refinePromptWithAi,
-                    refiningPrompt: refiningPrompt,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-              child: Center(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () {
-                    _showPrivacyPolicyDialog(
-                      requireAcceptance: false,
-                      appLanguage: appLanguage,
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    child: Text(
-                      'ШІ може помилятись. Політика конфіденційності',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-                        decoration: TextDecoration.underline,
-                        decorationColor: scheme.onSurfaceVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+      return UnifiedPromptBar(
+        controller: inputController,
+        focusNode: inputFocusNode,
+        hintText: AppStrings.of('composer_hint', appLanguage),
+        language: appLanguage,
+        isDarkPanel: isTempChat,
+        isGenerating: sending,
+        onSubmit: () => _handlePrimaryAction(actionState),
+        onStop: () => activeCancelToken?.cancel('user_stop'),
+        onPlusPressed: _showAttachmentPicker,
+        onMicPressed: _toggleInlineMic,
+        isMicListening: inlineMicListening,
+        micTimerText: inlineMicListening
+            ? _ComposerPanel._formatDuration(inlineMicSeconds)
+            : null,
+        onVoiceModePressed: widget.enableTemporaryChat
+            ? () => context.push(AppMode.voice.route)
+            : null,
+        onRefinePressed: _refinePromptWithAi,
+        isRefining: refiningPrompt,
+        modelLabel: safeModelDisplayName(activeProfile),
+        onModelTap: () => ModelPickerSheet.show(
+          context,
+          selectedId: safeModelId,
+          profiles: modelProfiles,
+          language: appLanguage,
+          mode: AppMode.chat,
+          onSelected: (picked) {
+            if (picked.trim().isEmpty) return;
+            ref.read(selectedModelProvider.notifier).state = picked;
+            ref.read(parityStorageProvider).setAiMode(picked);
+          },
+          onThinkingLevelChanged: (level) {
+            ref.read(selectedUltraPowerProvider.notifier).state = level;
+            ref.read(parityStorageProvider).setUltraPowerLevel(level);
+          },
+        ),
+        activeModeLabel: activeModeBadgeLabel,
+        activeModeIconSvg: activeModeBadgeSvg,
+        onClearMode: onClearActiveMode,
+        topControls: promptTopControls,
+        attachmentsWidget: attachmentsStrip,
+        linkAttachments: linkAttachments,
+        onRemoveLink: (index) {
+          if (index < 0 || index >= linkAttachments.length) return;
+          setState(() {
+            final next = [...linkAttachments]..removeAt(index);
+            linkAttachments = next;
+          });
+        },
+        onTapLink: _showLinkPreviewDialog,
+        footerNote: footerDisclaimer,
+        footerOnTap: () => _showPrivacyPolicyDialog(
+          requireAcceptance: false,
+          appLanguage: appLanguage,
         ),
       );
     }
@@ -721,66 +755,6 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
                       onPressed: () {
                         setState(() => compareModeEnabled = false);
                       },
-                      child: const Text('Close'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (widget.allowImageGenerationInChat && imageModeEnabled)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .tertiaryContainer
-                      .withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text('Image generation in chat is enabled'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => imageModeEnabled = false),
-                      child: const Text('Close'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (searchModeEnabled)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primaryContainer
-                      .withValues(alpha: 0.38),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(CupertinoIcons.search, size: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text('Search mode: facts with source links'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => searchModeEnabled = false),
                       child: const Text('Close'),
                     ),
                   ],
@@ -1224,152 +1198,47 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       return;
     }
 
-    final scheme = Theme.of(context).colorScheme;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: scheme.surface,
-      builder: (context) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.camera_alt_outlined, color: scheme.primary, size: 22),
-                  ),
-                  title: const Text('Камера'),
-                  subtitle: const Text('Фото для мультимодального аналізу'),
-                  onTap: () => Navigator.of(context).pop('camera'),
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.photo_library_outlined, color: scheme.primary, size: 22),
-                  ),
-                  title: const Text('Галерея'),
-                  subtitle: const Text('Вибір фотографій та зображень'),
-                  onTap: () => Navigator.of(context).pop('gallery'),
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.folder_open_outlined, color: scheme.primary, size: 22),
-                  ),
-                  title: const Text('Файли'),
-                  subtitle: const Text('Завантажити документи чи архіви'),
-                  onTap: () => Navigator.of(context).pop('files'),
-                ),
-                if (widget.allowImageGenerationInChat)
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: (imageModeEnabled ? scheme.primary : scheme.surfaceContainerHighest),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        imageModeEnabled ? Icons.image_rounded : Icons.image_outlined,
-                        color: imageModeEnabled ? scheme.onPrimary : scheme.onSurfaceVariant,
-                        size: 22,
-                      ),
-                    ),
-                    title: Text(
-                      imageModeEnabled
-                          ? 'Вимкнути генерацію зображень'
-                          : 'Увімкнути генерацію зображень',
-                    ),
-                    subtitle: const Text('Створення зображень через ШІ прямо в чаті'),
-                    onTap: () => Navigator.of(context).pop('toggle_image_mode'),
-                  ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.link_rounded, color: scheme.primary, size: 22),
-                  ),
-                  title: const Text('Аналіз посилання'),
-                  subtitle: const Text('Отримати вижимку та тези з будь-якого сайту'),
-                  onTap: () => Navigator.of(context).pop('add_link'),
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: (searchModeEnabled ? scheme.primary : scheme.surfaceContainerHighest),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      searchModeEnabled ? Icons.travel_explore_rounded : Icons.travel_explore_outlined,
-                      color: searchModeEnabled ? scheme.onPrimary : scheme.onSurfaceVariant,
-                      size: 22,
-                    ),
-                  ),
-                  title: Text(
-                    searchModeEnabled
-                        ? 'Вимкнути пошук'
-                        : 'Пошук в інтернеті',
-                  ),
-                  subtitle: const Text('Миттєві факти та свіжі посилання з мережі'),
-                  onTap: () => Navigator.of(context).pop('toggle_search_mode'),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    final lang = ref.read(appLanguageProvider);
+    final hasActiveConnector =
+        findMcpConnectorById(ref.read(activeMcpConnectorIdProvider)) != null;
+    final action = await PromptPlusBottomSheet.show(
+      context,
+      language: lang,
+      searchModeEnabled: searchModeEnabled,
+      imageModeEnabled: imageModeEnabled,
+      showPhotoGeneration: widget.allowImageGenerationInChat,
+      hasActiveConnector: hasActiveConnector,
     );
 
-    if (action == null || action.isEmpty) {
+    if (action == null || !mounted) {
       return;
     }
 
-
-    if (action == 'camera') {
-      await _pickImageFromCamera();
-      return;
-    }
-    if (action == 'gallery') {
-      await _pickImageFromGallery();
-      return;
-    }
-    if (action == 'files') {
-      await _pickFile();
-      return;
-    }
-    if (action == 'toggle_image_mode') {
-      setState(() => imageModeEnabled = !imageModeEnabled);
-      return;
-    }
-    if (action == 'add_link') {
-      await _promptForLink();
-      return;
-    }
-    if (action == 'toggle_search_mode') {
-      setState(() => searchModeEnabled = !searchModeEnabled);
-      return;
-    }
-    if (action == 'open_learn') {
-      if (mounted) {
-        context.go('/learn');
-      }
+    switch (action) {
+      case PromptPlusAction.camera:
+        await _pickImageFromCamera();
+      case PromptPlusAction.gallery:
+        await _pickImageFromGallery();
+      case PromptPlusAction.files:
+        await _pickFile();
+      case PromptPlusAction.link:
+        await _promptForLink();
+      case PromptPlusAction.connectors:
+        await _showConnectorPickerSheet();
+      case PromptPlusAction.fastResearch:
+        setState(() => searchModeEnabled = !searchModeEnabled);
+      case PromptPlusAction.photoGeneration:
+        setState(() => imageModeEnabled = !imageModeEnabled);
+      case PromptPlusAction.codeEditor:
+        context.go(AppMode.code.route);
+      case PromptPlusAction.deepResearch:
+        context.go(AppMode.search.route);
+      case PromptPlusAction.photoStudio:
+        context.go(AppMode.images.route);
+      case PromptPlusAction.tests:
+        context.go(AppMode.test.route);
+      case PromptPlusAction.learnMode:
+        context.go(AppMode.learn.route);
     }
   }
 
@@ -1671,45 +1540,127 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
   }
 
   Future<void> _promptForLink() async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Add link'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'https://example.com/article',
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(context).pop(controller.text.trim()),
-              child: const Text('Add'),
-            ),
-          ],
-        );
-      },
-    );
-    controller.dispose();
-
-    final link = result?.trim() ?? '';
-    if (link.isEmpty) {
+    final lang = ref.read(appLanguageProvider);
+    final link = await showPromptLinkDialog(context, language: lang);
+    if (link == null || link.isEmpty || !mounted) {
       return;
     }
-    final next = inputController.text.trim();
-    inputController.text = next.isEmpty ? link : '$next\n$link';
-    inputController.selection = TextSelection.collapsed(
-      offset: inputController.text.length,
-    );
+    await _attachLink(link);
     inputFocusNode.requestFocus();
+  }
+
+  Future<void> _attachLink(String rawUrl) async {
+    final normalized = UrlContentFetcher.normalizeUrl(rawUrl) ?? rawUrl.trim();
+    if (normalized.isEmpty) return;
+    if (linkAttachments.any((item) => item.url == normalized)) return;
+
+    setState(() {
+      linkAttachments = [
+        ...linkAttachments,
+        PromptLinkAttachment(url: normalized, isLoading: true),
+      ];
+    });
+
+    try {
+      final fetched = await ref
+          .read(urlContentFetcherProvider)
+          .fetch(normalized, maxChars: 8000);
+      if (!mounted) return;
+      setState(() {
+        linkAttachments = linkAttachments
+            .map(
+              (item) => item.url == normalized
+                  ? item.copyWith(
+                      title: fetched.title,
+                      content: fetched.content,
+                      isLoading: false,
+                      clearError: true,
+                    )
+                  : item,
+            )
+            .toList(growable: false);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        linkAttachments = linkAttachments
+            .map(
+              (item) => item.url == normalized
+                  ? item.copyWith(
+                      isLoading: false,
+                      error: e.toString(),
+                    )
+                  : item,
+            )
+            .toList(growable: false);
+      });
+    }
+  }
+
+  void _showLinkPreviewDialog(PromptLinkAttachment link) {
+    final lang = ref.read(appLanguageProvider);
+    final closeLabel = AppStrings.of('common_close', lang);
+    final preview = (link.content ?? '').trim();
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Row(
+          children: [
+            OaIcons.icon(
+              OaIcons.link,
+              size: 18,
+              color: Theme.of(dialogCtx).colorScheme.onSurface,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                link.displayLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(
+                link.url,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(dialogCtx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (link.error != null)
+                Text(
+                  link.error!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(dialogCtx).colorScheme.error,
+                  ),
+                )
+              else if (preview.isEmpty)
+                const Text('...', style: TextStyle(fontSize: 13))
+              else
+                SelectableText(
+                  preview.length > 1400 ? '${preview.substring(0, 1400)}…' : preview,
+                  style: const TextStyle(fontSize: 13, height: 1.4),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(closeLabel),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _pickImageFromCamera() async {
@@ -2375,6 +2326,42 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     final imageAttachments = attachments.where((item) => item.isImage);
     final firstImage = imageAttachments.isEmpty ? null : imageAttachments.first;
     var mergedPrompt = '$text$attachmentSummary';
+    final urlFetcher = ref.read(urlContentFetcherProvider);
+    final fetchedLinkItems = <FetchedUrlContent>[];
+    final knownUrls = <String>{};
+    for (final item in linkAttachments) {
+      knownUrls.add(item.url);
+      final body = (item.content ?? '').trim();
+      if (body.isNotEmpty) {
+        fetchedLinkItems.add(
+          FetchedUrlContent(
+            url: item.url,
+            title: item.title ?? item.url,
+            content: body,
+            source: 'attached',
+          ),
+        );
+      }
+    }
+    final detectedUrls = UrlContentFetcher.extractUrls(text, maxUrls: 3)
+        .where((u) => !knownUrls.contains(u))
+        .toList(growable: false);
+    if (detectedUrls.isNotEmpty) {
+      try {
+        final extra = await urlFetcher.fetchAll(
+          detectedUrls,
+          maxUrls: 3,
+          maxCharsPerUrl: 6000,
+        );
+        fetchedLinkItems.addAll(extra);
+      } catch (_) {
+        // Best-effort auto URL enrichment.
+      }
+    }
+    if (fetchedLinkItems.isNotEmpty) {
+      final linkContext = UrlContentFetcher.formatForPrompt(fetchedLinkItems);
+      mergedPrompt = '$mergedPrompt\n\n[attached links]\n$linkContext';
+    }
     var connectorSystemInstruction = '';
     if (searchModeEnabled) {
       try {
@@ -2536,7 +2523,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
         if (userMessage != null || regenerateAssistantId != null) {
           await ref.read(authRepositoryProvider).incrementUsage();
         }
-        setState(() => attachments = const []);
+        setState(() {
+          attachments = const [];
+          linkAttachments = const [];
+        });
         return;
       }
 
@@ -2665,7 +2655,10 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
       if (userMessage != null || regenerateAssistantId != null) {
         await ref.read(authRepositoryProvider).incrementUsage();
       }
-      setState(() => attachments = const []);
+      setState(() {
+        attachments = const [];
+        linkAttachments = const [];
+      });
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) {
         final stoppedText = streamed.trim().isEmpty

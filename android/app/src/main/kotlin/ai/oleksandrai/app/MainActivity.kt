@@ -46,6 +46,7 @@ class MainActivity : FlutterFragmentActivity() {
   private lateinit var healthChannel: MethodChannel
   private lateinit var widgetsChannel: MethodChannel
   private lateinit var appInstallerChannel: MethodChannel
+  private lateinit var updaterChannel: MethodChannel
   private lateinit var healthPermissionLauncher: ActivityResultLauncher<Set<String>>
   private lateinit var screenshotLauncher: ActivityResultLauncher<Intent>
   private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
@@ -58,6 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
     private const val HEALTH_CHANNEL = "ai.oleksandrai.app/health"
     private const val WIDGETS_CHANNEL = "ai.oleksandrai.app/widgets"
     private const val APP_INSTALLER_CHANNEL = "ai.oleksandrai.app/installer"
+    private const val UPDATER_CHANNEL = "ai.oleksandrai.app/updater"
     private const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
     private var pendingIntentPayload: Map<String, Any?>? = null
   }
@@ -230,8 +232,27 @@ class MainActivity : FlutterFragmentActivity() {
       when (call.method) {
         "installApk" -> {
           val args = call.arguments as? Map<*, *>
-          val apkPath = args?.get("apkPath")?.toString()
+          val apkPath = args?.get("apkPath")?.toString() ?: args?.get("path")?.toString()
           if (apkPath != null) {
+            installApk(apkPath, result)
+          } else {
+            result.error("INVALID_ARGUMENT", "APK path is required", null)
+          }
+        }
+        else -> result.notImplemented()
+      }
+    }
+
+    updaterChannel = MethodChannel(
+      flutterEngine.dartExecutor.binaryMessenger,
+      UPDATER_CHANNEL,
+    )
+    updaterChannel.setMethodCallHandler { call, result ->
+      when (call.method) {
+        "installApk" -> {
+          val args = call.arguments as? Map<*, *>
+          val apkPath = args?.get("path")?.toString() ?: args?.get("apkPath")?.toString()
+          if (!apkPath.isNullOrBlank()) {
             installApk(apkPath, result)
           } else {
             result.error("INVALID_ARGUMENT", "APK path is required", null)

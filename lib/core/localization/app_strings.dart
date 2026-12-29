@@ -49,14 +49,14 @@ class AppStrings {
       'sk': 'Chat — rýchly multimodálny asistent s posuvníkom uvažovania.',
     },
     'guide_work_desc': {
-      'en': 'Work — projects, canvas documents, and connected apps.',
-      'uk': 'Робота — проєкти, полотно документів і підключені програми.',
-      'sk': 'Práca — projekty, plátno dokumentov a pripojené aplikácie.',
+      'en': 'Work — projects, canvas documents, and interactive apps.',
+      'uk': 'Work — проєкти, полотно документів та інтерактивні програми.',
+      'sk': 'Work — projekty, plátno dokumentov a interaktívne aplikácie.',
     },
     'guide_code_desc': {
-      'en': 'Code Studio — write, inspect, and preview code live.',
-      'uk': 'Code Studio — створення, перегляд і живий запуск коду.',
-      'sk': 'Code Studio — tvorba, kontrola a živý náhľad kódu.',
+      'en': 'Code Editor — write, inspect, and preview code live.',
+      'uk': 'Редактор коду — створення, перегляд і живий запуск коду.',
+      'sk': 'Editor kódu — tvorba, kontrola a živý náhľad kódu.',
     },
     'guide_tests_desc': {
       'en': 'Oleksandrtest — quizzes, matching, flashcards, fill-in-the-blank + OCR.',
@@ -65,8 +65,8 @@ class AppStrings {
     },
     'guide_translator_desc': {
       'en': 'Translator — instant text, voice, and photo OCR translation.',
-      'uk': 'Перекладач — миттєвий переклад тексту, голосу та фото (OCR).',
-      'sk': 'Prekladač — okamžitý preklad textu, hlasu a fotografií (OCR).',
+      'uk': 'Translator — миттєвий переклад тексту, голосу та фото (OCR).',
+      'sk': 'Translator — okamžitý preklad textu, hlasu a fotografií (OCR).',
     },
 
     // Sidebar / Drawer
@@ -80,13 +80,13 @@ class AppStrings {
       'uk': 'HTML, Python, JS і живе прев’ю',
       'sk': 'HTML, Python, JS a živý náhľad',
     },
-    'sidebar_work': {'en': 'Work', 'uk': 'Робота', 'sk': 'Práca'},
+    'sidebar_work': {'en': 'Work', 'uk': 'Work', 'sk': 'Work'},
     'work_greeting': {
       'en': 'Work and automate your tasks',
       'uk': 'Працюйте і автоматизуйте задачі',
       'sk': 'Pracujte a automatizujte úlohy',
     },
-    'work_title': {'en': 'Work', 'uk': 'Робота', 'sk': 'Práca'},
+    'work_title': {'en': 'Work', 'uk': 'Work', 'sk': 'Work'},
     'work_new_session': {'en': 'New work session', 'uk': 'Нова робоча сесія', 'sk': 'Nová pracovná relácia'},
     'sidebar_sign_in': {'en': 'Sign in', 'uk': 'Увійти', 'sk': 'Prihlásiť sa'},
     'sidebar_new_project': {'en': 'New project', 'uk': 'Новий проєкт', 'sk': 'Nový projekt'},
@@ -109,7 +109,11 @@ class AppStrings {
     'sidebar_rename_chat': {'en': 'Rename chat', 'uk': 'Перейменувати чат', 'sk': 'Premenovať chat'},
     'sidebar_rename_hint': {'en': 'New chat title...', 'uk': 'Нова назва чату...', 'sk': 'Nový názov chatu...'},
     'sidebar_tools': {'en': 'Tools', 'uk': 'Інструменти', 'sk': 'Nástroje'},
-    'sidebar_oleksandr_test': {'en': 'Connectors', 'uk': 'Конектори', 'sk': 'Konektory'},
+    'sidebar_oleksandr_test': {
+      'en': 'Connectors',
+      'uk': 'Connectors',
+      'sk': 'Connectors',
+    },
 
     // Settings
     'settings_sign_in_google': {
@@ -206,7 +210,7 @@ class AppStrings {
     'work_tab_chat': {'en': 'Chat', 'uk': 'Чат', 'sk': 'Chat'},
     'work_tab_canvas': {'en': 'Canvas', 'uk': 'Полотно', 'sk': 'Plátno'},
     'work_tab_apps': {'en': 'Apps', 'uk': 'Програми', 'sk': 'Aplikácie'},
-    'code_tab_chat': {'en': 'Chat', 'uk': 'Chat', 'sk': 'Chat'},
+    'code_tab_chat': {'en': 'Chat', 'uk': 'Чат', 'sk': 'Chat'},
     'code_tab_code': {'en': 'Code', 'uk': 'Код', 'sk': 'Kód'},
 
     // Tests (Oleksandrtest)
@@ -228,7 +232,7 @@ class AppStrings {
     'test_attach_files': {'en': 'Files', 'uk': 'Файли', 'sk': 'Súbory'},
 
     // Translator
-    'tr_title': {'en': 'Translator', 'uk': 'Перекладач', 'sk': 'Prekladač'},
+    'tr_title': {'en': 'Translator', 'uk': 'Translator', 'sk': 'Translator'},
     'tr_from': {'en': 'From', 'uk': 'З мови', 'sk': 'Z jazyka'},
     'tr_to': {'en': 'To', 'uk': 'На мову', 'sk': 'Do jazyka'},
     'tr_auto': {'en': 'Auto-detect', 'uk': 'Автовизначення', 'sk': 'Automaticky'},
@@ -290,6 +294,311 @@ class AppStrings {
     'voice_ai_sees': {'en': 'AI sees', 'uk': 'ШІ бачить', 'sk': 'AI vidí'},
     'voice_prompt_hint': {'en': 'Type during live session...', 'uk': 'Написати під час розмови...', 'sk': 'Napísať počas hovoru...'},
     'voice_tap_hint': {'en': 'Tap mic or orb to speak live', 'uk': 'Натисніть мікрофон або сферу, щоб говорити', 'sk': 'Klepnite na mikrofón pre rozhovor'},
+
+    // Compact + Menu & Link Reader
+    'camera': {'en': 'Camera', 'uk': 'Камера', 'sk': 'Kamera'},
+    'gallery': {'en': 'Gallery', 'uk': 'Галерея', 'sk': 'Galéria'},
+    'files': {'en': 'Files', 'uk': 'Файли', 'sk': 'Súbory'},
+    'link': {'en': 'Link', 'uk': 'Посилання', 'sk': 'Odkaz'},
+    'linkPromptHint': {
+      'en': 'Paste a URL (https://...)',
+      'uk': 'Вставте URL-адресу (https://...)',
+      'sk': 'Vložte URL adresu (https://...)',
+    },
+    'linkFetchError': {
+      'en': 'Could not read content from this link.',
+      'uk': 'Не вдалося зчитати вміст за цим посиланням.',
+      'sk': 'Nepodarilo sa načítať obsah z tohto odkazu.',
+    },
+    'linkDialogTitle': {
+      'en': 'Attach link',
+      'uk': 'Додати посилання',
+      'sk': 'Priložiť odkaz',
+    },
+    'linkAttachBtn': {'en': 'Attach', 'uk': 'Додати', 'sk': 'Priložiť'},
+    'linkFetching': {
+      'en': 'Reading page...',
+      'uk': 'Зчитування сторінки...',
+      'sk': 'Načítavam stránku...',
+    },
+    'linkAttached': {
+      'en': 'Link attached',
+      'uk': 'Посилання додано',
+      'sk': 'Odkaz priložený',
+    },
+    'linkInvalidUrl': {
+      'en': 'Enter a valid URL starting with http:// or https://',
+      'uk': 'Введіть коректний URL, що починається з http:// або https://',
+      'sk': 'Zadajte platnú URL adresu začínajúcu na http:// alebo https://',
+    },
+    'connectors': {
+      'en': 'Connectors',
+      'uk': 'Connectors',
+      'sk': 'Connectors',
+    },
+    'fastResearch': {
+      'en': 'Fast Research',
+      'uk': 'Fast Research',
+      'sk': 'Fast Research',
+    },
+    'photoGeneration': {
+      'en': 'Photo Generation',
+      'uk': 'Генерація фото',
+      'sk': 'Generovanie fotiek',
+    },
+    'codeEditor': {
+      'en': 'Code Editor',
+      'uk': 'Редактор коду',
+      'sk': 'Editor kódu',
+    },
+    'more': {'en': 'More', 'uk': 'Більше', 'sk': 'Viac'},
+    'less': {'en': 'Less', 'uk': 'Менше', 'sk': 'Menej'},
+    'deepResearch': {
+      'en': 'Deep Research',
+      'uk': 'Deep Research',
+      'sk': 'Deep Research',
+    },
+    'photoStudio': {
+      'en': 'Photo Studio',
+      'uk': 'Photo Studio',
+      'sk': 'Photo Studio',
+    },
+    'oleksandrTest': {
+      'en': 'Oleksandrtest',
+      'uk': 'Oleksandrtest',
+      'sk': 'Oleksandrtest',
+    },
+    'learnMode': {
+      'en': 'Learn Mode',
+      'uk': 'Learn Mode',
+      'sk': 'Learn Mode',
+    },
+    'remove': {'en': 'Remove', 'uk': 'Прибрати', 'sk': 'Odstrániť'},
+
+    // Thinking Levels (4.0 ultra)
+    'thinkingEffort': {
+      'en': 'Thinking effort',
+      'uk': 'Рівень мислення',
+      'sk': 'Úroveň uvažovania',
+    },
+    'minimal': {'en': 'Minimal', 'uk': 'Мінімальний', 'sk': 'Minimálna'},
+    'min': {'en': 'Min', 'uk': 'Мін', 'sk': 'Min'},
+    'low': {'en': 'Low', 'uk': 'Низький', 'sk': 'Nízka'},
+    'med': {'en': 'Med', 'uk': 'Сер', 'sk': 'Str'},
+    'medium': {'en': 'Medium', 'uk': 'Середній', 'sk': 'Stredná'},
+    'high': {'en': 'High', 'uk': 'Високий', 'sk': 'Vysoká'},
+    'xhigh': {'en': 'XHigh', 'uk': 'Макс', 'sk': 'XHigh'},
+
+    // Cloud Firestore Sync Status
+    'syncTitle': {
+      'en': 'Cloud Firestore Sync',
+      'uk': 'Синхронізація Cloud Firestore',
+      'sk': 'Synchronizácia Cloud Firestore',
+    },
+    'syncConnected': {
+      'en': 'Connected · Real-time',
+      'uk': 'Підключено · В реальному часі',
+      'sk': 'Pripojené · V reálnom čase',
+    },
+    'syncSyncing': {
+      'en': 'Syncing...',
+      'uk': 'Синхронізація...',
+      'sk': 'Synchronizácia...',
+    },
+    'syncOffline': {
+      'en': 'Offline · Changes queued',
+      'uk': 'Офлайн · Зміни в черзі',
+      'sk': 'Offline · Zmeny vo fronte',
+    },
+    'syncSignedOut': {
+      'en': 'Sign in with Google to sync',
+      'uk': 'Увійдіть через Google для синхронізації',
+      'sk': 'Prihláste sa cez Google pre synchronizáciu',
+    },
+    'syncLastUpdated': {
+      'en': 'Last synced',
+      'uk': 'Остання синхронізація',
+      'sk': 'Posledná synchronizácia',
+    },
+
+    // GitHub Releases Updater
+    'updatesTitle': {
+      'en': 'App Updates',
+      'uk': 'Оновлення додатка',
+      'sk': 'Aktualizácie aplikácie',
+    },
+    'updateChannel': {
+      'en': 'Update channel',
+      'uk': 'Канал оновлень',
+      'sk': 'Kanál aktualizácií',
+    },
+    'channelPublic': {
+      'en': 'Public',
+      'uk': 'Публічний',
+      'sk': 'Verejný',
+    },
+    'channelBeta': {
+      'en': 'Beta (Testers)',
+      'uk': 'Бета (Тестувальники)',
+      'sk': 'Beta (Testeri)',
+    },
+    'checkForUpdates': {
+      'en': 'Check for updates',
+      'uk': 'Перевірити оновлення',
+      'sk': 'Skontrolovať aktualizácie',
+    },
+    'checkingUpdates': {
+      'en': 'Checking for updates...',
+      'uk': 'Перевірка оновлень...',
+      'sk': 'Kontrolujem aktualizácie...',
+    },
+    'updateAvailable': {
+      'en': 'Update available',
+      'uk': 'Доступне оновлення',
+      'sk': 'Dostupná aktualizácia',
+    },
+    'upToDate': {
+      'en': 'You are up to date',
+      'uk': 'У вас актуальна версія',
+      'sk': 'Máte najnovšiu verziu',
+    },
+    'updateNow': {
+      'en': 'Update now',
+      'uk': 'Оновити зараз',
+      'sk': 'Aktualizovať teraz',
+    },
+    'downloadingUpdate': {
+      'en': 'Downloading update...',
+      'uk': 'Завантаження оновлення...',
+      'sk': 'Sťahujem aktualizáciu...',
+    },
+    'installUpdate': {
+      'en': 'Install update',
+      'uk': 'Встановити оновлення',
+      'sk': 'Nainštalovať aktualizáciu',
+    },
+    'updateError': {
+      'en': 'Could not check or download update.',
+      'uk': 'Не вдалося перевірити або завантажити оновлення.',
+      'sk': 'Nepodarilo sa skontrolovať alebo stiahnuť aktualizáciu.',
+    },
+    'releaseNotes': {
+      'en': 'Release notes',
+      'uk': 'Що нового',
+      'sk': 'Poznámky k vydaniu',
+    },
+    'later': {'en': 'Later', 'uk': 'Пізніше', 'sk': 'Neskôr'},
+
+    // Code Editor
+    'codeEmptyTitle': {
+      'en': 'Code Editor',
+      'uk': 'Редактор коду',
+      'sk': 'Editor kódu',
+    },
+    'codeEmptySubtitle': {
+      'en': 'Build HTML, CSS, JavaScript, Python, and app UI with live interactive preview.',
+      'uk': 'Створюйте HTML, CSS, JavaScript, Python та інтерфейси з живим інтерактивним прев’ю.',
+      'sk': 'Tvorte HTML, CSS, JavaScript, Python a rozhrania so živým interaktívnym náhľadom.',
+    },
+    'codeTabChat': {'en': 'Chat', 'uk': 'Чат', 'sk': 'Chat'},
+    'codeTabCode': {'en': 'Code', 'uk': 'Код', 'sk': 'Kód'},
+    'codeTabPreview': {'en': 'Preview', 'uk': 'Прев’ю', 'sk': 'Náhľad'},
+
+    // Work Tabs & Actions
+    'workTabChat': {'en': 'Chat', 'uk': 'Чат', 'sk': 'Chat'},
+    'workTabCanvas': {'en': 'Canvas', 'uk': 'Полотно', 'sk': 'Plátno'},
+    'workTabApps': {
+      'en': 'Interactive Apps',
+      'uk': 'Інтерактивні програми',
+      'sk': 'Interaktívne aplikácie',
+    },
+    'workRunWithAgent': {
+      'en': 'Run with agent',
+      'uk': 'Запустити агентом',
+      'sk': 'Spustiť s agentom',
+    },
+    'workExport': {'en': 'Export', 'uk': 'Експорт', 'sk': 'Exportovať'},
+
+    // Learn Mode Tabs
+    'learnTabFiles': {'en': 'Files', 'uk': 'Файли', 'sk': 'Súbory'},
+    'learnTabChat': {'en': 'Chat', 'uk': 'Чат', 'sk': 'Chat'},
+    'learnTabStudio': {'en': 'Studio', 'uk': 'Студія', 'sk': 'Štúdio'},
+    'learnSourcesTitle': {
+      'en': 'Sources & Projects',
+      'uk': 'Джерела та проєкти',
+      'sk': 'Zdroje a projekty',
+    },
+    'learnCollapseSources': {
+      'en': 'Collapse sources',
+      'uk': 'Згорнути джерела',
+      'sk': 'Zbaliť zdroje',
+    },
+    'learnExpandSources': {
+      'en': 'Expand sources',
+      'uk': 'Розгорнути джерела',
+      'sk': 'Rozbaliť zdroje',
+    },
+
+    // Oleksandrtest Pill Labels
+    'testsQuiz': {'en': 'Quiz', 'uk': 'Вікторина', 'sk': 'Kvíz'},
+    'testsMatching': {
+      'en': 'Matching',
+      'uk': 'Відповідності',
+      'sk': 'Párovanie',
+    },
+    'testsFlashcards': {
+      'en': 'Flashcards',
+      'uk': 'Флеш-картки',
+      'sk': 'Kartičky',
+    },
+    'testsFillInBlank': {
+      'en': 'Fill in the blank',
+      'uk': 'Вписування',
+      'sk': 'Dopĺňanie',
+    },
+    'testsQuestionCount': {
+      'en': 'Questions',
+      'uk': 'Кількість запитань',
+      'sk': 'Počet otázok',
+    },
+    'testsQuestionsShort': {'en': 'Q', 'uk': 'Пит.', 'sk': 'Ot.'},
+
+    // Photo Studio
+    'photoAspectRatio': {
+      'en': 'Aspect ratio',
+      'uk': 'Пропорції',
+      'sk': 'Pomer strán',
+    },
+    'imageFast': {'en': 'Image Fast', 'uk': 'Image Fast', 'sk': 'Image Fast'},
+    'imagePro': {'en': 'Image Pro', 'uk': 'Image Pro', 'sk': 'Image Pro'},
+
+    // App Guide UI Strings
+    'openGuide': {
+      'en': 'Open App Guide',
+      'uk': 'Відкрити гід по додатку',
+      'sk': 'Otvoriť sprievodcu aplikáciou',
+    },
+    'skip': {'en': 'Skip', 'uk': 'Пропустити', 'sk': 'Preskočiť'},
+    'next': {'en': 'Next', 'uk': 'Далі', 'sk': 'Ďalej'},
+    'back': {'en': 'Back', 'uk': 'Назад', 'sk': 'Späť'},
+    'done': {'en': 'Done', 'uk': 'Готово', 'sk': 'Hotovo'},
+    'examplePrompt': {
+      'en': 'Example prompt',
+      'uk': 'Приклад запиту',
+      'sk': 'Príklad zadania',
+    },
+    'expectedResult': {
+      'en': 'Expected result',
+      'uk': 'Очікуваний результат',
+      'sk': 'Očakávaný výsledok',
+    },
+    'proTip': {'en': 'Pro Tip', 'uk': 'Порада профі', 'sk': 'Pro tip'},
+    'steps': {'en': 'Steps', 'uk': 'Кроки', 'sk': 'Kroky'},
+    'guideAppSubtitle': {
+      'en': '10-slide interactive walkthrough of OleksandrAi 4.0',
+      'uk': 'Інтерактивний гід із 10 слайдів по OleksandrAi 4.0',
+      'sk': 'Interaktívny sprievodca s 10 snímkami pre OleksandrAi 4.0',
+    },
   };
 
   static String of(String key, String language) {

@@ -15,15 +15,18 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/enums/app_mode.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../core/prompts/company_prompts.dart';
+import '../../../core/services/firestore_sync_service.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/widgets/model_picker_sheet.dart';
 import '../../../shared/widgets/neural_spark_icon.dart';
+import '../../../shared/widgets/oa_icons.dart';
 import '../domain/code_studio_state.dart';
 
 class CodeScreen extends ConsumerStatefulWidget {
@@ -169,16 +172,22 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
             ),
           );
       if (requestId == codeRequestSerial) {
-        await ref
-            .read(codeMessageStoreProvider.notifier)
-            .add(
-              AppMessage(
-                id: '${DateTime.now().microsecondsSinceEpoch}-assistant',
-                role: 'assistant',
-                content: response,
-                timestamp: DateTime.now(),
-              ),
-            );
+        final assistantMsg = AppMessage(
+          id: '${DateTime.now().microsecondsSinceEpoch}-assistant',
+          role: 'assistant',
+          content: response,
+          timestamp: DateTime.now(),
+        );
+        await ref.read(codeMessageStoreProvider.notifier).add(assistantMsg);
+        final allMsgs = ref.read(codeMessageStoreProvider).value ?? const [];
+        final extractedCode = _extractCode(allMsgs);
+        ref.read(firestoreSyncServiceProvider).scheduleUpsertCodeProject({
+          'id': 'code_active_${state.language}',
+          'title': prompt.length > 60 ? prompt.substring(0, 60) : prompt,
+          'language': state.language,
+          'code': extractedCode,
+          'updatedAt': DateTime.now().millisecondsSinceEpoch,
+        });
       }
     } catch (error) {
       if (requestId == codeRequestSerial) {
@@ -396,7 +405,6 @@ Generated at: ${DateTime.now().toIso8601String()}
   Future<void> _shareAsInteractiveHtml(String code) async {
     if (code.trim().isEmpty) return;
     final branded = _wrapWithBrandingFooter(code);
-    final extension = _extensionForLanguage(state.language);
     final bytes = utf8.encode(branded);
     final filePath = await FilePicker.platform.saveFile(
       dialogTitle: 'Поділитися / Зберегти інтерактивний додаток HTML',
@@ -427,6 +435,7 @@ Generated at: ${DateTime.now().toIso8601String()}
       selectedId: selectedId,
       profiles: profiles,
       language: lang,
+      mode: AppMode.code,
       onSelected: (picked) async {
         if (picked.trim().isEmpty) return;
         ref.read(selectedModelProvider.notifier).state = picked;
@@ -612,93 +621,118 @@ Generated at: ${DateTime.now().toIso8601String()}
       ref.watch(selectedModelProvider),
       profiles: ref.watch(modelProfilesProvider),
     );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final drawerOpen = Scaffold.maybeOf(context)?.isDrawerOpen ?? false;
+    final appLang = ref.watch(appLanguageProvider);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  tooltip: 'Project history',
-                  onPressed: () => context.go('/history'),
-                  icon: const Icon(CupertinoIcons.sidebar_left),
+    return ColoredBox(
+      color: pageBg,
+      child: Column(
+        children: [
+          Container(
+            color: pageBg,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    tooltip: 'Project history',
+                    onPressed: () => context.go('/history'),
+                    icon: OaIcons.icon(
+                      OaIcons.history,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
                 ),
-              ),
-              Text(
-                'Code Studio',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  tooltip: 'Share code as interactive web page',
-                  onPressed: () => _shareAsInteractiveHtml(state.generatedCode),
-                  icon: AppSvgIcons.icon(
-                    AppSvgIcons.share2Svg,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.onSurface,
+                const Text(
+                  'Code Studio',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Share code as interactive web page',
+                    onPressed: () => _shareAsInteractiveHtml(state.generatedCode),
+                    icon: AppSvgIcons.icon(
+                      AppSvgIcons.share2Svg,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06)),
+          Expanded(
+            child: state.activeTab == CodeStudioTab.chat
+                ? _CodeChatPane(
+                    messages: codeMessages,
+                    sending: sending,
+                    appLanguage: appLang,
+                  )
+                : _CodeTab(
+                    language: state.language,
+                    code: state.generatedCode,
+                    onCopy: () async {
+                      if (state.generatedCode.trim().isEmpty) {
+                        return;
+                      }
+                      await Clipboard.setData(
+                        ClipboardData(text: state.generatedCode),
+                      );
+                    },
+                    onDownload: () => _downloadCode(context, state.generatedCode),
+                    onOpenInChrome: () => _openCodeInChrome(state.generatedCode),
+                    downloadMeta: state.downloadMeta,
+                  ),
+          ),
+          Container(
+            color: pageBg,
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: _CodePromptPanel(
+              controller: promptController,
+              language: state.language,
+              modelLabel: safeModelDisplayName(model),
+              webEnabled: webEnabled,
+              sending: sending,
+              micListening: promptMicListening,
+              micSeconds: promptMicSeconds,
+              onLanguageTap: _openLanguagePicker,
+              onModelTap: _openModelPicker,
+              onWebTap: () => setState(() => webEnabled = !webEnabled),
+              onAddTap: _openPromptActions,
+              onExpandPrompt: _openPromptEditor,
+              onMic: _togglePromptMic,
+              onStop: _stopGeneration,
+              onSend: _send,
+            ),
+          ),
+          if (!drawerOpen)
+            Container(
+              color: pageBg,
+              width: double.infinity,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
+                  child: Center(
+                    child: _CodeSegmentedTabs(
+                      activeTab: state.activeTab,
+                      appLanguage: appLang,
+                      onTab: (tab) =>
+                          setState(() => state = state.copyWith(activeTab: tab)),
+                    ),
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: state.activeTab == CodeStudioTab.chat
-              ? _CodeChatPane(messages: codeMessages, sending: sending)
-              : _CodeTab(
-                  language: state.language,
-                  code: state.generatedCode,
-                  onCopy: () async {
-                    if (state.generatedCode.trim().isEmpty) {
-                      return;
-                    }
-                    await Clipboard.setData(
-                      ClipboardData(text: state.generatedCode),
-                    );
-                  },
-                  onDownload: () => _downloadCode(context, state.generatedCode),
-                  onOpenInChrome: () => _openCodeInChrome(state.generatedCode),
-                  downloadMeta: state.downloadMeta,
-                ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          child: _CodePromptPanel(
-            controller: promptController,
-            language: state.language,
-            modelLabel: model.displayName,
-            webEnabled: webEnabled,
-            sending: sending,
-            micListening: promptMicListening,
-            micSeconds: promptMicSeconds,
-            onLanguageTap: _openLanguagePicker,
-            onModelTap: _openModelPicker,
-            onWebTap: () => setState(() => webEnabled = !webEnabled),
-            onAddTap: _openPromptActions,
-            onExpandPrompt: _openPromptEditor,
-            onMic: _togglePromptMic,
-            onStop: _stopGeneration,
-            onSend: _send,
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
-            child: _CodeSegmentedTabs(
-              activeTab: state.activeTab,
-              appLanguage: ref.watch(appLanguageProvider),
-              onTab: (tab) =>
-                  setState(() => state = state.copyWith(activeTab: tab)),
             ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -747,10 +781,21 @@ Generated at: ${DateTime.now().toIso8601String()}
 }
 
 class _CodeChatPane extends StatelessWidget {
-  const _CodeChatPane({required this.messages, required this.sending});
+  const _CodeChatPane({
+    required this.messages,
+    required this.sending,
+    required this.appLanguage,
+  });
 
   final List<AppMessage> messages;
   final bool sending;
+  final String appLanguage;
+
+  String _t(String uk, String en, String sk) => switch (appLanguage) {
+        'uk' => uk,
+        'sk' => sk,
+        _ => en,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -760,17 +805,31 @@ class _CodeChatPane extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                'Створюйте ідеї з\nOleksandrAi',
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineMedium?.copyWith(height: 1.1),
+                _t(
+                  'Створюйте ідеї з\nOleksandrAi',
+                  'Build ideas with\nOleksandrAi',
+                  'Vytvárajte nápady s\nOleksandrAi',
+                ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      height: 1.15,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
               const SizedBox(height: 14),
               Text(
-                'Опишіть, що потрібно створити',
-                style: Theme.of(context).textTheme.titleMedium,
+                _t(
+                  'Опишіть, що потрібно створити',
+                  'Describe what you want to build',
+                  'Opíšte, čo chcete vytvoriť',
+                ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
               ),
             ],
           ),
@@ -861,13 +920,14 @@ class _CodePromptPanel extends StatelessWidget {
         final maxLines = _promptMaxLines(context, value.text);
         final showFullscreen = value.text.trim().length > 300;
 
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         return Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
+            color: isDark ? const Color(0xFF121215) : Colors.white,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: .55),
+              color: isDark ? Colors.white12 : Colors.black12,
             ),
           ),
           child: Column(
@@ -895,6 +955,7 @@ class _CodePromptPanel extends StatelessWidget {
                     controller: controller,
                     minLines: 1,
                     maxLines: maxLines,
+                    style: const TextStyle(fontSize: 16),
                     decoration: const InputDecoration.collapsed(
                       hintText: 'Опишіть зміни або нові функції...',
                     ),
@@ -1147,24 +1208,22 @@ class _CodeSegmentedTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark
-            ? scheme.surfaceContainerHighest.withValues(alpha: 0.85)
-            : scheme.surfaceContainerHigh,
+        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
+        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _CodeTabButton(
             active: activeTab == CodeStudioTab.chat,
-            icon: CupertinoIcons.chat_bubble,
+            svg: OaIcons.spark,
             label: AppStrings.of('code_tab_chat', appLanguage),
             onTap: () => onTab(CodeStudioTab.chat),
           ),
           _CodeTabButton(
             active: activeTab == CodeStudioTab.code,
-            icon: CupertinoIcons.square_split_2x2,
+            svg: OaIcons.codeEditor,
             label: AppStrings.of('code_tab_code', appLanguage),
             onTap: () => onTab(CodeStudioTab.code),
           ),
@@ -1177,13 +1236,13 @@ class _CodeSegmentedTabs extends StatelessWidget {
 class _CodeTabButton extends StatelessWidget {
   const _CodeTabButton({
     required this.active,
-    required this.icon,
+    required this.svg,
     required this.label,
     required this.onTap,
   });
 
   final bool active;
-  final IconData icon;
+  final String svg;
   final String label;
   final void Function() onTap;
 
@@ -1195,7 +1254,7 @@ class _CodeTabButton extends StatelessWidget {
     final activeFg = isDark ? scheme.surface : scheme.onPrimary;
     return TextButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 17),
+      icon: OaIcons.icon(svg, size: 16, color: active ? activeFg : scheme.onSurfaceVariant),
       label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
       style: TextButton.styleFrom(
         backgroundColor: active ? activeBg : Colors.transparent,

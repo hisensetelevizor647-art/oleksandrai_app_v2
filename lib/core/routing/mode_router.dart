@@ -96,11 +96,9 @@ class ModeRouter {
     if (normalized == 'ultra-4') {
       return ChatRoute(
         provider: RouteProvider.gemini,
-        endpointKey: 'geminiGenerateContent',
+        endpointKey: 'geminiStreamGenerateContent',
         providerKey: 'gemini',
-        model: explicitProfile?.model.isNotEmpty == true
-            ? explicitProfile!.model
-            : 'gemini-3.7-flash',
+        model: 'gemini-helium',
         temperature: profile?.temperature ?? 0.7,
         maxTokens: profile?.maxTokens ?? 16384,
         reasoningEffort: context.ultraPowerLevel,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oleksandrai_app_v2/app/theme/app_theme.dart';
 import 'package:oleksandrai_app_v2/core/interfaces/app_storage.dart';
 import 'package:oleksandrai_app_v2/core/models/ai_model_profile.dart';
+import 'package:oleksandrai_app_v2/core/models/thinking_budget.dart';
 import 'package:oleksandrai_app_v2/features/settings/presentation/settings_screen.dart';
 import 'package:oleksandrai_app_v2/features/test/presentation/test_screen.dart';
 import 'package:oleksandrai_app_v2/features/translator/presentation/translator_screen.dart';
@@ -75,6 +76,7 @@ void main() {
   for (final size in const [Size(360, 800), Size(390, 844)]) {
     for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
       testWidgets('ModelPickerSheet renders cleanly at $size ($mode)', (tester) async {
+        ThinkingBudget.index = 3;
         await _pumpScreen(
           tester,
           size: size,
@@ -87,10 +89,17 @@ void main() {
           ),
         );
         expect(find.text('Моделі'), findsOneWidget);
-        expect(find.text('Супер'), findsOneWidget);
-        await tester.tap(find.text('Супер'));
+        expect(find.text('Min'), findsOneWidget);
+        expect(find.text('Low'), findsOneWidget);
+        expect(find.text('Med'), findsOneWidget);
+        expect(find.text('XHigh'), findsOneWidget);
+        await tester.tap(find.text('Med'));
         await tester.pump();
-        expect(find.text('Супер думання'), findsOneWidget);
+        expect(find.text('Medium'), findsOneWidget);
+        await tester.tap(find.text('XHigh'));
+        await tester.pump();
+        expect(ThinkingBudget.level, 'xhigh');
+        expect(find.text('gemini-helium'), findsNothing);
       });
 
       testWidgets('TranslatorScreen renders cleanly at $size ($mode)', (tester) async {
@@ -111,7 +120,7 @@ void main() {
           child: const TestScreen(),
         );
         expect(find.text('Oleksandrtest'), findsOneWidget);
-        expect(find.text('Бали: 0'), findsOneWidget);
+        expect(find.text('0/8'), findsOneWidget);
       });
 
       testWidgets('SettingsScreen renders cleanly at $size ($mode)', (tester) async {

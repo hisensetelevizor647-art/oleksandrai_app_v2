@@ -15,6 +15,7 @@ import '../../../shared/providers/chat_threads_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
+import '../../../shared/widgets/oa_icons.dart';
 import '../domain/learn_notebook.dart';
 import '../providers/learn_notebooks_provider.dart';
 import 'learn_summary_widget.dart';
@@ -52,6 +53,8 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   String notebookSearchQuery = '';
 
   NotebookViewLayout _viewLayout = NotebookViewLayout.list;
+  bool _sourcesPanelExpanded = true;
+  bool _hubFiltersExpanded = true;
 
   // Quiz / Test Studio State
   bool _generatingQuiz = false;
@@ -701,6 +704,13 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   Widget _buildNotebooksHub(LearnNotebooksState? state) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final lang = ref.watch(appLanguageProvider);
+    String tr(String uk, String en, String sk) => switch (lang) {
+          'uk' => uk,
+          'sk' => sk,
+          _ => en,
+        };
 
     final notebooks = (state?.filteredNotebooks ?? []).where((nb) {
       if (notebookSearchQuery.isEmpty) return true;
@@ -711,86 +721,104 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
     final selectedCollectionId = state?.selectedCollectionId;
 
     return Scaffold(
+      backgroundColor: pageBg,
       appBar: AppBar(
-        title: const Text('Блокноти', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: pageBg,
+        surfaceTintColor: Colors.transparent,
+        title: const Text('Learn Mode', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            tooltip: 'Створити колекцію',
+            tooltip: _hubFiltersExpanded
+                ? tr('Згорнути панель', 'Collapse panel', 'Zbaliť panel')
+                : tr('Розгорнути панель', 'Expand panel', 'Rozbaliť panel'),
+            icon: OaIcons.icon(
+              _hubFiltersExpanded ? OaIcons.collapse : OaIcons.expand,
+              size: 19,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            onPressed: () => setState(() => _hubFiltersExpanded = !_hubFiltersExpanded),
+          ),
+          IconButton(
+            tooltip: tr('Створити колекцію', 'Create collection', 'Vytvoriť kolekciu'),
             icon: const Icon(CupertinoIcons.folder_badge_plus),
             onPressed: _showCreateCollectionDialog,
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Banner
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  scheme.primary.withValues(alpha: isDark ? 0.25 : 0.12),
-                  scheme.tertiary.withValues(alpha: isDark ? 0.2 : 0.08),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              children: [
-                const Text('📚', style: TextStyle(fontSize: 34)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Learn Studio & Блокноти',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Створюйте блокноти, додавайте ресурси (файли, чати як контекст, посилання, PDF) та навчайтесь з ШІ.',
-                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (_hubFiltersExpanded) ...[
+              // Banner
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF121215) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+                child: Row(
+                  children: [
+                    Icon(CupertinoIcons.book_fill, size: 28, color: scheme.primary),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Learn Mode',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tr(
+                              'Створюйте блокноти, додавайте ресурси (файли, чати як контекст, посилання, PDF) та навчайтесь з ШІ.',
+                              'Create notebooks, attach sources (files, chats, links, PDFs), and study with AI.',
+                              'Vytvárajte zošity, pridávajte zdroje (súbory, čety, odkazy, PDF) a učte sa s AI.',
+                            ),
+                            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
 
-          // Search and New Notebook Row
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Пошук блокнотів...',
-                    prefixIcon: const Icon(CupertinoIcons.search, size: 18),
-                    isDense: true,
-                    filled: true,
-                    fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+              // Search and New Notebook Row
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: searchController,
+                      style: const TextStyle(fontSize: 16),
+                      decoration: InputDecoration(
+                        hintText: tr('Пошук блокнотів...', 'Search notebooks...', 'Hľadať zošity...'),
+                        prefixIcon: const Icon(CupertinoIcons.search, size: 18),
+                        isDense: true,
+                        filled: true,
+                        fillColor: isDark ? const Color(0xFF18181B) : Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+                        ),
+                      ),
+                      onChanged: (v) => setState(() => notebookSearchQuery = v.trim()),
                     ),
                   ),
-                  onChanged: (v) => setState(() => notebookSearchQuery = v.trim()),
-                ),
+                  const SizedBox(width: 10),
+                  FilledButton.icon(
+                    onPressed: _showCreateNotebookDialog,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(tr('Створити', 'Create', 'Vytvoriť')),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              FilledButton.icon(
-                onPressed: _showCreateNotebookDialog,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Створити'),
-              ),
+              const SizedBox(height: 12),
             ],
-          ),
-          const SizedBox(height: 12),
 
           // Collections horizontal filter
           SingleChildScrollView(
@@ -1124,16 +1152,28 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
             }),
         ],
       ),
+      ),
     );
   }
 
   Widget _buildNotebookWorkspace(LearnNotebook notebook) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final lang = ref.watch(appLanguageProvider);
+    String tr(String uk, String en, String sk) => switch (lang) {
+          'uk' => uk,
+          'sk' => sk,
+          _ => en,
+        };
 
     return Scaffold(
+      backgroundColor: pageBg,
       appBar: AppBar(
+        backgroundColor: pageBg,
+        surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          tooltip: 'Назад до блокнотів',
+          tooltip: tr('Назад до блокнотів', 'Back to notebooks', 'Späť na zošity'),
           icon: const Icon(CupertinoIcons.arrow_left),
           onPressed: () {
             ref.read(learnNotebooksProvider.notifier).selectNotebook(null);
@@ -1154,7 +1194,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Редагувати блокнот',
+            tooltip: tr('Редагувати блокнот', 'Edit notebook', 'Upraviť zošit'),
             icon: const Icon(CupertinoIcons.pencil),
             onPressed: () => _showEditNotebookDialog(notebook),
           ),
@@ -1162,28 +1202,32 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Container(
+            color: pageBg,
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3))),
+              border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.08))),
             ),
             child: Row(
               children: [
-                _buildTabButton(_NotebookTab.resources, 'Ресурси (${notebook.resources.length})', CupertinoIcons.doc_fill),
-                _buildTabButton(_NotebookTab.chat, 'Чат', CupertinoIcons.chat_bubble_fill),
-                _buildTabButton(_NotebookTab.studio, 'Студія', CupertinoIcons.sparkles),
+                _buildTabButton(_NotebookTab.resources, '${tr('Файли', 'Files', 'Súbory')} (${notebook.resources.length})', OaIcons.files),
+                _buildTabButton(_NotebookTab.chat, tr('Чат', 'Chat', 'Čet'), OaIcons.spark),
+                _buildTabButton(_NotebookTab.studio, tr('Студія', 'Studio', 'Štúdio'), OaIcons.learnMode),
               ],
             ),
           ),
         ),
       ),
-      body: switch (currentTab) {
-        _NotebookTab.resources => _buildResourcesTab(notebook),
-        _NotebookTab.chat => _buildNotebookChatTab(notebook),
-        _NotebookTab.studio => _buildStudioTab(notebook),
-      },
+      body: SafeArea(
+        top: false,
+        child: switch (currentTab) {
+          _NotebookTab.resources => _buildResourcesTab(notebook),
+          _NotebookTab.chat => _buildNotebookChatTab(notebook),
+          _NotebookTab.studio => _buildStudioTab(notebook),
+        },
+      ),
     );
   }
 
-  Widget _buildTabButton(_NotebookTab tab, String label, IconData icon) {
+  Widget _buildTabButton(_NotebookTab tab, String label, String svg) {
     final active = currentTab == tab;
     final scheme = Theme.of(context).colorScheme;
 
@@ -1203,14 +1247,18 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16, color: active ? scheme.primary : scheme.onSurfaceVariant),
+              OaIcons.icon(svg, size: 16, color: active ? scheme.primary : scheme.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: active ? FontWeight.bold : FontWeight.w500,
-                  color: active ? scheme.primary : scheme.onSurfaceVariant,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                    color: active ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -1221,36 +1269,71 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 1: Ресурси (Resources)
+  // Tab 1: Файли / Джерела (Resources)
   // ---------------------------------------------------------------------------
   Widget _buildResourcesTab(LearnNotebook notebook) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final lang = ref.watch(appLanguageProvider);
+    String tr(String uk, String en, String sk) => switch (lang) {
+          'uk' => uk,
+          'sk' => sk,
+          _ => en,
+        };
 
     return Scaffold(
+      backgroundColor: pageBg,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddResourceSheet(notebook),
         icon: const Icon(Icons.add),
-        label: const Text('Додати ресурс'),
+        label: Text(tr('Додати ресурс', 'Add source', 'Pridať zdroj')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
-          Row(
-            children: [
-              Text(
-                'Підключені ресурси (${notebook.resources.length})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _sourcesPanelExpanded = !_sourcesPanelExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    _sourcesPanelExpanded ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${tr('Джерела та файли', 'Sources & files', 'Zdroje a súbory')} (${notebook.resources.length})',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _showAddResourceSheet(notebook),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(tr('Додати', 'Add', 'Pridať')),
+                  ),
+                ],
               ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: () => _showAddResourceSheet(notebook),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Додати'),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 8),
-          if (notebook.resources.isEmpty)
+          if (!_sourcesPanelExpanded)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              child: Text(
+                tr(
+                  'Панель джерел згорнуто. Натисніть, щоб розгорнути.',
+                  'Sources panel collapsed. Tap to expand.',
+                  'Panel zdrojov je zbalený. Ťuknite na rozbalenie.',
+                ),
+                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+              ),
+            )
+          else if (notebook.resources.isEmpty)
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),

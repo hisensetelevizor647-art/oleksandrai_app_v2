@@ -12,6 +12,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 class _TranslatorAttachment {
   const _TranslatorAttachment({
@@ -305,19 +306,68 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
     final scheme = Theme.of(context).colorScheme;
     final fromCodes = ['auto', 'uk', 'en', 'sk', 'de', 'pl', 'fr', 'es'];
     final toCodes = ['uk', 'en', 'sk', 'de', 'pl', 'fr', 'es'];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.45),
+    return ColoredBox(
+      color: pageBg,
+      child: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        OaIcons.icon(
+                          OaIcons.translator,
+                          size: 19,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        const SizedBox(width: 8),
+                        const Flexible(
+                          child: Text(
+                            'Translator',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+                    ),
+                    child: const Text(
+                      '4.0 ultra',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF121215) : Colors.white,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: isDark ? Colors.white12 : Colors.black12,
+                ),
+              ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -486,6 +536,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                       controller: sourceController,
                       minLines: 4,
                       maxLines: 8,
+                      style: const TextStyle(fontSize: 16),
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration.collapsed(
                         hintText: t('tr_source_hint'),
@@ -575,20 +626,29 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                             ),
                           ),
                         ),
-                        const Spacer(),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              ),
+                              onPressed: _canTranslate ? _translate : null,
+                              child: loading
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : Text(
+                                      t('tr_translate_btn'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                            ),
                           ),
-                          onPressed: _canTranslate ? _translate : null,
-                          child: loading
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : Text(t('tr_translate_btn')),
                         ),
                       ],
                     ),
@@ -615,6 +675,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                       minLines: 4,
                       maxLines: 10,
                       readOnly: true,
+                      style: const TextStyle(fontSize: 16),
                       decoration: InputDecoration.collapsed(
                         hintText: loading ? t('tr_translating') : t('tr_result_hint'),
                       ),
@@ -665,6 +726,8 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
           ),
         ),
       ],
+    ),
+      ),
     );
   }
 }

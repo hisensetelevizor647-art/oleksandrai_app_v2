@@ -18,7 +18,7 @@ void main() {
       expect(theme.colorScheme.surfaceTint, Colors.transparent);
       expect(theme.cardTheme.elevation, 0);
       expect(theme.colorScheme.primary, Colors.black);
-      expect(theme.colorScheme.surface, Colors.grey.shade50);
+      expect(theme.colorScheme.surface, Colors.white);
     },
   );
 }

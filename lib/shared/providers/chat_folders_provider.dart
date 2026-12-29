@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/interfaces/app_storage.dart';
+import '../../core/services/firestore_sync_service.dart';
 import '../models/chat_folders_state.dart';
 import 'app_bootstrap_provider.dart';
 
@@ -143,6 +144,16 @@ class ChatFoldersController extends AsyncNotifier<ChatFoldersState> {
     return input.copyWith(messageFolderById: cleanedMapping);
   }
 
+  Future<void> applyRemoteState(ChatFoldersState remote) async {
+    final normalized = _normalize(remote);
+    state = AsyncData(normalized);
+    final storage = ref.read(appStorageProvider);
+    await storage.setString(
+      WebStorageKeys.projectFolders,
+      jsonEncode(normalized.toJson()),
+    );
+  }
+
   Future<void> _saveState(ChatFoldersState value) async {
     final normalized = _normalize(value);
     state = AsyncData(normalized);
@@ -151,6 +162,9 @@ class ChatFoldersController extends AsyncNotifier<ChatFoldersState> {
       WebStorageKeys.projectFolders,
       jsonEncode(normalized.toJson()),
     );
+    ref
+        .read(firestoreSyncServiceProvider)
+        .scheduleSyncSettings(patch: {'folders': normalized.toJson()});
   }
 }
 

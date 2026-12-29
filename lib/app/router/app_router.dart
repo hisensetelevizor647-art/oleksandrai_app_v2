@@ -8,6 +8,7 @@ import '../../features/browser/presentation/browser_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/code/presentation/code_screen.dart';
 import '../../features/connectors/presentation/connectors_screen.dart';
+import '../../features/guide/presentation/app_guide_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/images/presentation/images_screen.dart';
 import '../../features/learn/presentation/learn_screen.dart';
@@ -106,6 +107,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppMode.settings.route,
         builder: (context, state) =>
             const AppShell(mode: AppMode.settings, child: SettingsScreen()),
+      ),
+      GoRoute(
+        path: '/guide',
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          fullscreenDialog: true,
+          child: const AppGuideScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.04),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
     ],
   );

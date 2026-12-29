@@ -7,6 +7,7 @@ import '../models/app_message.dart';
 import '../models/chat_thread.dart';
 import 'app_bootstrap_provider.dart';
 import 'message_store_provider.dart';
+import '../../../core/services/firestore_sync_service.dart';
 import '../../../core/utils/chat_title_helper.dart';
 
 class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
@@ -44,7 +45,10 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     }
     final updated = _patchThreadContent(current.threads[index], messages);
     final nextThreads = [...current.threads]..[index] = updated;
-    await _persist(current.copyWith(threads: _sortThreads(nextThreads)));
+    await _persist(
+      current.copyWith(threads: _sortThreads(nextThreads)),
+      changedThread: updated,
+    );
   }
 
   Future<void> startNewThread() async {
@@ -61,6 +65,7 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     final nextThreads = _sortThreads([thread, ...current.threads]);
     await _persist(
       current.copyWith(activeThreadId: thread.id, threads: nextThreads),
+      changedThread: thread,
     );
     await ref.read(chatMessageStoreProvider.notifier).setAll(const []);
   }
@@ -87,7 +92,10 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
       updatedAtIso: DateTime.now().toIso8601String(),
     );
     final nextThreads = [...current.threads]..[index] = updated;
-    await _persist(current.copyWith(threads: _sortThreads(nextThreads)));
+    await _persist(
+      current.copyWith(threads: _sortThreads(nextThreads)),
+      changedThread: updated,
+    );
   }
 
   Future<void> deleteThread(String threadId) async {
@@ -95,6 +103,7 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     final nextThreads = current.threads
         .where((thread) => thread.id != threadId)
         .toList(growable: false);
+    ref.read(firestoreSyncServiceProvider).deleteConversation(threadId);
     if (nextThreads.isEmpty) {
       final now = DateTime.now().toIso8601String();
       final fallback = ChatThread(
@@ -107,6 +116,7 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
       );
       await _persist(
         ChatThreadsState(activeThreadId: fallback.id, threads: [fallback]),
+        changedThread: fallback,
       );
       await ref.read(chatMessageStoreProvider.notifier).setAll(const []);
       return;
@@ -168,10 +178,95 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     return stateValue;
   }
 
-  Future<void> _persist(ChatThreadsState next) async {
+  Future<List<ChatThread>> applyRemoteThreads(
+    List<ChatThread> remoteThreads, {
+    Set<String> removedIds = const <String>{},
+    bool pushLocalMissing = false,
+  }) async {
+    final current = state.value ?? ChatThreadsState.empty;
+    final byId = <String, ChatThread>{
+      for (final thread in current.threads) thread.id: thread,
+    };
+
+    for (final removed in removedIds) {
+      byId.remove(removed);
+    }
+
+    final remoteIds = <String>{};
+    for (final remote in remoteThreads) {
+      if (remote.id.isEmpty) continue;
+      remoteIds.add(remote.id);
+      final local = byId[remote.id];
+      if (local == null ||
+          remote.updatedAt.millisecondsSinceEpoch >=
+              local.updatedAt.millisecondsSinceEpoch) {
+        byId[remote.id] = remote;
+      }
+    }
+
+    final toPush = <ChatThread>[];
+    if (pushLocalMissing) {
+      for (final local in current.threads) {
+        if (!remoteIds.contains(local.id) && local.messages.isNotEmpty) {
+          toPush.add(local);
+        } else {
+          final remoteMatch = remoteThreads
+              .where((r) => r.id == local.id)
+              .firstOrNull;
+          if (remoteMatch != null &&
+              local.updatedAt.millisecondsSinceEpoch >
+                  remoteMatch.updatedAt.millisecondsSinceEpoch) {
+            toPush.add(local);
+          }
+        }
+      }
+    }
+
+    var nextThreads = _sortThreads(byId.values.toList(growable: false));
+    if (nextThreads.isEmpty) {
+      final now = DateTime.now().toIso8601String();
+      nextThreads = [
+        ChatThread(
+          id: _uuid.v4(),
+          title: 'New chat',
+          preview: '',
+          createdAtIso: now,
+          updatedAtIso: now,
+          messages: const [],
+        ),
+      ];
+    }
+
+    final nextActiveId = nextThreads.any((t) => t.id == current.activeThreadId)
+        ? current.activeThreadId
+        : nextThreads.first.id;
+    final nextState = ChatThreadsState(
+      activeThreadId: nextActiveId,
+      threads: nextThreads,
+    );
+    await _persist(nextState, syncRemote: false);
+
+    final active = _threadById(nextState, nextActiveId);
+    await ref
+        .read(chatMessageStoreProvider.notifier)
+        .setAll(active?.messages ?? const []);
+
+    return toPush;
+  }
+
+  Future<void> _persist(
+    ChatThreadsState next, {
+    ChatThread? changedThread,
+    bool syncRemote = true,
+  }) async {
     state = AsyncData(next);
     final storage = ref.read(appStorageProvider);
     await storage.setString(_threadsStorageKey, jsonEncode(next.toJson()));
+    if (syncRemote && changedThread != null) {
+      ref
+          .read(firestoreSyncServiceProvider)
+          .scheduleUpsertConversation(changedThread);
+    }
   }
 
   ChatThread? _threadById(ChatThreadsState source, String id) {

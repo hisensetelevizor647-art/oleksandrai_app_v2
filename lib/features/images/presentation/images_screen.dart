@@ -13,10 +13,12 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/enums/app_mode.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../shared/models/image_history_record.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
-import '../../../shared/widgets/neural_spark_icon.dart';
+import '../../../shared/widgets/model_picker_sheet.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 class ImagesScreen extends ConsumerStatefulWidget {
   const ImagesScreen({super.key});
@@ -638,94 +640,166 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
     final safeImageMode = imageModeOptions.contains(imageMode)
         ? imageMode
         : imageModeOptions.first;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
 
-    return Column(
-      children: [
-        Expanded(
-          child: history.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ClipOval(
-                        child: Image.asset(
-                          'assets/branding/logo_square.png',
-                          width: 58,
-                          height: 58,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text('Describe an image to generate.'),
-                    ],
-                  ),
-                )
-              : GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: history.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 1,
-                  ),
-                  itemBuilder: (context, index) {
-                    final record = history[index];
-                    return Card(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          InkWell(
-                            onTap: () => _openImageFullscreen(record),
-                            child: _SmartImage(source: record.url),
-                          ),
-                          Positioned(
-                            right: 6,
-                            top: 6,
-                            child: IconButton.filledTonal(
-                              onPressed: () => _saveImageToDevice(record),
-                              icon: const Icon(Icons.download_rounded),
-                            ),
-                          ),
-                        ],
-                      ),
+    return ColoredBox(
+      color: pageBg,
+      child: Column(
+        children: [
+          Container(
+            color: pageBg,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: Row(
+              children: [
+                const Text(
+                  'Photo Studio',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () {
+                    ModelPickerSheet.show(
+                      context,
+                      selectedId: safeImageMode,
+                      profiles: ref.read(modelProfilesProvider),
+                      language: ref.read(appLanguageProvider),
+                      mode: AppMode.images,
+                      onSelected: (picked) {
+                        ref.read(selectedImageModelProvider.notifier).state = picked;
+                        ref.read(parityStorageProvider).setImageMode(picked);
+                      },
                     );
                   },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        OaIcons.icon(
+                          OaIcons.photoStudio,
+                          size: 13,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          safeImageMode.toLowerCase().contains('pro') ? 'Image Pro' : 'Image Fast',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 3),
+                        OaIcons.icon(
+                          OaIcons.chevronDown,
+                          size: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
-          child: _ImagePromptPanel(
-            controller: promptController,
-            attachments: attachments,
-            selectedAspect: selectedAspect,
-            selectedStyle: selectedStyle,
-            selectedRotation: selectedRotation,
-            selectedModel: safeImageMode,
-            styles: styles,
-            models: imageModeOptions,
-            loading: loading,
-            micListening: promptMicListening,
-            micSeconds: promptMicSeconds,
-            onAttach: _openAttachmentPicker,
-            onRemoveAttachment: (index) {
-              final next = [...attachments]..removeAt(index);
-              setState(() => attachments = next);
-            },
-            onAspect: (value) => setState(() => selectedAspect = value),
-            onStyle: (value) => setState(() => selectedStyle = value),
-            onRotation: (value) => setState(() => selectedRotation = value),
-            onModel: (value) {
-              ref.read(selectedImageModelProvider.notifier).state = value;
-              ref.read(parityStorageProvider).setImageMode(value);
-            },
-            onExpandPrompt: _openPromptEditor,
-            onMic: _togglePromptMic,
-            onGenerate: _generate,
-            onStop: _stopGeneration,
+              ],
+            ),
           ),
-        ),
-      ],
+          Divider(height: 1, color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06)),
+          Expanded(
+            child: history.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ClipOval(
+                          child: Image.asset(
+                            'assets/branding/logo_square.png',
+                            width: 58,
+                            height: 58,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text('Photo Studio', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        const SizedBox(height: 6),
+                        const Text('Describe an image to generate.'),
+                      ],
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: history.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1,
+                    ),
+                    itemBuilder: (context, index) {
+                      final record = history[index];
+                      return Card(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            InkWell(
+                              onTap: () => _openImageFullscreen(record),
+                              child: _SmartImage(source: record.url),
+                            ),
+                            Positioned(
+                              right: 6,
+                              top: 6,
+                              child: IconButton.filledTonal(
+                                onPressed: () => _saveImageToDevice(record),
+                                icon: const Icon(Icons.download_rounded),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          Container(
+            color: pageBg,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: _ImagePromptPanel(
+                  controller: promptController,
+                  attachments: attachments,
+                  selectedAspect: selectedAspect,
+                  selectedStyle: selectedStyle,
+                  selectedRotation: selectedRotation,
+                  selectedModel: safeImageMode,
+                  styles: styles,
+                  models: imageModeOptions,
+                  loading: loading,
+                  micListening: promptMicListening,
+                  micSeconds: promptMicSeconds,
+                  onAttach: _openAttachmentPicker,
+                  onRemoveAttachment: (index) {
+                    final next = [...attachments]..removeAt(index);
+                    setState(() => attachments = next);
+                  },
+                  onAspect: (value) => setState(() => selectedAspect = value),
+                  onStyle: (value) => setState(() => selectedStyle = value),
+                  onRotation: (value) => setState(() => selectedRotation = value),
+                  onModel: (value) {
+                    ref.read(selectedImageModelProvider.notifier).state = value;
+                    ref.read(parityStorageProvider).setImageMode(value);
+                  },
+                  onExpandPrompt: _openPromptEditor,
+                  onMic: _togglePromptMic,
+                  onGenerate: _generate,
+                  onStop: _stopGeneration,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -924,13 +998,14 @@ class _ImagePromptPanel extends StatelessWidget {
         final maxLines = _promptMaxLines(context, value.text);
         final showFullscreen = value.text.trim().length > 300;
 
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         return Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
+            color: isDark ? const Color(0xFF121215) : Colors.white,
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: .55),
+              color: isDark ? Colors.white12 : Colors.black12,
             ),
           ),
           child: Column(
@@ -956,6 +1031,7 @@ class _ImagePromptPanel extends StatelessWidget {
                   controller: controller,
                   minLines: 1,
                   maxLines: maxLines,
+                  style: const TextStyle(fontSize: 16),
                   decoration: const InputDecoration.collapsed(
                     hintText: 'Describe image you want to generate...',
                   ),
@@ -990,28 +1066,16 @@ class _ImagePromptPanel extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _ImageOptionChip(
-                      icon: CupertinoIcons.slider_horizontal_3,
-                      label: selectedModel,
-                      onTap: () => _pickOption(
-                        context: context,
-                        title: 'Image model',
-                        values: models,
-                        current: selectedModel,
-                        onPick: onModel,
+                    for (final ratio in const ['1:1', '16:9', '9:16', '4:3', '3:4'])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(ratio, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          selected: selectedAspect == ratio,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) => onAspect(ratio),
+                        ),
                       ),
-                    ),
-                    _ImageOptionChip(
-                      icon: CupertinoIcons.rectangle_3_offgrid,
-                      label: selectedAspect,
-                      onTap: () => _pickOption(
-                        context: context,
-                        title: 'Aspect ratio',
-                        values: const ['1:1', '16:9', '9:16', '4:3'],
-                        current: selectedAspect,
-                        onPick: onAspect,
-                      ),
-                    ),
                     _ImageOptionChip(
                       icon: CupertinoIcons.paintbrush,
                       label: selectedStyle.isEmpty ? 'Default' : selectedStyle,

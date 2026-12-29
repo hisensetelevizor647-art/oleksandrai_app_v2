@@ -14,6 +14,7 @@ import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 enum WorkTab {
   chat,
@@ -495,10 +496,13 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   @override
   Widget build(BuildContext context) {
     final language = ref.watch(appLanguageProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
     ref.watch(workThreadsProvider);
 
     return Scaffold(
-      extendBody: true,
+      backgroundColor: pageBg,
+      extendBody: false,
       body: SafeArea(
         bottom: false,
         child: IndexedStack(
@@ -506,7 +510,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           children: [
             // Tab 1: Chat
             _buildChatTab(language),
-            // Tab 2: History (replaces Agent 4.0 tab)
+            // Tab 2: Interactive Apps & Projects
             _buildHistoryTab(),
             // Tab 3: Canvas
             _buildCanvasTab(),
@@ -518,60 +522,66 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   }
 
   Widget _buildChatTab(String language) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: Theme.of(context).colorScheme.surfaceContainerLowest.withValues(alpha: 0.6),
-          child: Row(
-            children: [
-              Icon(CupertinoIcons.briefcase_fill, size: 16, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Робочий простір (${_enabledConnectors.length} конекторів підключено)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+    final isWide = MediaQuery.sizeOf(context).width >= 740;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    return ColoredBox(
+      color: pageBg,
+      child: Column(
+        children: [
+          if (isWide)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: pageBg,
+              child: Row(
+                children: [
+                  Icon(CupertinoIcons.briefcase_fill, size: 16, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Work (${_enabledConnectors.length} connectors)',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      final msgs = ref.read(workMessageStoreProvider).value ?? [];
+                      final lastAssistant = msgs.where((m) => m.role == 'assistant').lastOrNull;
+                      if (lastAssistant != null && lastAssistant.content.isNotEmpty) {
+                        _sendToCanvas(lastAssistant.content);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Немає останньої відповіді для відправки в Канвас')),
+                        );
+                      }
+                    },
+                    icon: const Icon(CupertinoIcons.arrow_right_to_line, size: 14),
+                    label: const Text('В Канвас', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
               ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () {
-                  final msgs = ref.read(workMessageStoreProvider).value ?? [];
-                  final lastAssistant = msgs.where((m) => m.role == 'assistant').lastOrNull;
-                  if (lastAssistant != null && lastAssistant.content.isNotEmpty) {
-                    _sendToCanvas(lastAssistant.content);
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Немає останньої відповіді для відправки в Канвас')),
-                    );
-                  }
-                },
-                icon: const Icon(CupertinoIcons.arrow_right_to_line, size: 14),
-                label: const Text('В Канвас', style: TextStyle(fontSize: 11)),
-              ),
-            ],
+            ),
+          Expanded(
+            child: AiConversationScreen(
+              title: AppStrings.of('work_title', language),
+              storeProvider: workMessageStoreProvider,
+              systemPrompt:
+                  'You are OleksandrAi Work assistant with unified Agent 4.0 architecture and Model Context Protocol (MCP) tools. '
+                  'Analyze payment processing pipelines, debug race conditions, design robust algorithms, manage connectors, and assist in deep technical work without filler phrases.',
+              emptyHint: AppStrings.of('work_greeting', language),
+              enableTemporaryChat: false,
+              enableLearnShortcut: false,
+              allowImageGenerationInChat: true,
+              customGreeting: AppStrings.of('work_greeting', language),
+            ),
           ),
-        ),
-        Expanded(
-          child: AiConversationScreen(
-            title: AppStrings.of('work_title', language),
-            storeProvider: workMessageStoreProvider,
-            systemPrompt:
-                'You are OleksandrAi Work assistant with unified Agent 4.0 architecture and Model Context Protocol (MCP) tools. '
-                'Analyze payment processing pipelines, debug race conditions, design robust algorithms, manage connectors, and assist in deep technical work without filler phrases.',
-            emptyHint: AppStrings.of('work_greeting', language),
-            enableTemporaryChat: false,
-            enableLearnShortcut: false,
-            allowImageGenerationInChat: true,
-            customGreeting: AppStrings.of('work_greeting', language),
-          ),
-        ),
-        const SizedBox(height: 62),
-      ],
+        ],
+      ),
     );
   }
 
@@ -823,11 +833,38 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Action Buttons Row: Копіювати, Завантажити (з форматами), Передперегляд
+        // Action Buttons Row: Run with agent, Copy, Export, Preview, Share (scrollable on 360px)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              FilledButton.icon(
+                onPressed: () async {
+                  final trimmed = text.trim();
+                  if (trimmed.isEmpty) return;
+                  await ref.read(workMessageStoreProvider.notifier).add(
+                        AppMessage(
+                          id: DateTime.now().microsecondsSinceEpoch.toString(),
+                          role: 'user',
+                          content: 'Опрацюй цей документ з Canvas:\n\n$trimmed',
+                          timestamp: DateTime.now(),
+                        ),
+                      );
+                  if (!mounted) return;
+                  setState(() => activeTab = WorkTab.chat);
+                },
+                icon: OaIcons.icon(OaIcons.spark, size: 15, color: scheme.onPrimary),
+                label: Text(
+                  switch (ref.watch(appLanguageProvider)) {
+                    'uk' => 'Запустити з агентом',
+                    'sk' => 'Spustiť s agentom',
+                    _ => 'Run with agent',
+                  },
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+              const SizedBox(width: 8),
               FilledButton.tonalIcon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: text));
@@ -836,28 +873,52 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                     const SnackBar(content: Text('Вміст скопійовано у буфер')),
                   );
                 },
-                icon: const Icon(CupertinoIcons.doc_on_doc, size: 16),
-                label: const Text('Копіювати'),
+                icon: const Icon(CupertinoIcons.doc_on_doc, size: 15),
+                label: Text(
+                  switch (ref.watch(appLanguageProvider)) {
+                    'uk' => 'Копіювати',
+                    'sk' => 'Kopírovať',
+                    _ => 'Copy',
+                  },
+                  maxLines: 1,
+                  softWrap: false,
+                ),
               ),
               const SizedBox(width: 8),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: () => _showDownloadFormatDialog(context, text, codeBlocks),
-                icon: const Icon(CupertinoIcons.arrow_down_doc_fill, size: 16),
-                label: const Text('Завантажити'),
+                icon: const Icon(CupertinoIcons.arrow_down_doc_fill, size: 15),
+                label: Text(
+                  switch (ref.watch(appLanguageProvider)) {
+                    'uk' => 'Експорт',
+                    'sk' => 'Exportovať',
+                    _ => 'Export',
+                  },
+                  maxLines: 1,
+                  softWrap: false,
+                ),
               ),
               if (hasCode) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: () => _showCodePreviewModal(context, text, codeBlocks),
-                  icon: const Icon(CupertinoIcons.eye_fill, size: 16),
-                  label: const Text('Передперегляд'),
+                  icon: const Icon(CupertinoIcons.eye_fill, size: 15),
+                  label: Text(
+                    switch (ref.watch(appLanguageProvider)) {
+                      'uk' => 'Прев’ю',
+                      'sk' => 'Náhľad',
+                      _ => 'Preview',
+                    },
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
                 ),
               ],
               const SizedBox(width: 8),
               IconButton(
-                tooltip: 'Поділитись',
+                tooltip: 'Share',
                 onPressed: () => CanvasExporter.shareContent(text: text),
-                icon: const Icon(CupertinoIcons.share),
+                icon: const Icon(CupertinoIcons.share, size: 19),
               ),
             ],
           ),
@@ -958,116 +1019,106 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // iOS 26 Floating Tabs Bottom Bar
+  // Docked Solid Bottom Tab Switcher (Chat / Canvas / Interactive Apps)
   // ---------------------------------------------------------------------------
   Widget _buildIos26BottomBar() {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final gradientEnabled = ref.watch(gradientThemeEnabledProvider);
+    final barBg = isDark ? const Color(0xFF09090B) : Colors.white;
     final lang = ref.watch(appLanguageProvider);
-    final t = (String key) => AppStrings.of(key, lang);
+    String tr(String uk, String en, String sk) => switch (lang) {
+          'uk' => uk,
+          'sk' => sk,
+          _ => en,
+        };
 
     final tabs = [
       (
         tab: WorkTab.chat,
-        label: t('work_tab_chat'),
-        icon: CupertinoIcons.chat_bubble_2,
-        activeIcon: CupertinoIcons.chat_bubble_2_fill,
+        label: tr('Чат', 'Chat', 'Čet'),
+        svg: OaIcons.spark,
       ),
       (
         tab: WorkTab.canvas,
-        label: t('work_tab_canvas'),
-        icon: CupertinoIcons.doc_text,
-        activeIcon: CupertinoIcons.doc_richtext,
+        label: tr('Полотно', 'Canvas', 'Plátno'),
+        svg: OaIcons.canvas,
       ),
       (
         tab: WorkTab.history,
-        label: t('work_tab_apps'),
-        icon: CupertinoIcons.square_grid_2x2,
-        activeIcon: CupertinoIcons.square_grid_2x2_fill,
+        label: tr('Інтерактивні', 'Interactive Apps', 'Interaktívne'),
+        svg: OaIcons.interactiveApps,
       ),
     ];
 
-    final highContrastInverted = isDark || gradientEnabled;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              height: 54,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.78)
-                    : scheme.surface.withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.5),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.1),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+    return Container(
+      decoration: BoxDecoration(
+        color: barBg,
+        border: Border(
+          top: BorderSide(
+            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.08),
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
               ),
-              child: Row(
-                children: tabs.map((item) {
-                  final active = activeTab == item.tab;
-                  final activeBg = highContrastInverted
-                      ? (isDark ? scheme.onSurface : scheme.onSurface)
-                      : scheme.primary;
-                  final activeFg = highContrastInverted
-                      ? scheme.surface
-                      : scheme.onPrimary;
-                  return Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => setState(() => activeTab = item.tab),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        decoration: BoxDecoration(
-                          color: active ? activeBg : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Center(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                active ? item.activeIcon : item.icon,
-                                size: 18,
-                                color: active ? activeFg : scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  item.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: active ? activeFg : scheme.onSurfaceVariant,
-                                  ),
+            ),
+            child: Row(
+              children: tabs.map((item) {
+                final active = activeTab == item.tab;
+                final activeBg = isDark ? Colors.white : const Color(0xFF18181B);
+                final activeFg = isDark ? Colors.black : Colors.white;
+                return Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => setState(() => activeTab = item.tab),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: active ? activeBg : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            OaIcons.icon(
+                              item.svg,
+                              size: 16,
+                              color: active ? activeFg : scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: active ? activeFg : scheme.onSurfaceVariant,
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  );
-                }).toList(growable: false),
-              ),
+                  ),
+                );
+              }).toList(growable: false),
             ),
           ),
         ),

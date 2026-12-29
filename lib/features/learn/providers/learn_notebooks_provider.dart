@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/services/firestore_sync_service.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../domain/learn_notebook.dart';
 
@@ -140,6 +141,7 @@ class LearnNotebooksNotifier extends AsyncNotifier<LearnNotebooksState> {
       activeNotebookId: newNotebook.id,
     ));
     await _save(updatedNotebooks, current.collections);
+    ref.read(firestoreSyncServiceProvider).scheduleUpsertNotebook(newNotebook);
     return newNotebook;
   }
 
@@ -153,21 +155,27 @@ class LearnNotebooksNotifier extends AsyncNotifier<LearnNotebooksState> {
     final current = state.value;
     if (current == null) return;
 
+    LearnNotebook? changed;
     final updated = current.notebooks.map((n) {
       if (n.id == id) {
-        return n.copyWith(
+        final next = n.copyWith(
           title: title,
           emoji: emoji,
           collectionId: collectionId,
           clearCollection: clearCollection,
           updatedAt: DateTime.now(),
         );
+        changed = next;
+        return next;
       }
       return n;
     }).toList();
 
     state = AsyncData(current.copyWith(notebooks: updated));
     await _save(updated, current.collections);
+    if (changed != null) {
+      ref.read(firestoreSyncServiceProvider).scheduleUpsertNotebook(changed!);
+    }
   }
 
   Future<void> deleteNotebook(String id) async {
@@ -183,6 +191,7 @@ class LearnNotebooksNotifier extends AsyncNotifier<LearnNotebooksState> {
       clearActiveNotebook: current.activeNotebookId == id,
     ));
     await _save(updated, current.collections);
+    ref.read(firestoreSyncServiceProvider).deleteNotebook(id);
   }
 
   void selectNotebook(String? id) {
@@ -242,18 +251,24 @@ class LearnNotebooksNotifier extends AsyncNotifier<LearnNotebooksState> {
       createdAt: DateTime.now(),
     );
 
+    LearnNotebook? changed;
     final updatedNotebooks = current.notebooks.map((n) {
       if (n.id == notebookId) {
-        return n.copyWith(
+        final next = n.copyWith(
           resources: [...n.resources, newRes],
           updatedAt: DateTime.now(),
         );
+        changed = next;
+        return next;
       }
       return n;
     }).toList();
 
     state = AsyncData(current.copyWith(notebooks: updatedNotebooks));
     await _save(updatedNotebooks, current.collections);
+    if (changed != null) {
+      ref.read(firestoreSyncServiceProvider).scheduleUpsertNotebook(changed!);
+    }
   }
 
   Future<void> removeResourceFromNotebook({
@@ -263,18 +278,83 @@ class LearnNotebooksNotifier extends AsyncNotifier<LearnNotebooksState> {
     final current = state.value;
     if (current == null) return;
 
+    LearnNotebook? changed;
     final updatedNotebooks = current.notebooks.map((n) {
       if (n.id == notebookId) {
-        return n.copyWith(
+        final next = n.copyWith(
           resources: n.resources.where((r) => r.id != resourceId).toList(),
           updatedAt: DateTime.now(),
         );
+        changed = next;
+        return next;
       }
       return n;
     }).toList();
 
     state = AsyncData(current.copyWith(notebooks: updatedNotebooks));
     await _save(updatedNotebooks, current.collections);
+    if (changed != null) {
+      ref.read(firestoreSyncServiceProvider).scheduleUpsertNotebook(changed!);
+    }
+  }
+
+  Future<List<LearnNotebook>> applyRemoteNotebooks(
+    List<LearnNotebook> remoteNotebooks, {
+    Set<String> removedIds = const <String>{},
+    bool pushLocalMissing = false,
+  }) async {
+    final current = state.value ?? const LearnNotebooksState();
+    final byId = <String, LearnNotebook>{
+      for (final nb in current.notebooks) nb.id: nb,
+    };
+
+    for (final removed in removedIds) {
+      byId.remove(removed);
+    }
+
+    final remoteIds = <String>{};
+    for (final remote in remoteNotebooks) {
+      if (remote.id.isEmpty) continue;
+      remoteIds.add(remote.id);
+      final local = byId[remote.id];
+      if (local == null ||
+          remote.updatedAt.millisecondsSinceEpoch >=
+              local.updatedAt.millisecondsSinceEpoch) {
+        byId[remote.id] = remote;
+      }
+    }
+
+    final toPush = <LearnNotebook>[];
+    if (pushLocalMissing) {
+      for (final local in current.notebooks) {
+        if (!remoteIds.contains(local.id)) {
+          toPush.add(local);
+        } else {
+          final remoteMatch = remoteNotebooks
+              .where((r) => r.id == local.id)
+              .firstOrNull;
+          if (remoteMatch != null &&
+              local.updatedAt.millisecondsSinceEpoch >
+                  remoteMatch.updatedAt.millisecondsSinceEpoch) {
+            toPush.add(local);
+          }
+        }
+      }
+    }
+
+    final merged = byId.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final nextActiveId = merged.any((n) => n.id == current.activeNotebookId)
+        ? current.activeNotebookId
+        : null;
+
+    state = AsyncData(current.copyWith(
+      notebooks: merged,
+      activeNotebookId: nextActiveId,
+      clearActiveNotebook: nextActiveId == null,
+    ));
+    await _save(merged, current.collections);
+    return toPush;
   }
 }
 

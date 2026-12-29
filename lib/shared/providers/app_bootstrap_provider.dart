@@ -1,10 +1,13 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/connectors/mcp_connector_health.dart';
 import '../../core/connectors/mcp_connectors.dart';
+import '../../core/constants/api_defaults.dart';
 import '../../core/enums/chat_session_mode.dart';
 import '../../core/constants/web_storage_keys.dart';
 import '../../core/interfaces/app_storage.dart';
@@ -13,6 +16,7 @@ import '../../core/interfaces/assistant_integration_service.dart';
 import '../../core/interfaces/health_connect_repository.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../core/models/oauth_profile.dart';
+import '../../core/models/thinking_budget.dart';
 import '../../core/network/mcp_connector_client.dart';
 import '../../core/network/retrying_http_client.dart';
 import '../../core/network/unified_ai_provider_client.dart';
@@ -20,6 +24,7 @@ import '../../core/parity/parity_manifest_loader.dart';
 import '../../core/parity/ui_logic_matrix.dart';
 import '../../core/parity/web_parity_manifest.dart';
 import '../../core/routing/mode_router.dart';
+import '../../core/services/firestore_sync_service.dart';
 import '../../core/platform/local_assistant_integration_service.dart';
 import '../../core/platform/local_health_connect_repository.dart';
 import '../../core/storage/local_app_storage.dart';
@@ -95,19 +100,74 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   final currentUser = await ref.read(authRepositoryProvider).getCurrentUser();
   ref.read(authUserProvider.notifier).state = currentUser;
 
+  const legacyOpenRouterKeys = <String>{
+    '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',
+    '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',
+  };
   final defaults = ApiSettings.fromManifest(manifest);
+  final defaultKeys = Map<String, String>.from(defaults.keys)
+    ..['openrouter'] = ApiDefaults.keys['openrouter'] ?? ''
+    ..['gemini'] = ApiDefaults.keys['gemini'] ?? '';
+  final defaultEndpoints = Map<String, String>.from(defaults.endpoints)
+    ..['geminiStreamGenerateContent'] =
+        ApiDefaults.endpoints['geminiStreamGenerateContent'] ?? '';
+
   final existingKeys = await storage.getString('oa_api_keys_v1');
   if (existingKeys == null || existingKeys.isEmpty) {
-    await storage.setString('oa_api_keys_v1', jsonEncode(defaults.keys));
+    await storage.setString('oa_api_keys_v1', jsonEncode(defaultKeys));
+  } else {
+    try {
+      final decoded = jsonDecode(existingKeys);
+      if (decoded is Map) {
+        final migrated = decoded.map((k, v) => MapEntry(k.toString(), (v ?? '').toString()));
+        var changed = false;
+        final currentOr = (migrated['openrouter'] ?? '').trim();
+        if (currentOr.isEmpty || legacyOpenRouterKeys.contains(currentOr)) {
+          migrated['openrouter'] = defaultKeys['openrouter'] ?? '';
+          changed = true;
+        }
+        final currentGemini = (migrated['gemini'] ?? '').trim();
+        if (currentGemini.isEmpty || currentGemini.startsWith('AIzaSyD2p4kc')) {
+          migrated['gemini'] = defaultKeys['gemini'] ?? '';
+          changed = true;
+        }
+        if (changed) {
+          await storage.setString('oa_api_keys_v1', jsonEncode(migrated));
+        }
+      }
+    } catch (_) {
+      await storage.setString('oa_api_keys_v1', jsonEncode(defaultKeys));
+    }
   }
 
   final existingEndpoints = await storage.getString('oa_api_endpoints_v1');
   if (existingEndpoints == null || existingEndpoints.isEmpty) {
     await storage.setString(
       'oa_api_endpoints_v1',
-      jsonEncode(defaults.endpoints),
+      jsonEncode(defaultEndpoints),
     );
+  } else {
+    try {
+      final decoded = jsonDecode(existingEndpoints);
+      if (decoded is Map) {
+        final migrated = decoded.map((k, v) => MapEntry(k.toString(), (v ?? '').toString()));
+        if ((migrated['geminiStreamGenerateContent'] ?? '').trim().isEmpty) {
+          migrated['geminiStreamGenerateContent'] =
+              defaultEndpoints['geminiStreamGenerateContent'] ?? '';
+          await storage.setString('oa_api_endpoints_v1', jsonEncode(migrated));
+        }
+      }
+    } catch (_) {
+      await storage.setString(
+        'oa_api_endpoints_v1',
+        jsonEncode(defaultEndpoints),
+      );
+    }
   }
+
+  final savedThinkingLevel =
+      await storage.getString(CloudFirestoreSyncService.thinkingLevelStorageKey);
+  ThinkingBudget.setFromString(savedThinkingLevel);
 
   final parityStorage = ref.read(parityStorageProvider);
   ref.read(selectedModelProvider.notifier).state = await parityStorage
@@ -200,6 +260,27 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
       ref.read(accentColorProvider.notifier).state = parsed;
     }
   }
+
+  // Start Cloud Firestore real-time sync when signed into Firebase Auth.
+  if (currentUser != null && Firebase.apps.isNotEmpty) {
+    try {
+      final fbUid = FirebaseAuth.instance.currentUser?.uid;
+      if (fbUid != null && fbUid.isNotEmpty) {
+        if (currentUser.id != fbUid) {
+          ref.read(authUserProvider.notifier).state = OAuthProfile(
+            id: fbUid,
+            email: currentUser.email,
+            displayName: currentUser.displayName,
+            photoUrl: currentUser.photoUrl,
+            accessTokenMeta: currentUser.accessTokenMeta,
+          );
+        }
+        await ref.read(firestoreSyncServiceProvider).startForUser(fbUid);
+      }
+    } catch (_) {
+      // Offline / unauthenticated fallback stays purely local.
+    }
+  }
 });
 
 class ThemeModeController extends Notifier<ThemeMode> {
@@ -220,6 +301,7 @@ class ThemeModeController extends Notifier<ThemeMode> {
     };
     await storage.setString(WebStorageKeys.theme, value);
     await storage.setBool(WebStorageKeys.darkTheme, mode == ThemeMode.dark);
+    ref.read(firestoreSyncServiceProvider).scheduleSyncSettings();
   }
 
   Future<void> toggle() async {
@@ -257,10 +339,13 @@ class ApiSettingsController extends AsyncNotifier<ApiSettings> {
     final rawKeys = await storage.getString('oa_api_keys_v1');
     final rawEndpoints = await storage.getString('oa_api_endpoints_v1');
 
-    Map<String, String> keys = Map<String, String>.from(defaults.keys);
+    Map<String, String> keys = Map<String, String>.from(defaults.keys)
+      ..['openrouter'] = ApiDefaults.keys['openrouter'] ?? ''
+      ..['gemini'] = ApiDefaults.keys['gemini'] ?? '';
     Map<String, String> endpoints = Map<String, String>.from(
       defaults.endpoints,
-    );
+    )..['geminiStreamGenerateContent'] =
+        ApiDefaults.endpoints['geminiStreamGenerateContent'] ?? '';
 
     if (rawKeys != null && rawKeys.isNotEmpty) {
       final decoded = jsonDecode(rawKeys);
@@ -270,6 +355,18 @@ class ApiSettingsController extends AsyncNotifier<ApiSettings> {
           ...decoded.map((k, v) => MapEntry(k, (v ?? '').toString())),
         };
       }
+    }
+    const legacyOr = <String>{
+      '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',
+      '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',
+    };
+    if ((keys['openrouter'] ?? '').trim().isEmpty ||
+        legacyOr.contains((keys['openrouter'] ?? '').trim())) {
+      keys['openrouter'] = ApiDefaults.keys['openrouter'] ?? '';
+    }
+    if ((keys['gemini'] ?? '').trim().isEmpty ||
+        (keys['gemini'] ?? '').trim().startsWith('AIzaSyD2p4kc')) {
+      keys['gemini'] = ApiDefaults.keys['gemini'] ?? '';
     }
 
     if (rawEndpoints != null && rawEndpoints.isNotEmpty) {
@@ -395,6 +492,7 @@ Future<void> persistAccent(WidgetRef ref) async {
   final storage = ref.read(appStorageProvider);
   final value = ref.read(accentColorProvider).toRadixString(16);
   await storage.setString(WebStorageKeys.accentColor, value);
+  ref.read(firestoreSyncServiceProvider).scheduleSyncSettings();
 }
 
 Future<void> setGradientTheme(
@@ -409,11 +507,23 @@ Future<void> setGradientTheme(
     ref.read(gradientThemePresetProvider.notifier).state = preset;
     await storage.setString(WebStorageKeys.gradientThemePreset, preset);
   }
+  ref.read(firestoreSyncServiceProvider).scheduleSyncSettings();
 }
 
 Future<void> refreshAuthUser(WidgetRef ref) async {
   final current = await ref.read(authRepositoryProvider).getCurrentUser();
   ref.read(authUserProvider.notifier).state = current;
+  final sync = ref.read(firestoreSyncServiceProvider);
+  if (current != null && Firebase.apps.isNotEmpty) {
+    try {
+      final fbUid = FirebaseAuth.instance.currentUser?.uid ?? current.id;
+      await sync.startForUser(fbUid);
+      return;
+    } catch (_) {
+      // Ignore if Firebase Auth is unavailable.
+    }
+  }
+  await sync.stop();
 }
 
 Future<void> setAppLanguage(WidgetRef ref, String language) async {
@@ -424,6 +534,7 @@ Future<void> setAppLanguage(WidgetRef ref, String language) async {
   await storage.setBool(WebStorageKeys.languageSelected, true);
   await storage.setBool(WebStorageKeys.onboardingCompleted, true);
   await storage.setBool(WebStorageKeys.onboardingSeen, true);
+  ref.read(firestoreSyncServiceProvider).scheduleSyncSettings();
 }
 
 Future<void> setAutoTaskRoutingEnabled(WidgetRef ref, bool enabled) async {
@@ -431,6 +542,7 @@ Future<void> setAutoTaskRoutingEnabled(WidgetRef ref, bool enabled) async {
   await ref
       .read(appStorageProvider)
       .setBool(WebStorageKeys.oaAutoTaskRoutingEnabled, enabled);
+  ref.read(firestoreSyncServiceProvider).scheduleSyncSettings();
 }
 
 Future<void> setSidebarPanelMode(WidgetRef ref, String mode) async {
@@ -439,6 +551,7 @@ Future<void> setSidebarPanelMode(WidgetRef ref, String mode) async {
   await ref
       .read(appStorageProvider)
       .setString(WebStorageKeys.sidebarPanelMode, normalized);
+  ref.read(firestoreSyncServiceProvider).scheduleSyncSettings();
 }
 
 Future<Map<String, String>> readMcpConnectorTokens(WidgetRef ref) async {
@@ -493,6 +606,9 @@ Future<void> setMcpConnectorToken(
   await ref
       .read(appStorageProvider)
       .setString(WebStorageKeys.oaMcpConnectorTokensV1, jsonEncode(next));
+  ref.read(firestoreSyncServiceProvider).scheduleSyncMcp(
+    patch: {'connectorTokens': next},
+  );
 }
 
 Future<String?> readMcpConnectorToken(WidgetRef ref, String connectorId) async {
@@ -573,6 +689,9 @@ Future<void> setMcpConnectorHealth(
   await ref
       .read(appStorageProvider)
       .setString(WebStorageKeys.oaMcpConnectorHealthV1, jsonEncode(encoded));
+  ref.read(firestoreSyncServiceProvider).scheduleSyncMcp(
+    patch: {'connectorHealth': encoded},
+  );
 }
 
 Future<void> clearMcpConnectorHealth(WidgetRef ref, String connectorId) async {
@@ -590,6 +709,9 @@ Future<void> clearMcpConnectorHealth(WidgetRef ref, String connectorId) async {
   await ref
       .read(appStorageProvider)
       .setString(WebStorageKeys.oaMcpConnectorHealthV1, jsonEncode(encoded));
+  ref.read(firestoreSyncServiceProvider).scheduleSyncMcp(
+    patch: {'connectorHealth': encoded},
+  );
 }
 
 Future<void> setActiveMcpConnector(WidgetRef ref, String? connectorId) async {
@@ -598,9 +720,15 @@ Future<void> setActiveMcpConnector(WidgetRef ref, String? connectorId) async {
   final storage = ref.read(appStorageProvider);
   if (resolved == null) {
     await storage.remove(WebStorageKeys.oaMcpActiveConnectorId);
+    ref.read(firestoreSyncServiceProvider).scheduleSyncMcp(
+      patch: {'activeConnectorId': ''},
+    );
     return;
   }
   await storage.setString(WebStorageKeys.oaMcpActiveConnectorId, resolved.id);
+  ref.read(firestoreSyncServiceProvider).scheduleSyncMcp(
+    patch: {'activeConnectorId': resolved.id},
+  );
 }
 
 int _powerOrder(String a, String b) {

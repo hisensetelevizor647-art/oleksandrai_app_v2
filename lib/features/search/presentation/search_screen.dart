@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../core/enums/app_mode.dart';
 import '../../../core/models/ai_model_profile.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/model_picker_sheet.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -312,67 +315,157 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final safeEngine = engines.containsKey(currentEngine)
         ? currentEngine
         : 'google';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: queryController,
-                  decoration: const InputDecoration(
-                    hintText: 'URL or search query...',
-                  ),
-                  onSubmitted: (_) => _searchOrOpen(),
+    return ColoredBox(
+      color: pageBg,
+      child: Column(
+        children: [
+          Container(
+            color: pageBg,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    OaIcons.icon(
+                      OaIcons.deepResearch,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                    const SizedBox(width: 7),
+                    const Text(
+                      'Deep Research',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () {
+                        ModelPickerSheet.show(
+                          context,
+                          selectedId: ref.read(selectedModelProvider),
+                          profiles: ref.read(modelProfilesProvider),
+                          language: ref.read(appLanguageProvider),
+                          mode: AppMode.search,
+                          onSelected: (picked) async {
+                            if (picked.trim().isEmpty) return;
+                            ref.read(selectedModelProvider.notifier).state = picked;
+                            await ref.read(parityStorageProvider).setAiMode(picked);
+                          },
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              safeModelDisplayName(
+                                AiModelProfile.byId(
+                                  ref.watch(selectedModelProvider),
+                                  profiles: ref.watch(modelProfilesProvider),
+                                ),
+                              ),
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(width: 2),
+                            OaIcons.icon(
+                              OaIcons.chevronDown,
+                              size: 11,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    DropdownButton<String>(
+                      value: safeEngine,
+                      underline: const SizedBox.shrink(),
+                      isDense: true,
+                      items: engines.keys
+                          .map(
+                            (engine) => DropdownMenuItem(
+                              value: engine,
+                              child: Text(engine, style: const TextStyle(fontSize: 13)),
+                            ),
+                          )
+                          .toList(growable: false),
+                      onChanged: (value) {
+                        if (value == null) {
+                          return;
+                        }
+                        setState(() => currentEngine = value);
+                        ref.read(selectedSearchEngineProvider.notifier).state = value;
+                        ref.read(parityStorageProvider).setSearchEngine(value);
+                        queryController.clear();
+                        final home = engineHome[value] ?? 'https://www.google.com';
+                        webController.loadRequest(Uri.parse(home));
+                      },
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              DropdownButton<String>(
-                value: safeEngine,
-                items: engines.keys
-                    .map(
-                      (engine) =>
-                          DropdownMenuItem(value: engine, child: Text(engine)),
-                    )
-                    .toList(growable: false),
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() => currentEngine = value);
-                  ref.read(selectedSearchEngineProvider.notifier).state = value;
-                  ref.read(parityStorageProvider).setSearchEngine(value);
-                  queryController.clear();
-                  final home = engineHome[value] ?? 'https://www.google.com';
-                  webController.loadRequest(Uri.parse(home));
-                },
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _searchOrOpen,
-                tooltip: 'Open',
-                icon: const Icon(Icons.search_rounded),
-              ),
-              const SizedBox(width: 6),
-              IconButton.filledTonal(
-                onPressed: summarizing ? null : _summarizeCurrentPage,
-                tooltip: 'AI summarize page',
-                icon: summarizing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.auto_awesome_rounded),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: queryController,
+                        style: const TextStyle(fontSize: 16),
+                        decoration: InputDecoration(
+                          hintText: 'URL or search query...',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          filled: true,
+                          fillColor: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+                          ),
+                        ),
+                        onSubmitted: (_) => _searchOrOpen(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _searchOrOpen,
+                      tooltip: 'Open',
+                      icon: const Icon(Icons.search_rounded),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filledTonal(
+                      onPressed: summarizing ? null : _summarizeCurrentPage,
+                      tooltip: 'AI summarize page',
+                      icon: summarizing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.auto_awesome_rounded),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        if (loadingPage) const LinearProgressIndicator(minHeight: 2),
-        Expanded(child: WebViewWidget(controller: webController)),
-      ],
+          if (loadingPage) const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: WebViewWidget(controller: webController),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

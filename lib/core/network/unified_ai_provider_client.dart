@@ -49,14 +49,24 @@ class UnifiedAiProviderClient implements AiProviderClient {
       var emittedChunk = false;
       try {
         if (route.provider == RouteProvider.gemini) {
+          final isHeliumStream = route.model == 'gemini-helium';
           final response = await _sendGemini(
-            prompt: mergedPrompt,
+            prompt: isHeliumStream ? prompt : mergedPrompt,
+            history: history,
+            imageBase64: imageBase64,
             modelName: route.model,
             systemPrompt: effectiveSystemPrompt,
             thinkingLevel: route.reasoningEffort,
             cancelToken: cancelToken,
+            onChunk: onChunk == null
+                ? null
+                : (chunk) {
+                    emittedChunk = true;
+                    onChunk(chunk);
+                  },
           );
-          if (onChunk != null && response.isNotEmpty) {
+          if (!isHeliumStream && onChunk != null && response.isNotEmpty) {
+            emittedChunk = true;
             onChunk(response);
           }
           return response;
@@ -98,7 +108,9 @@ class UnifiedAiProviderClient implements AiProviderClient {
       }
     }
 
-    throw Exception('Chat request failed across providers: $lastError');
+    throw Exception(
+      'Chat request failed across providers: ${_sanitizeErrorMessage(lastError)}',
+    );
   }
 
   @override
@@ -322,6 +334,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
       'https://generativelanguage.googleapis.com/v1beta/models',
     );
     const visionModels = <String>[
+      'gemini-helium',
       'gemini-2.5-flash',
       'gemini-2.0-flash',
       'gemini-2.5-pro',
@@ -330,7 +343,17 @@ class UnifiedAiProviderClient implements AiProviderClient {
     Object? lastError;
     for (final model in visionModels) {
       try {
+        final isHelium = model == 'gemini-helium';
         final endpoint = '$base/$model:generateContent?key=$key';
+        final generationConfig = isHelium
+            ? <String, dynamic>{
+                'thinkingConfig': {'thinkingLevel': 'MINIMAL'},
+              }
+            : <String, dynamic>{
+                'temperature': 0.2,
+                'maxOutputTokens': 8192,
+                'thinking_config': {'thinking_budget': 0},
+              };
         final response = await httpClient.postJson(
           endpoint,
           headers: const {},
@@ -338,34 +361,27 @@ class UnifiedAiProviderClient implements AiProviderClient {
             'contents': [
               {'parts': parts},
             ],
-            'generationConfig': {
-              'temperature': 0.2,
-              'maxOutputTokens': 8192,
-              'thinking_config': {'thinking_budget': 0},
-            },
+            'generationConfig': generationConfig,
           },
         );
         final status = response.statusCode ?? 500;
         if (status >= 200 && status < 300) {
           final decoded = _map(response.data);
-          final candidates = decoded['candidates'];
-          if (candidates is List && candidates.isNotEmpty) {
-            final content = (candidates.first as Map?)?['content'];
-            final outParts = (content as Map?)?['parts'];
-            if (outParts is List && outParts.isNotEmpty) {
-              final textOut = (outParts.first as Map?)?['text']?.toString().trim();
-              if (textOut != null && textOut.isNotEmpty) {
-                return textOut;
-              }
-            }
+          final textOut = _extractGeminiNonThoughtText(decoded).trim();
+          if (textOut.isNotEmpty) {
+            return textOut;
           }
         }
-        lastError = Exception('Vision status $status');
+        lastError = Exception(
+          '${isHelium ? "4.0 ultra" : "Vision"} status $status',
+        );
       } catch (e) {
         lastError = e;
       }
     }
-    throw Exception('Multimodal translate failed: $lastError');
+    throw Exception(
+      'Multimodal translate failed: ${_sanitizeErrorMessage(lastError)}',
+    );
   }
 
   @override
@@ -463,9 +479,12 @@ class UnifiedAiProviderClient implements AiProviderClient {
   Future<String> _sendGemini({
     required String prompt,
     required String modelName,
+    List<Map<String, String>> history = const [],
+    String? imageBase64,
     String? systemPrompt,
     String? thinkingLevel,
     CancelToken? cancelToken,
+    void Function(String chunk)? onChunk,
   }) async {
     final key = getApiKey('gemini');
     if (key.isEmpty) {
@@ -476,6 +495,21 @@ class UnifiedAiProviderClient implements AiProviderClient {
       'geminiBase',
       'https://generativelanguage.googleapis.com/v1beta/models',
     );
+
+    if (modelName == 'gemini-helium') {
+      return _sendGeminiHeliumStream(
+        key: key,
+        base: base,
+        prompt: prompt,
+        history: history,
+        imageBase64: imageBase64,
+        systemPrompt: systemPrompt,
+        thinkingLevel: thinkingLevel,
+        cancelToken: cancelToken,
+        onChunk: onChunk,
+      );
+    }
+
     var endpoint = getEndpoint('geminiGenerateContent');
     if (endpoint.isEmpty) {
       endpoint = '$base/$modelName:generateContent?key=$key';
@@ -586,36 +620,250 @@ class UnifiedAiProviderClient implements AiProviderClient {
       if ((response.statusCode ?? 500) < 200 ||
           (response.statusCode ?? 500) >= 300) {
         throw Exception(
-          'Gemini failed (${response.statusCode}): ${_stringData(response.data)}',
+          'Gemini failed (${response.statusCode}): ${_sanitizeErrorMessage(_stringData(response.data))}',
         );
       }
     }
 
     final decoded = _map(response.data);
-    final candidates = decoded['candidates'];
-    if (candidates is List && candidates.isNotEmpty) {
-      final first = candidates.first;
-      if (first is Map<String, dynamic>) {
-        final content = first['content'];
-        if (content is Map<String, dynamic>) {
-          final parts = content['parts'];
-          if (parts is List && parts.isNotEmpty) {
-            final part = parts.first;
-            if (part is Map<String, dynamic>) {
-              final rawText = (part['text'] ?? '').toString();
-              if (isAgentModel) {
-                return rawText
-                    .replaceAll(RegExp(r'\b[Яя]\s+(?:вважаю|думаю|зробив|проаналізував|написав|підготував|можу)\s+'), '')
-                    .replaceAll(RegExp(r'^(?:Я|I)\s+'), '');
-              }
-              return rawText;
-            }
-          }
-        }
+    final rawText = _extractGeminiNonThoughtText(decoded);
+    if (rawText.isNotEmpty) {
+      if (isAgentModel) {
+        return rawText
+            .replaceAll(RegExp(r'\b[Яя]\s+(?:вважаю|думаю|зробив|проаналізував|написав|підготував|можу)\s+'), '')
+            .replaceAll(RegExp(r'^(?:Я|I)\s+'), '');
       }
+      return rawText;
     }
 
     return 'No response from model.';
+  }
+
+  Future<String> _sendGeminiHeliumStream({
+    required String key,
+    required String base,
+    required String prompt,
+    required List<Map<String, String>> history,
+    String? imageBase64,
+    String? systemPrompt,
+    String? thinkingLevel,
+    CancelToken? cancelToken,
+    void Function(String chunk)? onChunk,
+  }) async {
+    var endpoint = getEndpoint('geminiStreamGenerateContent');
+    if (endpoint.isEmpty) {
+      endpoint = '$base/gemini-helium:streamGenerateContent?alt=sse&key=$key';
+    } else {
+      endpoint = endpoint
+          .replaceAll('{model}', 'gemini-helium')
+          .replaceAll('{key}', key);
+    }
+
+    final resolvedLevel = _resolveUltraThinkingApiLevel(thinkingLevel);
+    final contents = _buildGeminiContents(
+      history: history,
+      prompt: prompt,
+      imageBase64: imageBase64,
+    );
+
+    final body = <String, dynamic>{
+      if (systemPrompt != null && systemPrompt.isNotEmpty)
+        'systemInstruction': {
+          'parts': [
+            {'text': systemPrompt},
+          ],
+        },
+      'contents': contents,
+      'generationConfig': {
+        'thinkingConfig': {
+          'thinkingLevel': resolvedLevel,
+        },
+      },
+    };
+
+    final streamResponse = await httpClient.postJsonStream(
+      endpoint,
+      headers: const {'Accept': 'text/event-stream'},
+      body: body,
+      cancelToken: cancelToken,
+    );
+
+    final status = streamResponse.statusCode ?? 500;
+    if (status < 200 || status >= 300) {
+      throw Exception('4.0 ultra request failed ($status)');
+    }
+
+    final bodyStream = streamResponse.data;
+    if (bodyStream == null) {
+      throw Exception('4.0 ultra returned empty stream');
+    }
+
+    final buffered = StringBuffer();
+    var lineBuffer = '';
+
+    void processSseLine(String rawLine) {
+      final line = rawLine.trim();
+      if (!line.startsWith('data:')) {
+        return;
+      }
+      final payload = line.substring(5).trim();
+      if (payload.isEmpty || payload == '[DONE]') {
+        return;
+      }
+      try {
+        final decoded = jsonDecode(payload);
+        if (decoded is! Map) {
+          return;
+        }
+        final piece = _extractGeminiNonThoughtText(
+          decoded.map((k, v) => MapEntry(k.toString(), v)),
+        );
+        if (piece.isNotEmpty) {
+          buffered.write(piece);
+          onChunk?.call(piece);
+        }
+      } catch (_) {
+        // Ignore malformed/partial SSE event payloads.
+      }
+    }
+
+    await for (final chunk in bodyStream.stream) {
+      lineBuffer += utf8.decode(chunk, allowMalformed: true);
+      final lines = lineBuffer.split('\n');
+      lineBuffer = lines.removeLast();
+      for (final raw in lines) {
+        processSseLine(raw);
+      }
+    }
+    if (lineBuffer.trim().isNotEmpty) {
+      processSseLine(lineBuffer);
+    }
+
+    final result = buffered.toString();
+    if (result.trim().isEmpty) {
+      throw Exception('4.0 ultra returned empty response');
+    }
+    return result;
+  }
+
+  String _resolveUltraThinkingApiLevel(String? raw) {
+    final cleaned = (raw ?? '').trim().toLowerCase();
+    const explicitLevels = <String>{
+      'minimal',
+      'min',
+      'off',
+      'none',
+      'low',
+      'medium',
+      'med',
+      'default',
+      'high',
+      'xhigh',
+      'super',
+      'max',
+    };
+    if (explicitLevels.contains(cleaned)) {
+      return ThinkingBudget.normalize(cleaned).toUpperCase();
+    }
+    return ThinkingBudget.apiValue;
+  }
+
+  List<Map<String, dynamic>> _buildGeminiContents({
+    required List<Map<String, String>> history,
+    required String prompt,
+    String? imageBase64,
+  }) {
+    final contents = <Map<String, dynamic>>[];
+    for (final entry in history) {
+      final rawRole = (entry['role'] ?? '').trim().toLowerCase();
+      final text = (entry['content'] ?? '').trim();
+      if (text.isEmpty || rawRole == 'system') {
+        continue;
+      }
+      final role = (rawRole == 'assistant' || rawRole == 'model')
+          ? 'model'
+          : 'user';
+      contents.add({
+        'role': role,
+        'parts': [
+          {'text': text},
+        ],
+      });
+    }
+
+    final userParts = <Map<String, dynamic>>[
+      {'text': prompt},
+    ];
+    if (imageBase64 != null && imageBase64.trim().isNotEmpty) {
+      final parsed = _parseInlineImage(imageBase64.trim());
+      userParts.add({
+        'inline_data': {
+          'mime_type': parsed.mimeType,
+          'data': parsed.data,
+        },
+      });
+    }
+    contents.add({
+      'role': 'user',
+      'parts': userParts,
+    });
+    return contents;
+  }
+
+  ({String mimeType, String data}) _parseInlineImage(String raw) {
+    final dataUrlMatch =
+        RegExp(r'^data:([^;]+);base64,(.+)$', dotAll: true).firstMatch(raw);
+    if (dataUrlMatch != null) {
+      return (
+        mimeType: (dataUrlMatch.group(1) ?? 'image/jpeg').trim(),
+        data: (dataUrlMatch.group(2) ?? '').replaceAll(RegExp(r'\s+'), ''),
+      );
+    }
+    return (
+      mimeType: 'image/jpeg',
+      data: raw.replaceAll(RegExp(r'\s+'), ''),
+    );
+  }
+
+  String _extractGeminiNonThoughtText(Map<String, dynamic> decoded) {
+    final candidates = decoded['candidates'];
+    if (candidates is! List || candidates.isEmpty) {
+      return '';
+    }
+    final first = candidates.first;
+    if (first is! Map) {
+      return '';
+    }
+    final content = first['content'];
+    if (content is! Map) {
+      return '';
+    }
+    final parts = content['parts'];
+    if (parts is! List || parts.isEmpty) {
+      return '';
+    }
+    final out = StringBuffer();
+    for (final rawPart in parts) {
+      if (rawPart is! Map) {
+        continue;
+      }
+      if (rawPart['thought'] == true) {
+        continue;
+      }
+      final text = rawPart['text'];
+      if (text is String && text.isNotEmpty) {
+        out.write(text);
+      }
+    }
+    return out.toString();
+  }
+
+  static String _sanitizeErrorMessage(Object? error) {
+    final raw = (error ?? 'Unknown error').toString();
+    return raw.replaceAll(
+      RegExp(r'gemini-helium', caseSensitive: false),
+      '4.0 ultra',
+    );
   }
 
   Future<String> _sendOpenAiCompat({

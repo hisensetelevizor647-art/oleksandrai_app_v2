@@ -7,8 +7,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/connectors/mcp_connector_health.dart';
 import '../../../core/connectors/mcp_connectors.dart';
+import '../../../core/services/firestore_sync_service.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 enum _ConnectorStatusFilter {
   all,
@@ -200,6 +202,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     final token = tokenControllers[connector.id]?.text ?? '';
     await setMcpConnectorToken(ref, connectorId: connector.id, token: token);
     await _refreshHealthState();
+    ref.read(firestoreSyncServiceProvider).scheduleSyncMcp();
     if (!mounted) {
       return;
     }
@@ -264,6 +267,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
         message: summary,
       );
       await _refreshHealthState();
+      ref.read(firestoreSyncServiceProvider).scheduleSyncMcp();
 
       if (!mounted) {
         return true;
@@ -335,6 +339,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
     }
 
     await setActiveMcpConnector(ref, connector.id);
+    ref.read(firestoreSyncServiceProvider).scheduleSyncMcp();
     if (!mounted) {
       return;
     }
@@ -448,6 +453,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
 
   Future<void> _deactivate() async {
     await setActiveMcpConnector(ref, null);
+    ref.read(firestoreSyncServiceProvider).scheduleSyncMcp();
     if (!mounted) {
       return;
     }
@@ -489,24 +495,44 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
       mcpConnectorDefinitions,
       (health) => health.state != McpConnectorHealthState.connected,
     );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
 
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return ColoredBox(
+      color: pageBg,
+      child: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            Card(
+              color: isDark ? const Color(0xFF121215) : Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Connector Hub v2',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ),
+                    Row(
+                      children: [
+                        OaIcons.icon(
+                          OaIcons.connectors,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Connectors',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
                     FilledButton.tonalIcon(
                       onPressed: refreshingAll ? null : _refreshAllStatuses,
                       icon: refreshingAll
@@ -527,6 +553,7 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: searchController,
+                  style: const TextStyle(fontSize: 16),
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     labelText: 'Search connectors',
@@ -715,6 +742,8 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
           );
         }),
       ],
+    ),
+      ),
     );
   }
 }
@@ -825,7 +854,7 @@ class _ConnectorCard extends StatelessWidget {
     }
   }
 
-  _statusColor(BuildContext context) {
+  Color _statusColor(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     switch (health.state) {
       case McpConnectorHealthState.connected:
@@ -923,6 +952,7 @@ class _ConnectorCard extends StatelessWidget {
                 obscureText: true,
                 enableSuggestions: false,
                 autocorrect: false,
+                style: const TextStyle(fontSize: 16),
                 decoration: const InputDecoration(
                   labelText: 'Bearer token or OAuth code',
                   hintText: 'Paste connector token after browser auth',

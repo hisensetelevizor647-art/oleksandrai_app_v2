@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/constants/web_storage_keys.dart';
@@ -12,7 +14,7 @@ class LocalOAuthRepository implements AuthRepository {
     required this.storage,
     this.freeLimit = 10,
     this.googleServerClientId =
-        '1034187669203-7ssee2rn0ldvhv1c6q7pmrkckj9evvd6.apps.googleusercontent.com',
+        '1034187669203-2bgr4v95v6ctrigpu6e171ai2rdfh2dv.apps.googleusercontent.com',
     GoogleSignIn? googleSignIn,
   }) : googleSignIn = googleSignIn ?? GoogleSignIn.instance;
 
@@ -57,13 +59,31 @@ class LocalOAuthRepository implements AuthRepository {
       await _ensureGoogleConfigured();
       final account = await googleSignIn.authenticate();
       final authData = account.authentication;
+      String resolvedUid = account.id;
+      bool firebaseSignedIn = false;
+      final idToken = authData.idToken;
+      if (idToken != null && idToken.isNotEmpty && Firebase.apps.isNotEmpty) {
+        try {
+          final credential = GoogleAuthProvider.credential(idToken: idToken);
+          final userCredential =
+              await FirebaseAuth.instance.signInWithCredential(credential);
+          final firebaseUid = userCredential.user?.uid;
+          if (firebaseUid != null && firebaseUid.isNotEmpty) {
+            resolvedUid = firebaseUid;
+            firebaseSignedIn = true;
+          }
+        } catch (_) {
+          // Keep Google account ID fallback if Firebase Auth exchange fails.
+        }
+      }
       final profile = OAuthProfile(
-        id: account.id,
+        id: resolvedUid,
         email: account.email,
         displayName: account.displayName ?? account.email,
         photoUrl: account.photoUrl,
         accessTokenMeta: <String, dynamic>{
-          'hasIdToken': authData.idToken != null,
+          'hasIdToken': idToken != null,
+          'firebaseSignedIn': firebaseSignedIn,
           'signedInAt': DateTime.now().toIso8601String(),
           'authMethod': 'google_oauth2',
         },
@@ -97,6 +117,13 @@ class LocalOAuthRepository implements AuthRepository {
       await googleSignIn.signOut();
     } catch (_) {
       // Local sign-out still proceeds if Google cache cleanup fails.
+    }
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        await FirebaseAuth.instance.signOut();
+      }
+    } catch (_) {
+      // Ignore Firebase sign-out error during local cleanup.
     }
     _current = null;
     await storage.remove(_profileKey);

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/web_storage_keys.dart';
+import '../../../core/services/firestore_sync_service.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 
 class SavedTestsScreen extends ConsumerStatefulWidget {
@@ -15,42 +18,113 @@ class SavedTestsScreen extends ConsumerStatefulWidget {
 
 class _SavedTestsScreenState extends ConsumerState<SavedTestsScreen> {
   static const _testHistoryKey = 'oa_test_history_v1';
+  static const _testFavoritesKey = CloudFirestoreSyncService.favoriteTestsStorageKey;
+  StreamSubscription<Map<String, dynamic>>? _testsSyncSub;
   List<Map<String, dynamic>> savedTests = [];
+  List<Map<String, dynamic>> favoriteTests = [];
+  bool showFavoritesOnly = false;
   bool loading = true;
+
+  String _t(String uk, String en, String sk) {
+    final lang = ref.read(appLanguageProvider);
+    return switch (lang) {
+      'uk' => uk,
+      'sk' => sk,
+      _ => en,
+    };
+  }
+
+  String _entryId(Map<String, dynamic> entry) =>
+      (entry['id'] ?? entry['createdAt'] ?? '').toString();
+
+  bool _isFavorite(Map<String, dynamic> entry) {
+    final id = _entryId(entry);
+    return favoriteTests.any((item) => _entryId(item) == id);
+  }
 
   @override
   void initState() {
     super.initState();
     _loadSavedTests();
+    _testsSyncSub = ref
+        .read(firestoreSyncServiceProvider)
+        .testsSyncStream
+        .listen((_) {
+          if (mounted) {
+            unawaited(_loadSavedTests());
+          }
+        });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_testsSyncSub?.cancel());
+    super.dispose();
   }
 
   Future<void> _loadSavedTests() async {
     setState(() => loading = true);
-    final raw = await ref.read(appStorageProvider).getString(_testHistoryKey);
-    final entries = raw == null || raw.isEmpty
+    final storage = ref.read(appStorageProvider);
+    final raw = await storage.getString(_testHistoryKey);
+    final syncedRaw = await storage.getString(WebStorageKeys.savedTests);
+    final favRaw = await storage.getString(_testFavoritesKey);
+    final effectiveRaw = (syncedRaw != null && syncedRaw.isNotEmpty) ? syncedRaw : raw;
+    final entries = effectiveRaw == null || effectiveRaw.isEmpty
         ? <dynamic>[]
-        : (jsonDecode(raw) as List<dynamic>);
-    
+        : (jsonDecode(effectiveRaw) as List<dynamic>);
+    final favEntries = favRaw == null || favRaw.isEmpty
+        ? <dynamic>[]
+        : (jsonDecode(favRaw) as List<dynamic>);
+
+    if (!mounted) return;
     setState(() {
       savedTests = entries.whereType<Map<String, dynamic>>().toList();
+      favoriteTests = favEntries.whereType<Map<String, dynamic>>().toList();
       loading = false;
     });
   }
 
+  Future<void> _toggleFavorite(Map<String, dynamic> test) async {
+    final id = _entryId(test);
+    final updated = List<Map<String, dynamic>>.from(favoriteTests);
+    final existingIdx = updated.indexWhere((item) => _entryId(item) == id);
+    if (existingIdx >= 0) {
+      updated.removeAt(existingIdx);
+    } else {
+      updated.insert(0, test);
+    }
+    await ref.read(appStorageProvider).setString(_testFavoritesKey, jsonEncode(updated));
+    unawaited(
+      ref.read(firestoreSyncServiceProvider).syncTestsState(
+            favoriteTests: updated,
+          ),
+    );
+    if (!mounted) return;
+    setState(() => favoriteTests = updated);
+  }
+
   Future<void> _deleteTest(int index) async {
+    final list = showFavoritesOnly ? favoriteTests : savedTests;
+    final target = list[index];
+    final targetId = _entryId(target);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Видалити тест?'),
-        content: const Text('Ви впевнені, що хочете видалити цей збережений тест?'),
+        title: Text(_t('Видалити тест?', 'Delete test?', 'Odstrániť test?')),
+        content: Text(_t(
+          'Ви впевнені, що хочете видалити цей збережений тест?',
+          'Are you sure you want to delete this saved test?',
+          'Naozaj chcete odstrániť tento uložený test?',
+        )),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Скасувати'),
+            child: Text(_t('Скасувати', 'Cancel', 'Zrušiť')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Видалити'),
+            child: Text(_t('Видалити', 'Delete', 'Odstrániť')),
           ),
         ],
       ),
@@ -59,15 +133,22 @@ class _SavedTestsScreenState extends ConsumerState<SavedTestsScreen> {
     if (confirmed != true) return;
 
     final storage = ref.read(appStorageProvider);
-    final updated = List<Map<String, dynamic>>.from(savedTests);
-    updated.removeAt(index);
-    
-    await storage.setString(_testHistoryKey, jsonEncode(updated));
+    final updatedSaved = savedTests.where((item) => _entryId(item) != targetId).toList();
+    final updatedFav = favoriteTests.where((item) => _entryId(item) != targetId).toList();
+
+    await storage.setString(_testHistoryKey, jsonEncode(updatedSaved));
+    await storage.setString(_testFavoritesKey, jsonEncode(updatedFav));
+    unawaited(
+      ref.read(firestoreSyncServiceProvider).syncTestsState(
+            savedTests: updatedSaved,
+            favoriteTests: updatedFav,
+          ),
+    );
     await _loadSavedTests();
-    
+
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Тест видалено')),
+      SnackBar(content: Text(_t('Тест видалено', 'Test deleted', 'Test odstránený'))),
     );
   }
 
@@ -82,22 +163,56 @@ class _SavedTestsScreenState extends ConsumerState<SavedTestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final visibleTests = showFavoritesOnly ? favoriteTests : savedTests;
+
     return Scaffold(
+      backgroundColor: pageBg,
       appBar: AppBar(
-        title: const Text('Збережені тести'),
+        backgroundColor: pageBg,
+        surfaceTintColor: Colors.transparent,
+        title: Text(_t('Збережені тести', 'Saved Tests', 'Uložené testy')),
         actions: [
           IconButton(
             onPressed: loading ? null : _loadSavedTests,
             icon: const Icon(CupertinoIcons.refresh),
-            tooltip: 'Оновити',
+            tooltip: _t('Оновити', 'Refresh', 'Obnoviť'),
           ),
         ],
       ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : savedTests.isEmpty
-              ? _buildEmptyState()
-              : _buildTestsList(),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: Text('${_t('Усі', 'All', 'Všetky')} (${savedTests.length})'),
+                    selected: !showFavoritesOnly,
+                    onSelected: (_) => setState(() => showFavoritesOnly = false),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text('${_t('Обране', 'Favorites', 'Obľúbené')} (${favoriteTests.length})'),
+                    selected: showFavoritesOnly,
+                    onSelected: (_) => setState(() => showFavoritesOnly = true),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : visibleTests.isEmpty
+                      ? _buildEmptyState()
+                      : _buildTestsList(visibleTests),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -109,18 +224,25 @@ class _SavedTestsScreenState extends ConsumerState<SavedTestsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              CupertinoIcons.bookmark,
+              showFavoritesOnly ? CupertinoIcons.star : CupertinoIcons.bookmark,
               size: 64,
               color: Theme.of(context).colorScheme.outline,
             ),
             const SizedBox(height: 16),
             Text(
-              'Немає збережених тестів',
+              showFavoritesOnly
+                  ? _t('Немає обраних тестів', 'No favorite tests', 'Žiadne obľúbené testy')
+                  : _t('Немає збережених тестів', 'No saved tests', 'Žiadne uložené testy'),
               style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Створіть та пройдіть тест, щоб зберегти його тут',
+              _t(
+                'Створіть та пройдіть тест, щоб зберегти його тут',
+                'Create and complete a test to save it here',
+                'Vytvorte a dokončite test, aby sa uložil tu',
+              ),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -132,14 +254,16 @@ class _SavedTestsScreenState extends ConsumerState<SavedTestsScreen> {
     );
   }
 
-  Widget _buildTestsList() {
+  Widget _buildTestsList(List<Map<String, dynamic>> tests) {
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: savedTests.length,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      itemCount: tests.length,
       itemBuilder: (context, index) {
-        final test = savedTests[index];
+        final test = tests[index];
         return _TestCard(
           test: test,
+          isFavorite: _isFavorite(test),
+          onToggleFavorite: () => _toggleFavorite(test),
           onTap: () => _viewTestDetails(test),
           onDelete: () => _deleteTest(index),
         );
@@ -151,11 +275,15 @@ class _SavedTestsScreenState extends ConsumerState<SavedTestsScreen> {
 class _TestCard extends StatelessWidget {
   const _TestCard({
     required this.test,
+    required this.isFavorite,
+    required this.onToggleFavorite,
     required this.onTap,
     required this.onDelete,
   });
 
   final Map<String, dynamic> test;
+  final bool isFavorite;
+  final VoidCallback onToggleFavorite;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -215,6 +343,20 @@ class _TestCard extends StatelessWidget {
                   Icon(
                     _getScoreIcon(percentage),
                     color: _getScoreColor(percentage),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      isFavorite ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                      size: 18,
+                      color: isFavorite ? Colors.amber : null,
+                    ),
+                    onPressed: onToggleFavorite,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.trash, size: 18),
+                    onPressed: onDelete,
+                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),

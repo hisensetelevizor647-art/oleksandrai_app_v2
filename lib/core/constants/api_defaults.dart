@@ -4,6 +4,8 @@ class ApiDefaults {
     'geminiBase': 'https://generativelanguage.googleapis.com/v1beta/models',
     'geminiGenerateContent':
         'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}',
+    'geminiStreamGenerateContent':
+        'https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse&key={key}',
     'groq': 'https://api.groq.com/openai/v1/chat/completions',
     'groqChat': 'https://api.groq.com/openai/v1/chat/completions',
     'groqTranscribe': 'https://api.groq.com/openai/v1/audio/transcriptions',
@@ -35,7 +37,8 @@ class ApiDefaults {
     'gemini': 'AQ.Ab8RN6Ka8JO9liMrUqtnlThj883uhgf_N1LUB-_WlvJV7dsDOg',
     'openai': '',
     'groq': '',
-    'openrouter': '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',
+    'openrouter':
+        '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',
     'pollinations': '',
     'siliconflow': '',
     'hypereal': '',

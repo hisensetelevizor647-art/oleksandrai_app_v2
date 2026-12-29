@@ -34,16 +34,16 @@ class AiModelProfile {
   static const fallbackProfiles = <AiModelProfile>[
     AiModelProfile(
       id: 'ultra-4',
-      displayName: '4.0 Ultra',
+      displayName: '4.0 ultra',
       provider: AiProvider.gemini,
-      modelName: 'gemini-3.7-flash',
+      modelName: 'gemini-helium',
       temperature: 0.7,
       maxTokens: 16384,
-      reasoningEffort: 'medium',
+      reasoningEffort: 'high',
     ),
     AiModelProfile(
       id: 'pro-4',
-      displayName: '4.0 Pro',
+      displayName: '4.0 pro',
       provider: AiProvider.openrouter,
       modelName: 'cohere/north-mini-code:free',
       temperature: 0.6,
@@ -52,7 +52,7 @@ class AiModelProfile {
     ),
     AiModelProfile(
       id: 'fast-4',
-      displayName: '4.0 Fast',
+      displayName: '4.0 fast',
       provider: AiProvider.openrouter,
       modelName: 'liquid/lfm-2.5-2.6b:free',
       temperature: 0.6,
@@ -60,7 +60,7 @@ class AiModelProfile {
     ),
     AiModelProfile(
       id: 'thinking-4',
-      displayName: '4.0 Thinking',
+      displayName: '4.0 thinking',
       provider: AiProvider.openrouter,
       modelName: 'liquid/lfm-2.5-2.6b:free',
       temperature: 1,
@@ -78,7 +78,7 @@ class AiModelProfile {
     ),
     AiModelProfile(
       id: 'design-1-3',
-      displayName: 'Design 1.3',
+      displayName: 'design 1.3',
       provider: AiProvider.openrouter,
       modelName: 'cohere/north-mini-code:free',
       temperature: 0.6,
@@ -222,17 +222,17 @@ class AiModelProfile {
   static String _displayName(String mode) {
     switch (mode) {
       case 'ultra-4':
-        return '4.0 Ultra';
+        return '4.0 ultra';
       case 'pro-4':
-        return '4.0 Pro';
+        return '4.0 pro';
       case 'fast-4':
-        return '4.0 Fast';
+        return '4.0 fast';
       case 'thinking-4':
-        return '4.0 Thinking';
+        return '4.0 thinking';
       case 'jules-4':
         return '4.0 Agent';
       case 'design-1-3':
-        return 'Design 1.3';
+        return 'design 1.3';
       case 'pro-3':
         return '3.0 Pro';
       case 'fast-3':

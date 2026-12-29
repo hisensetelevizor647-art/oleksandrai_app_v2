@@ -11,6 +11,7 @@ import '../../core/constants/web_storage_keys.dart';
 import '../../core/models/ai_model_profile.dart';
 import '../../core/prompts/company_prompts.dart';
 import '../providers/app_bootstrap_provider.dart';
+import 'oa_icons.dart';
 
 class CodeStudioSheet extends StatefulWidget {
   const CodeStudioSheet({
@@ -182,7 +183,7 @@ class _CodeStudioSheetState extends State<CodeStudioSheet> {
               IconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                icon: OaIcons.icon(OaIcons.close, size: 20, color: Theme.of(context).colorScheme.onSurface),
               ),
             ],
           ),
@@ -222,7 +223,7 @@ class _CodeStudioSheetState extends State<CodeStudioSheet> {
               ),
               OutlinedButton.icon(
                 onPressed: _copyCode,
-                icon: const Icon(Icons.content_copy_rounded),
+                icon: OaIcons.icon(OaIcons.copy, size: 17, color: Theme.of(context).colorScheme.onSurface),
                 label: const Text('Copy'),
               ),
               FilledButton.icon(
@@ -241,6 +242,7 @@ class _CodeStudioSheetState extends State<CodeStudioSheet> {
               expands: true,
               maxLines: null,
               minLines: null,
+              style: const TextStyle(fontSize: 16),
               decoration: const InputDecoration(
                 hintText: 'Generated code appears here. You can edit it.',
               ),
@@ -421,7 +423,7 @@ class _InteractiveTestsSheetState extends ConsumerState<InteractiveTestsSheet> {
               IconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                icon: OaIcons.icon(OaIcons.close, size: 20, color: Theme.of(context).colorScheme.onSurface),
               ),
             ],
           ),

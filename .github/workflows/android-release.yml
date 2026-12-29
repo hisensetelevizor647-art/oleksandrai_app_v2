@@ -11,11 +11,19 @@ on:
       - master
   workflow_dispatch:
     inputs:
-      create_release:
-        description: Create a GitHub Release with the APK
+      release_channel:
+        description: Release channel (beta prerelease or public stable release)
+        required: true
+        default: beta
+        type: choice
+        options:
+          - beta
+          - public
+      release_notes:
+        description: Optional changelog / release notes
         required: false
-        default: false
-        type: boolean
+        default: ""
+        type: string
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -30,7 +38,9 @@ jobs:
       contents: write
     outputs:
       app_version: ${{ steps.metadata.outputs.app_version }}
+      app_semver: ${{ steps.metadata.outputs.app_semver }}
       artifact_name: ${{ steps.metadata.outputs.artifact_name }}
+      release_channel: ${{ steps.metadata.outputs.release_channel }}
 
     env:
       FLUTTER_VERSION: "3.38.9"
@@ -76,42 +86,82 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Export APK metadata
+      - name: Export APK metadata and fingerprints
         id: metadata
         shell: bash
+        env:
+          INPUT_RELEASE_CHANNEL: ${{ inputs.release_channel }}
+          INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           set -euo pipefail
           out_dir="build/app/outputs/flutter-apk"
-          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
-          artifact_name="oleksandrai_app_v2-${version}-${GITHUB_RUN_NUMBER}"
+          src_apk="$out_dir/app-release.apk"
+          release_apk="$out_dir/oleksandrai-release.apk"
+
+          cp -f "$src_apk" "$release_apk"
+
+          raw_version="$(awk '/^version:/{print $2; exit}' pubspec.yaml | tr -d '\r')"
+          semver="${raw_version%%+*}"
+          channel="beta"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${INPUT_RELEASE_CHANNEL:-beta}" = "public" ]; then
+            channel="public"
+          fi
+          artifact_name="oleksandrai_app_v2-${raw_version}-${GITHUB_RUN_NUMBER}"
           sha_file="$out_dir/sha1.txt"
           metadata_file="$out_dir/build-metadata.txt"
 
-          if [ -f ~/.android/debug.keystore ]; then
-            keytool -list -v \
-              -alias androiddebugkey \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -keypass android \
-              | awk -F'SHA1:' '/SHA1:/{print $2; exit}' \
-              | xargs > "$sha_file"
+          key_props="android/key.properties"
+          upload_jks="android/app/keystore/oleksandrai-upload.jks"
+          sha1_val=""
+          sha256_val=""
+
+          if [ -f "$upload_jks" ] && [ -f "$key_props" ]; then
+            store_password="$(awk -F= '/^storePassword=/{sub(/^[^=]*=/,""); print; exit}' "$key_props" | tr -d '\r')"
+            key_alias="$(awk -F= '/^keyAlias=/{sub(/^[^=]*=/,""); print; exit}' "$key_props" | tr -d '\r')"
+            key_password="$(awk -F= '/^keyPassword=/{sub(/^[^=]*=/,""); print; exit}' "$key_props" | tr -d '\r')"
+            if [ -n "$store_password" ] && [ -n "$key_alias" ]; then
+              cert_out="$(keytool -list -v -alias "$key_alias" -keystore "$upload_jks" -storepass "$store_password" -keypass "${key_password:-$store_password}" || true)"
+              sha1_val="$(printf '%s\n' "$cert_out" | awk -F'SHA1:' '/SHA1:/{print $2; exit}' | xargs || true)"
+              sha256_val="$(printf '%s\n' "$cert_out" | awk -F'SHA256:' '/SHA256:/{print $2; exit}' | xargs || true)"
+            fi
           fi
 
-          if [ ! -s "$sha_file" ]; then
-            echo "SHA1 unavailable in CI" > "$sha_file"
+          if [ -z "$sha1_val" ] && [ -f ~/.android/debug.keystore ]; then
+            cert_out="$(keytool -list -v -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android -keypass android || true)"
+            sha1_val="$(printf '%s\n' "$cert_out" | awk -F'SHA1:' '/SHA1:/{print $2; exit}' | xargs || true)"
+            sha256_val="$(printf '%s\n' "$cert_out" | awk -F'SHA256:' '/SHA256:/{print $2; exit}' | xargs || true)"
           fi
 
           {
+            echo "SHA1: ${sha1_val:-unavailable}"
+            echo "SHA256: ${sha256_val:-unavailable}"
+          } > "$sha_file"
+
+          {
             echo "app=oleksandrai_app_v2"
-            echo "version=$version"
+            echo "version=$raw_version"
+            echo "semver=$semver"
+            echo "channel=$channel"
             echo "run=${GITHUB_RUN_NUMBER}"
             echo "commit=${GITHUB_SHA}"
-            echo "apk=$out_dir/app-release.apk"
+            echo "apk=$release_apk"
           } > "$metadata_file"
 
-          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
-          echo "app_version=$version" >> "$GITHUB_OUTPUT"
+          {
+            if [ -n "${INPUT_RELEASE_NOTES:-}" ]; then
+              printf '%s\n' "$INPUT_RELEASE_NOTES"
+            else
+              printf 'OleksandrAi v%s (%s, build %s)\n' "$semver" "$channel" "${GITHUB_RUN_NUMBER}"
+            fi
+            printf '\nDirect APK: `oleksandrai-release.apk`\n'
+            printf 'Commit: `%s`\n' "${GITHUB_SHA}"
+          } > "$out_dir/release-notes.md"
+
+          echo "APP_VERSION=$raw_version" >> "$GITHUB_ENV"
+          echo "app_version=$raw_version" >> "$GITHUB_OUTPUT"
+          echo "app_semver=$semver" >> "$GITHUB_OUTPUT"
           echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
+          echo "release_channel=$channel" >> "$GITHUB_OUTPUT"
           cat "$metadata_file"
           cat "$sha_file"
 
@@ -122,42 +172,35 @@ jobs:
           name: ${{ steps.metadata.outputs.artifact_name }}
           if-no-files-found: error
           path: |
-            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/oleksandrai-release.apk
+            build/app/outputs/flutter-apk/sha1.txt
+            build/app/outputs/flutter-apk/build-metadata.txt
+            build/app/outputs/flutter-apk/release-notes.md
+
+      - name: Publish Beta Pre-release
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_channel == 'beta') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.metadata.outputs.app_semver }}-beta.${{ github.run_number }}
+          name: OleksandrAi ${{ steps.metadata.outputs.app_semver }} Beta (build ${{ github.run_number }})
+          prerelease: true
+          make_latest: "false"
+          body_path: build/app/outputs/flutter-apk/release-notes.md
+          files: |
+            build/app/outputs/flutter-apk/oleksandrai-release.apk
             build/app/outputs/flutter-apk/sha1.txt
             build/app/outputs/flutter-apk/build-metadata.txt
 
-      - name: Publish GitHub Release
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - name: Publish Public Stable Release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_channel == 'public' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-${{ steps.metadata.outputs.app_version }}-${{ github.run_number }}
-          name: OleksandrAi APK ${{ steps.metadata.outputs.app_version }} build ${{ github.run_number }}
+          tag_name: v${{ steps.metadata.outputs.app_semver }}
+          name: OleksandrAi ${{ steps.metadata.outputs.app_semver }}
+          prerelease: false
+          make_latest: "true"
+          body_path: build/app/outputs/flutter-apk/release-notes.md
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/oleksandrai-release.apk
             build/app/outputs/flutter-apk/sha1.txt
             build/app/outputs/flutter-apk/build-metadata.txt
-
-  release:
-    name: Publish GitHub Release (manual)
-    needs: build-apk
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download APK artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ needs.build-apk.outputs.artifact_name }}
-          path: release-artifacts
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: apk-${{ needs.build-apk.outputs.app_version }}-${{ github.run_number }}
-          name: OleksandrAi APK ${{ needs.build-apk.outputs.app_version }} build ${{ github.run_number }}
-          files: |
-            release-artifacts/app-release.apk
-            release-artifacts/sha1.txt
-            release-artifacts/build-metadata.txt
