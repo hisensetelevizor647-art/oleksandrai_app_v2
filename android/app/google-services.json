@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1034187669203",
+    "project_id": "oleksandrai-f5565",
+    "storage_bucket": "oleksandrai-f5565.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1034187669203:android:989d56f16d3a6dd2b15e26",
+        "android_client_info": {
+          "package_name": "ai.oleksandrai.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1034187669203-7skeuj6labqihgurnmj57mts4okhf33q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ai.oleksandrai.app",
+            "certificate_hash": "52a36360bf7762ea60bde0e3d1506c1312863c9c"
+          }
+        },
+        {
+          "client_id": "1034187669203-7ssee2rn0ldvhv1c6q7pmrkckj9evvd6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD19v2wYw2OXq-mdVFslFKkAk1bS_pb_rE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1034187669203-2bgr4v95v6ctrigpu6e171ai2rdfh2dv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
