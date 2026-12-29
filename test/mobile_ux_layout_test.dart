@@ -150,7 +150,8 @@ void main() {
           themeMode: mode,
           child: const VoiceScreen(),
         );
-        expect(find.text('OleksandrAi Live'), findsOneWidget);
+        expect(find.text('Puck'), findsOneWidget);
+        expect(find.text('gemini-helium'), findsNothing);
       });
     }
   }

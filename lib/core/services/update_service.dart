@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +8,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../interfaces/app_storage.dart';
 import '../../shared/providers/app_bootstrap_provider.dart';
+import '../../shared/widgets/oa_icons.dart';
+import '../interfaces/app_storage.dart';
 
 const String kGitHubReleasesApiUrl =
     'https://api.github.com/repos/hisensetelevizor647-art/oleksandrai_app_v2/releases';
@@ -19,8 +19,89 @@ const String kGitHubReleasesPageUrl =
 const String kUpdateChannelStorageKey = 'oa_update_channel_v1';
 const String kPreferredApkAssetName = 'oleksandrai-release.apk';
 const String kUpdaterMethodChannelName = 'ai.oleksandrai.app/updater';
+const int kEmbeddedBuildRun = int.fromEnvironment(
+  'APP_BUILD_RUN',
+  defaultValue: 0,
+);
 
 enum UpdateChannel { public, beta }
+
+enum UpdateCheckStatus {
+  updateAvailable,
+  upToDate,
+  noReleaseForChannel,
+  repoPrivateOrNotFound,
+  networkError,
+}
+
+class UpdateCheckResult {
+  const UpdateCheckResult({
+    required this.status,
+    required this.channel,
+    required this.message,
+    this.info,
+    this.httpStatusCode,
+  });
+
+  final UpdateCheckStatus status;
+  final UpdateChannel channel;
+  final String message;
+  final UpdateInfo? info;
+  final int? httpStatusCode;
+
+  bool get hasUpdate =>
+      status == UpdateCheckStatus.updateAvailable && info != null;
+
+  bool get isError =>
+      status == UpdateCheckStatus.repoPrivateOrNotFound ||
+      status == UpdateCheckStatus.networkError;
+
+  String localizedMessage(String language) {
+    final lang = _normalizeLang(language);
+    return switch (status) {
+      UpdateCheckStatus.updateAvailable => switch (lang) {
+          'uk' => 'Доступна новіша версія для каналу ${channel.label(lang)}.',
+          'sk' => 'Pre kanál ${channel.label(lang)} je dostupná novšia verzia.',
+          _ => 'A newer release is available on ${channel.label(lang)}.',
+        },
+      UpdateCheckStatus.upToDate => switch (lang) {
+          'uk' => 'У вас встановлено найновішу версію для цього каналу.',
+          'sk' => 'Máte najnovšiu verziu pre tento kanál.',
+          _ => 'You are on the latest release for this channel.',
+        },
+      UpdateCheckStatus.noReleaseForChannel => channel == UpdateChannel.public
+          ? switch (lang) {
+              'uk' =>
+                'Стабільних Public релізів ще немає. Спробуйте канал Beta або опублікуйте стабільний реліз.',
+              'sk' =>
+                'Zatiaľ nie sú žiadne stabilné Public vydania. Skúste kanál Beta alebo publikujte stabilné vydanie.',
+              _ =>
+                'No stable Public release published yet. Switch to Beta or publish a public release.',
+            }
+          : switch (lang) {
+              'uk' => 'Beta релізів для цього каналу ще не знайдено.',
+              'sk' => 'Pre kanál Beta zatiaľ neboli nájdené žiadne vydania.',
+              _ => 'No Beta releases found yet.',
+            },
+      UpdateCheckStatus.repoPrivateOrNotFound => switch (lang) {
+          'uk' =>
+            'Репозиторій оновлень недоступний (HTTP 404). Переконайтеся, що репозиторій GitHub є публічним.',
+          'sk' =>
+            'Repozitár aktualizácií nie je dostupný (HTTP 404). Skontrolujte, či je repozitár GitHub verejný.',
+          _ =>
+            'Releases repository not found (HTTP 404). Ensure the GitHub repository is Public.',
+        },
+      UpdateCheckStatus.networkError => switch (lang) {
+          'uk' =>
+            'Не вдалося перевірити оновлення на GitHub. Перевірте інтернет-з’єднання.',
+          'sk' =>
+            'Nepodarilo sa skontrolovať aktualizácie na GitHub. Skontrolujte pripojenie na internet.',
+          _ =>
+            'Could not reach GitHub Releases. Check your internet connection and try again.',
+        },
+    };
+  }
+}
 
 extension UpdateChannelX on UpdateChannel {
   String get storageValue => name;
@@ -86,9 +167,8 @@ class UpdateInfo {
     final tagName = (json['tag_name'] ?? '').toString().trim();
     final releaseName = (json['name'] ?? '').toString().trim();
     final rawBody = (json['body'] ?? '').toString().trim();
-    final htmlUrl = (json['html_url'] ?? kGitHubReleasesPageUrl)
-        .toString()
-        .trim();
+    final htmlUrl =
+        (json['html_url'] ?? kGitHubReleasesPageUrl).toString().trim();
     final isPrerelease = json['prerelease'] == true;
     final publishedAt = DateTime.tryParse(
       (json['published_at'] ?? '').toString().trim(),
@@ -156,6 +236,7 @@ class UpdateService {
                 receiveTimeout: const Duration(minutes: 5),
                 headers: const <String, String>{
                   'Accept': 'application/vnd.github+json',
+                  'User-Agent': 'OleksandrAi-Android',
                 },
               ),
             ),
@@ -179,7 +260,13 @@ class UpdateService {
     final response = await _dio.get<dynamic>(
       kGitHubReleasesApiUrl,
       queryParameters: const <String, dynamic>{'per_page': 20},
-      options: Options(receiveTimeout: const Duration(seconds: 15)),
+      options: Options(
+        receiveTimeout: const Duration(seconds: 15),
+        headers: const <String, String>{
+          'Accept': 'application/vnd.github+json',
+          'User-Agent': 'OleksandrAi-Android',
+        },
+      ),
     );
     final data = response.data;
     if (response.statusCode != 200 || data is! List) {
@@ -196,6 +283,13 @@ class UpdateService {
   }) async {
     final channel = channelOverride ?? await getSavedChannel();
     final releases = await _fetchReleases();
+    return _pickReleaseForChannel(releases, channel);
+  }
+
+  UpdateInfo? _pickReleaseForChannel(
+    List<Map<String, dynamic>> releases,
+    UpdateChannel channel,
+  ) {
     for (final json in releases) {
       if (json['draft'] == true) continue;
       final isPrerelease = json['prerelease'] == true;
@@ -205,25 +299,105 @@ class UpdateService {
     return null;
   }
 
-  Future<UpdateInfo?> checkForUpdate({UpdateChannel? channelOverride}) async {
+  Future<UpdateCheckResult> checkForUpdateDetailed({
+    UpdateChannel? channelOverride,
+    String language = 'en',
+  }) async {
     final channel = channelOverride ?? await getSavedChannel();
-    final latest = await fetchLatestRelease(channelOverride: channel);
-    if (latest == null) return null;
+    final lang = _normalizeLang(language);
+
+    List<Map<String, dynamic>> releases;
+    try {
+      releases = await _fetchReleases();
+    } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      if (code == 404) {
+        final result = UpdateCheckResult(
+          status: UpdateCheckStatus.repoPrivateOrNotFound,
+          channel: channel,
+          httpStatusCode: code,
+          message: '',
+        );
+        return UpdateCheckResult(
+          status: result.status,
+          channel: result.channel,
+          httpStatusCode: result.httpStatusCode,
+          message: result.localizedMessage(lang),
+        );
+      }
+      final result = UpdateCheckResult(
+        status: UpdateCheckStatus.networkError,
+        channel: channel,
+        httpStatusCode: code,
+        message: '',
+      );
+      return UpdateCheckResult(
+        status: result.status,
+        channel: result.channel,
+        httpStatusCode: result.httpStatusCode,
+        message: result.localizedMessage(lang),
+      );
+    } catch (_) {
+      final result = UpdateCheckResult(
+        status: UpdateCheckStatus.networkError,
+        channel: channel,
+        message: '',
+      );
+      return UpdateCheckResult(
+        status: result.status,
+        channel: result.channel,
+        message: result.localizedMessage(lang),
+      );
+    }
+
+    final latest = _pickReleaseForChannel(releases, channel);
+    if (latest == null) {
+      final result = UpdateCheckResult(
+        status: UpdateCheckStatus.noReleaseForChannel,
+        channel: channel,
+        message: '',
+      );
+      return UpdateCheckResult(
+        status: result.status,
+        channel: result.channel,
+        message: result.localizedMessage(lang),
+      );
+    }
 
     final packageInfo = await PackageInfo.fromPlatform();
     final currentVersion = packageInfo.version;
     final currentBuild = int.tryParse(packageInfo.buildNumber) ?? 0;
 
-    if (isNewerRelease(
+    final newer = isNewerRelease(
       candidateVersion: latest.version,
       candidateBuild: latest.buildNumber,
       currentVersion: currentVersion,
       currentBuild: currentBuild,
+      currentBetaRun: kEmbeddedBuildRun,
       candidateIsPrerelease: latest.isPrerelease,
-    )) {
-      return latest;
-    }
-    return null;
+    );
+
+    final status =
+        newer ? UpdateCheckStatus.updateAvailable : UpdateCheckStatus.upToDate;
+    final result = UpdateCheckResult(
+      status: status,
+      channel: channel,
+      info: latest,
+      message: '',
+    );
+    return UpdateCheckResult(
+      status: status,
+      channel: channel,
+      info: latest,
+      message: result.localizedMessage(lang),
+    );
+  }
+
+  Future<UpdateInfo?> checkForUpdate({UpdateChannel? channelOverride}) async {
+    final result = await checkForUpdateDetailed(
+      channelOverride: channelOverride,
+    );
+    return result.hasUpdate ? result.info : null;
   }
 
   static bool isNewerRelease({
@@ -231,6 +405,7 @@ class UpdateService {
     required int candidateBuild,
     required String currentVersion,
     required int currentBuild,
+    int currentBetaRun = kEmbeddedBuildRun,
     bool candidateIsPrerelease = false,
   }) {
     final candParts = _parseSemverParts(candidateVersion);
@@ -240,16 +415,20 @@ class UpdateService {
         return candParts[i] > currParts[i];
       }
     }
-    if (candidateBuild > 0 && currentBuild > 0) {
-      // Both use comparable build-number ranges (e.g. both versionCode >= 1000
-      // or both CI run numbers < 1000).
-      final sameScale = (candidateBuild >= 1000) == (currentBuild >= 1000);
-      if (sameScale) {
-        return candidateBuild > currentBuild;
+
+    // Same semver: compare beta CI run numbers accurately (e.g. 124 > 123),
+    // never comparing small beta run numbers against large versionCodes (40000100).
+    if (candidateIsPrerelease &&
+        candidateBuild > 0 &&
+        candidateBuild < 100000) {
+      if (currentBetaRun > 0) {
+        return candidateBuild > currentBetaRun;
       }
-      // A beta CI run number (e.g. 42) on the same semver as a local 40000 build
-      // should not blindly claim to be older or newer unless explicitly newer.
       return false;
+    }
+
+    if (candidateBuild > 0 && currentBuild > 0) {
+      return candidateBuild > currentBuild;
     }
     if (candidateBuild > 0 && currentBuild == 0) {
       return true;
@@ -291,6 +470,9 @@ class UpdateService {
         options: Options(
           followRedirects: true,
           receiveTimeout: const Duration(minutes: 10),
+          headers: const <String, String>{
+            'User-Agent': 'OleksandrAi-Android',
+          },
         ),
         onReceiveProgress: (received, total) {
           if (onProgress == null) return;
@@ -524,7 +706,8 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? const Color(0xFF09090B) : Colors.white;
-    final cardColor = isDark ? const Color(0xFF141417) : const Color(0xFFF4F4F5);
+    final cardColor =
+        isDark ? const Color(0xFF141417) : const Color(0xFFF4F4F5);
     final borderColor =
         isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
     final mutedColor =
@@ -579,10 +762,12 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
                     color: accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
-                    CupertinoIcons.cloud_download,
-                    color: accent,
-                    size: 22,
+                  child: Center(
+                    child: OaIcons.icon(
+                      OaIcons.update,
+                      size: 22,
+                      color: accent,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -750,7 +935,11 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: _downloading ? null : _startUpdate,
-                    icon: const Icon(CupertinoIcons.arrow_down_circle, size: 18),
+                    icon: OaIcons.icon(
+                      OaIcons.update,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
                     label: Text(
                       widget.info.hasApkAsset
                           ? _tr('update_now')
@@ -766,7 +955,11 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
               TextButton.icon(
                 onPressed: () =>
                     ref.read(updateServiceProvider).openReleasePage(widget.info),
-                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                icon: OaIcons.icon(
+                  OaIcons.linkExternal,
+                  size: 15,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 label: Text(_tr('open_browser')),
               ),
             ],
@@ -801,13 +994,13 @@ int _extractBuildNumber(String tagName, String releaseName) {
   if (plusMatch != null) {
     return int.tryParse(plusMatch.group(1)!) ?? 0;
   }
-  final betaMatch = RegExp(r'-beta\.(\d+)', caseSensitive: false)
-      .firstMatch(tagName);
+  final betaMatch =
+      RegExp(r'-beta\.(\d+)', caseSensitive: false).firstMatch(tagName);
   if (betaMatch != null) {
     return int.tryParse(betaMatch.group(1)!) ?? 0;
   }
-  final buildMatch = RegExp(r'build\s+(\d+)', caseSensitive: false)
-      .firstMatch(releaseName);
+  final buildMatch =
+      RegExp(r'build\s+(\d+)', caseSensitive: false).firstMatch(releaseName);
   if (buildMatch != null) {
     return int.tryParse(buildMatch.group(1)!) ?? 0;
   }

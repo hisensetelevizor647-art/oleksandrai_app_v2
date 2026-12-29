@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,12 +13,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/localization/app_strings.dart';
-import '../../../core/services/firestore_sync_service.dart';
 import '../../../core/services/update_service.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/models/chat_thread.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
+import '../../../shared/widgets/oa_icons.dart';
 import '../../auth/presentation/auth_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -32,13 +31,14 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final customInstructionController = TextEditingController();
   bool customLoaded = false;
-  String currentVersion = '4.0.0';
-  int currentVersionCode = 40000;
+  String currentVersion = '4.0.1';
+  int currentVersionCode = 40000100;
   bool checkingForUpdates = false;
   bool downloadingUpdate = false;
   double downloadProgress = 0.0;
-  String? updateStatusNote;
-  bool updateCheckFailed = false;
+  UpdateCheckResult? lastCheckResult;
+  String? updateActionNote;
+  bool updateActionFailed = false;
   UpdateInfo? latestReleaseForChannel;
   CancelToken? _downloadCancelToken;
 
@@ -110,49 +110,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final channel = channelOverride ?? ref.read(updateChannelProvider);
     setState(() {
       checkingForUpdates = true;
-      updateCheckFailed = false;
-      updateStatusNote = null;
+      updateActionNote = null;
+      updateActionFailed = false;
     });
 
     try {
       final service = ref.read(updateServiceProvider);
-      final latest = await service.fetchLatestRelease(channelOverride: channel);
+      final result = await service.checkForUpdateDetailed(
+        channelOverride: channel,
+        language: language,
+      );
       await storage.setString(
         WebStorageKeys.lastUpdateCheck,
         DateTime.now().toIso8601String(),
       );
 
       if (!mounted) return;
-      if (latest == null) {
-        ref.read(latestUpdateInfoProvider.notifier).state = null;
-        setState(() {
-          latestReleaseForChannel = null;
-          updateStatusNote = _st('update_none_found', language);
-        });
-        return;
-      }
-
-      final isNewer = UpdateService.isNewerRelease(
-        candidateVersion: latest.version,
-        candidateBuild: latest.buildNumber,
-        currentVersion: currentVersion,
-        currentBuild: currentVersionCode,
-        candidateIsPrerelease: latest.isPrerelease,
-      );
-
       ref.read(latestUpdateInfoProvider.notifier).state =
-          isNewer ? latest : null;
+          result.hasUpdate ? result.info : null;
       setState(() {
-        latestReleaseForChannel = latest;
-        updateStatusNote = isNewer
-            ? _st('update_available_note', language)
-            : _st('update_up_to_date', language);
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        updateCheckFailed = true;
-        updateStatusNote = _st('update_check_error', language);
+        lastCheckResult = result;
+        latestReleaseForChannel = result.info;
       });
     } finally {
       if (mounted) {
@@ -176,8 +154,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() {
       downloadingUpdate = true;
       downloadProgress = 0.0;
-      updateCheckFailed = false;
-      updateStatusNote = _st('update_downloading', language);
+      updateActionFailed = false;
+      updateActionNote = _st('update_downloading', language);
       _downloadCancelToken = token;
     });
 
@@ -193,7 +171,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         downloadingUpdate = false;
-        updateStatusNote = ok
+        updateActionNote = ok
             ? _st('update_installer_opened', language)
             : _st('update_install_fallback', language);
       });
@@ -212,7 +190,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           setState(() {
             downloadingUpdate = false;
             downloadProgress = 0.0;
-            updateStatusNote = null;
+            updateActionNote = null;
           });
         }
         return;
@@ -220,8 +198,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         downloadingUpdate = false;
-        updateCheckFailed = true;
-        updateStatusNote = _st('update_install_fallback', language);
+        updateActionFailed = true;
+        updateActionNote = _st('update_install_fallback', language);
       });
     }
   }
@@ -302,7 +280,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         );
                       }
                     },
-                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    icon: OaIcons.icon(
+                      OaIcons.copy,
+                      size: 18,
+                      color: Theme.of(dialogCtx).colorScheme.onSurface,
+                    ),
                   ),
                 ],
               ),
@@ -424,10 +406,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildAccountAndSyncCard({
+  Widget _buildAccountCard({
     required BuildContext context,
     required dynamic authUser,
-    required CloudSyncState syncState,
     required String language,
     required String Function(String key) t,
   }) {
@@ -436,64 +417,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final borderColor =
         isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
     final isSignedIn = authUser != null;
-
-    final (Color syncAccent, IconData syncIcon, String syncLabel, String syncDesc) =
-        switch (syncState.status) {
-      CloudSyncStatus.synced => (
-          const Color(0xFF16A34A),
-          Icons.cloud_done_rounded,
-          _st('sync_status_synced', language),
-          syncState.lastSyncedAt != null
-              ? '${_st('sync_last_at', language)} ${_formatSyncTime(syncState.lastSyncedAt!)}'
-              : _st('sync_desc_active', language),
-        ),
-      CloudSyncStatus.syncing => (
-          const Color(0xFF2563EB),
-          Icons.cloud_sync_rounded,
-          _st('sync_status_syncing', language),
-          _st('sync_desc_syncing', language),
-        ),
-      CloudSyncStatus.offline => (
-          const Color(0xFFD97706),
-          Icons.cloud_off_rounded,
-          _st('sync_status_offline', language),
-          _st('sync_desc_offline', language),
-        ),
-      CloudSyncStatus.error => (
-          Theme.of(context).colorScheme.error,
-          Icons.cloud_off_rounded,
-          _st('sync_status_error', language),
-          syncState.errorMessage?.trim().isNotEmpty == true
-              ? syncState.errorMessage!.trim()
-              : _st('sync_desc_error', language),
-        ),
-      CloudSyncStatus.idle => isSignedIn
-          ? (
-              const Color(0xFF16A34A),
-              Icons.cloud_done_rounded,
-              _st('sync_status_active', language),
-              _st('sync_desc_active', language),
-            )
-          : (
-              const Color(0xFF71717A),
-              Icons.cloud_outlined,
-              _st('sync_status_local', language),
-              _st('sync_desc_signed_out', language),
-            ),
-      CloudSyncStatus.signedOut => isSignedIn
-          ? (
-              const Color(0xFF16A34A),
-              Icons.cloud_done_rounded,
-              _st('sync_status_active', language),
-              _st('sync_desc_active', language),
-            )
-          : (
-              const Color(0xFF71717A),
-              Icons.cloud_outlined,
-              _st('sync_status_local', language),
-              _st('sync_desc_signed_out', language),
-            ),
-    };
 
     return _sectionCard(
       context: context,
@@ -511,7 +434,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   MaterialPageRoute(builder: (_) => const AuthScreen()),
                 );
               },
-              icon: const Icon(Icons.login_rounded),
+              icon: const Icon(Icons.login_rounded, size: 20),
               label: Text(
                 t('settings_sign_in_google'),
                 overflow: TextOverflow.ellipsis,
@@ -562,100 +485,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
-          const SizedBox(height: 12),
-          // Cloud Firestore real-time sync status row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF18181B)
-                  : const Color(0xFFF4F4F5),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: syncAccent.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    syncIcon,
-                    size: 18,
-                    color: syncAccent,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Text(
-                            'Cloud Firestore',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: syncAccent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              syncLabel,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: syncAccent,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        syncDesc,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    ],
-                  ),
-                ),
-                if (isSignedIn)
-                  IconButton(
-                    tooltip: _st('sync_refresh', language),
-                    onPressed: syncState.status == CloudSyncStatus.syncing
-                        ? null
-                        : () => unawaited(
-                              ref
-                                  .read(firestoreSyncServiceProvider)
-                                  .startForUser(authUser.id.toString()),
-                            ),
-                    icon: syncState.status == CloudSyncStatus.syncing
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(CupertinoIcons.refresh, size: 17),
-                  ),
-              ],
-            ),
-          ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -685,6 +514,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+    final fg = isDark ? Colors.white : Colors.black;
     final borderColor =
         isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
     final surfaceSoft =
@@ -698,6 +528,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         : (channel == UpdateChannel.beta
             ? const Color(0xFFD97706)
             : const Color(0xFF2563EB));
+    final versionLabel = kEmbeddedBuildRun > 0
+        ? 'v$currentVersion (build $kEmbeddedBuildRun)'
+        : 'v$currentVersion ($currentVersionCode)';
+    final statusText = updateActionNote ??
+        lastCheckResult?.localizedMessage(language);
+    final statusIsError = updateActionNote != null
+        ? updateActionFailed
+        : (lastCheckResult?.isError ?? false);
 
     return _sectionCard(
       context: context,
@@ -706,6 +544,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           Row(
             children: [
+              OaIcons.icon(OaIcons.update, size: 18, color: fg),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   _st('updates_title', language),
@@ -724,7 +564,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   border: Border.all(color: borderColor),
                 ),
                 child: Text(
-                  'v$currentVersion ($currentVersionCode)',
+                  versionLabel,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -768,13 +608,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: channel == option
-                              ? (isDark ? const Color(0xFF27272A) : Colors.white)
+                              ? (isDark
+                                  ? const Color(0xFF27272A)
+                                  : Colors.white)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: channel == option && !isDark
                               ? [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
+                                    color:
+                                        Colors.black.withValues(alpha: 0.06),
                                     blurRadius: 6,
                                     offset: const Offset(0, 1),
                                   ),
@@ -791,9 +634,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             fontWeight: channel == option
                                 ? FontWeight.w700
                                 : FontWeight.w500,
-                            color: channel == option
-                                ? (isDark ? Colors.white : Colors.black)
-                                : muted,
+                            color: channel == option ? fg : muted,
                           ),
                         ),
                       ),
@@ -915,9 +756,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onPressed: downloadingUpdate
                             ? null
                             : () => _startInlineUpdate(displayedRelease),
-                        icon: const Icon(
-                          CupertinoIcons.cloud_download,
-                          size: 17,
+                        icon: OaIcons.icon(
+                          OaIcons.update,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                         label: Text(
                           hasUpdate
@@ -935,9 +777,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           displayedRelease,
                           language: language,
                         ),
-                        icon: const Icon(
-                          Icons.notes_rounded,
-                          size: 17,
+                        icon: OaIcons.icon(
+                          OaIcons.linkExternal,
+                          size: 16,
+                          color: fg,
                         ),
                         label: Text(_st('update_details', language)),
                       ),
@@ -947,13 +790,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           ],
-          if (updateStatusNote != null) ...[
+          if (statusText != null && statusText.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              updateStatusNote!,
+              statusText,
               style: TextStyle(
                 fontSize: 12,
-                color: updateCheckFailed
+                color: statusIsError
                     ? Theme.of(context).colorScheme.error
                     : muted,
               ),
@@ -975,7 +818,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(CupertinoIcons.refresh, size: 17),
+                : OaIcons.icon(OaIcons.update, size: 17, color: fg),
             label: Text(t('settings_check_updates')),
           ),
         ],
@@ -989,6 +832,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+    final fg = isDark ? Colors.white : Colors.black;
     return _sectionCard(
       context: context,
       child: InkWell(
@@ -1007,7 +851,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       : const Color(0xFFF4F4F5),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(CupertinoIcons.book_fill, size: 19),
+                child: Center(
+                  child: OaIcons.icon(OaIcons.guide, size: 20, color: fg),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1029,7 +875,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: muted),
+              OaIcons.icon(OaIcons.chevronRight, size: 18, color: muted),
             ],
           ),
         ),
@@ -1049,11 +895,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sidebarPanelMode = ref.watch(sidebarPanelModeProvider);
     final updateChannel = ref.watch(updateChannelProvider);
     final availableUpdate = ref.watch(latestUpdateInfoProvider);
-    final syncState = ref.watch(firestoreSyncStatusProvider);
     String t(String key) => AppStrings.of(key, language);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBg = isDark ? const Color(0xFF09090B) : Colors.white;
+    final fg = isDark ? Colors.white : Colors.black;
     final borderColor =
         isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
 
@@ -1073,11 +919,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
               children: [
-                // 1. Account & Cloud Firestore Sync
-                _buildAccountAndSyncCard(
+                // 1. Account
+                _buildAccountCard(
                   context: context,
                   authUser: authUser,
-                  syncState: syncState,
                   language: language,
                   t: t,
                 ),
@@ -1317,7 +1162,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           shape: const StadiumBorder(),
                         ),
                         onPressed: _exportChatData,
-                        icon: const Icon(CupertinoIcons.square_arrow_down),
+                        icon: OaIcons.icon(
+                          OaIcons.export,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                         label: Text(t('settings_export_json')),
                       ),
                     ],
@@ -1345,7 +1194,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onPressed: () => openExternalLink(
                           'https://oleksandraiservice.netlify.app/',
                         ),
-                        icon: const Icon(CupertinoIcons.compass),
+                        icon: OaIcons.icon(
+                          OaIcons.linkExternal,
+                          size: 17,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                         label: Text(t('settings_services_btn')),
                       ),
                     ],
@@ -1397,7 +1250,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                               );
                             },
-                            icon: const Icon(CupertinoIcons.sparkles),
+                            icon: OaIcons.icon(
+                              OaIcons.spark,
+                              size: 16,
+                              color: fg,
+                            ),
                             label: Text(_st('assistant_role_btn', language)),
                           ),
                           OutlinedButton.icon(
@@ -1416,7 +1273,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                               );
                             },
-                            icon: const Icon(CupertinoIcons.gear),
+                            icon: OaIcons.icon(
+                              OaIcons.settings,
+                              size: 16,
+                              color: fg,
+                            ),
                             label: Text(_st('assistant_default_btn', language)),
                           ),
                           OutlinedButton.icon(
@@ -1435,7 +1296,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                               );
                             },
-                            icon: const Icon(CupertinoIcons.square_stack_3d_up),
+                            icon: OaIcons.icon(
+                              OaIcons.canvas,
+                              size: 16,
+                              color: fg,
+                            ),
                             label: Text(_st('overlay_perm_btn', language)),
                           ),
                           OutlinedButton.icon(
@@ -1444,7 +1309,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   .read(assistantIntegrationServiceProvider)
                                   .openOverlayPrompt();
                             },
-                            icon: const Icon(CupertinoIcons.compass),
+                            icon: OaIcons.icon(
+                              OaIcons.interactiveApps,
+                              size: 16,
+                              color: fg,
+                            ),
                             label: Text(_st('overlay_open_btn', language)),
                           ),
                           OutlinedButton.icon(
@@ -1463,8 +1332,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                               );
                             },
-                            icon: const Icon(
-                              CupertinoIcons.rectangle_grid_2x2,
+                            icon: OaIcons.icon(
+                              OaIcons.more,
+                              size: 16,
+                              color: fg,
                             ),
                             label: Text(_st('quick_tile_btn', language)),
                           ),
@@ -1507,71 +1378,6 @@ String _st(String key, String language) {
       ? language.trim().toLowerCase()
       : 'en';
   const map = <String, Map<String, String>>{
-    'sync_status_active': {
-      'en': 'Active',
-      'uk': 'Активно',
-      'sk': 'Aktívne',
-    },
-    'sync_status_synced': {
-      'en': 'Synced',
-      'uk': 'Синхронізовано',
-      'sk': 'Synchronizované',
-    },
-    'sync_status_syncing': {
-      'en': 'Syncing...',
-      'uk': 'Синхронізація...',
-      'sk': 'Synchronizácia...',
-    },
-    'sync_status_offline': {
-      'en': 'Offline',
-      'uk': 'Офлайн',
-      'sk': 'Offline',
-    },
-    'sync_status_error': {
-      'en': 'Sync error',
-      'uk': 'Помилка синхронізації',
-      'sk': 'Chyba synchronizácie',
-    },
-    'sync_status_local': {
-      'en': 'Local only',
-      'uk': 'Локально',
-      'sk': 'Len lokálne',
-    },
-    'sync_last_at': {
-      'en': 'Last synced at',
-      'uk': 'Остання синхронізація:',
-      'sk': 'Naposledy synchronizované:',
-    },
-    'sync_desc_syncing': {
-      'en': 'Syncing your data with Cloud Firestore...',
-      'uk': 'Оновлення даних у Cloud Firestore...',
-      'sk': 'Synchronizácia údajov s Cloud Firestore...',
-    },
-    'sync_desc_offline': {
-      'en': 'Changes are saved locally and will sync when online.',
-      'uk': 'Зміни зберігаються локально та синхронізуються при підключенні.',
-      'sk': 'Zmeny sa ukladajú lokálne a zosynchronizujú sa po pripojení.',
-    },
-    'sync_desc_error': {
-      'en': 'Unable to reach Cloud Firestore. Tap refresh to retry.',
-      'uk': 'Не вдалося з’єднатися з Cloud Firestore. Спробуйте ще раз.',
-      'sk': 'Nepodarilo sa pripojiť ku Cloud Firestore. Skúste to znova.',
-    },
-    'sync_refresh': {
-      'en': 'Sync now',
-      'uk': 'Синхронізувати зараз',
-      'sk': 'Synchronizovať teraz',
-    },
-    'sync_desc_active': {
-      'en': 'Real-time backup for chats, projects, notebooks, and settings.',
-      'uk': 'Синхронізація чатів, проєктів, нотатників і налаштувань у реальному часі.',
-      'sk': 'Synchronizácia chatov, projektov, poznámok a nastavení v reálnom čase.',
-    },
-    'sync_desc_signed_out': {
-      'en': 'Sign in with Google to enable real-time Cloud Firestore sync.',
-      'uk': 'Увійдіть через Google для синхронізації через Cloud Firestore.',
-      'sk': 'Prihláste sa cez Google pre synchronizáciu cez Cloud Firestore.',
-    },
     'updates_title': {
       'en': 'App updates',
       'uk': 'Оновлення додатка',
@@ -1586,26 +1392,6 @@ String _st(String key, String language) {
       'en': 'Update available',
       'uk': 'Доступне оновлення',
       'sk': 'Dostupná aktualizácia',
-    },
-    'update_available_note': {
-      'en': 'A newer build is ready to download and install.',
-      'uk': 'Новіша збірка готова до завантаження та встановлення.',
-      'sk': 'Novšia verzia je pripravená na stiahnutie a inštaláciu.',
-    },
-    'update_up_to_date': {
-      'en': 'You are on the latest release for this channel.',
-      'uk': 'У вас встановлено найновішу версію для цього каналу.',
-      'sk': 'Máte najnovšiu verziu pre tento kanál.',
-    },
-    'update_none_found': {
-      'en': 'No published releases found for this channel yet.',
-      'uk': 'Для цього каналу ще немає опублікованих релізів.',
-      'sk': 'Pre tento kanál zatiaľ neboli nájdené žiadne vydania.',
-    },
-    'update_check_error': {
-      'en': 'Could not check GitHub Releases right now.',
-      'uk': 'Не вдалося перевірити релізи GitHub зараз.',
-      'sk': 'Momentálne sa nepodarilo skontrolovať vydania GitHub.',
     },
     'update_downloading': {
       'en': 'Downloading APK...',
@@ -1719,12 +1505,6 @@ String _st(String key, String language) {
     },
   };
   return map[key]?[lang] ?? map[key]?['en'] ?? key;
-}
-
-String _formatSyncTime(DateTime dt) {
-  final local = dt.toLocal();
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${two(local.hour)}:${two(local.minute)}';
 }
 
 class _QrPatternPainter extends CustomPainter {

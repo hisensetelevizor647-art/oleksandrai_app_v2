@@ -14,6 +14,11 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.location.Location
 import android.location.LocationManager
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +26,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
 import android.provider.Settings
+import android.util.Base64
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.NonNull
@@ -35,10 +41,13 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.lifecycle.lifecycleScope
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
@@ -47,6 +56,16 @@ class MainActivity : FlutterFragmentActivity() {
   private lateinit var widgetsChannel: MethodChannel
   private lateinit var appInstallerChannel: MethodChannel
   private lateinit var updaterChannel: MethodChannel
+  private lateinit var liveAudioChannel: MethodChannel
+  private lateinit var liveAudioMicChannel: EventChannel
+  private var liveAudioMicSink: EventChannel.EventSink? = null
+  private var audioRecord: AudioRecord? = null
+  private var audioTrack: AudioTrack? = null
+  private val audioTrackLock = Any()
+  private val audioWriteExecutor = Executors.newSingleThreadExecutor()
+  private val mainHandler = Handler(Looper.getMainLooper())
+  @Volatile private var isMicRecording = false
+  private var micThread: Thread? = null
   private lateinit var healthPermissionLauncher: ActivityResultLauncher<Set<String>>
   private lateinit var screenshotLauncher: ActivityResultLauncher<Intent>
   private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
@@ -60,6 +79,10 @@ class MainActivity : FlutterFragmentActivity() {
     private const val WIDGETS_CHANNEL = "ai.oleksandrai.app/widgets"
     private const val APP_INSTALLER_CHANNEL = "ai.oleksandrai.app/installer"
     private const val UPDATER_CHANNEL = "ai.oleksandrai.app/updater"
+    private const val LIVE_AUDIO_CHANNEL = "ai.oleksandrai.app/live_audio"
+    private const val LIVE_AUDIO_MIC_CHANNEL = "ai.oleksandrai.app/live_audio_mic"
+    private const val MIC_SAMPLE_RATE = 16000
+    private const val PLAYBACK_SAMPLE_RATE = 24000
     private const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
     private var pendingIntentPayload: Map<String, Any?>? = null
   }
@@ -257,6 +280,52 @@ class MainActivity : FlutterFragmentActivity() {
           } else {
             result.error("INVALID_ARGUMENT", "APK path is required", null)
           }
+        }
+        else -> result.notImplemented()
+      }
+    }
+
+    liveAudioMicChannel = EventChannel(
+      flutterEngine.dartExecutor.binaryMessenger,
+      LIVE_AUDIO_MIC_CHANNEL,
+    )
+    liveAudioMicChannel.setStreamHandler(object : EventChannel.StreamHandler {
+      override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        liveAudioMicSink = events
+      }
+
+      override fun onCancel(arguments: Any?) {
+        liveAudioMicSink = null
+        stopLiveMic()
+      }
+    })
+
+    liveAudioChannel = MethodChannel(
+      flutterEngine.dartExecutor.binaryMessenger,
+      LIVE_AUDIO_CHANNEL,
+    )
+    liveAudioChannel.setMethodCallHandler { call, result ->
+      when (call.method) {
+        "startMic" -> {
+          startLiveMic(result)
+        }
+        "stopMic" -> {
+          stopLiveMic()
+          result.success(true)
+        }
+        "playPcm" -> {
+          val args = call.arguments as? Map<*, *>
+          val pcmBase64 = args?.get("pcm")?.toString().orEmpty()
+          if (pcmBase64.isBlank()) {
+            result.success(0.0)
+          } else {
+            val level = playLivePcm(pcmBase64)
+            result.success(level)
+          }
+        }
+        "stopPlayback" -> {
+          stopLivePlayback()
+          result.success(true)
         }
         else -> result.notImplemented()
       }
@@ -923,6 +992,239 @@ class MainActivity : FlutterFragmentActivity() {
       result.success(true)
     } catch (e: Exception) {
       result.error("INSTALL_ERROR", "Failed to install APK: ${e.message}", null)
+    }
+  }
+
+  override fun onDestroy() {
+    stopLiveMic()
+    releaseLivePlayback()
+    audioWriteExecutor.shutdownNow()
+    super.onDestroy()
+  }
+
+  private fun computePcmRmsLevel(bytes: ByteArray, length: Int): Double {
+    val sampleCount = length / 2
+    if (sampleCount <= 0) return 0.0
+    var sumSq = 0.0
+    var i = 0
+    while (i + 1 < length) {
+      val low = bytes[i].toInt() and 0xFF
+      val high = bytes[i + 1].toInt()
+      val sample = ((high shl 8) or low).toShort().toDouble() / 32768.0
+      sumSq += sample * sample
+      i += 2
+    }
+    val rms = sqrt(sumSq / sampleCount)
+    return (rms * 3.8).coerceIn(0.0, 1.0)
+  }
+
+  private fun startLiveMic(result: MethodChannel.Result) {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+      PackageManager.PERMISSION_GRANTED
+    ) {
+      result.error("MIC_PERMISSION_DENIED", "Microphone permission is required.", null)
+      return
+    }
+    stopLiveMic()
+
+    val minBuf = AudioRecord.getMinBufferSize(
+      MIC_SAMPLE_RATE,
+      AudioFormat.CHANNEL_IN_MONO,
+      AudioFormat.ENCODING_PCM_16BIT,
+    ).coerceAtLeast(3200)
+    val bufferSize = minBuf * 2
+
+    val recorder = try {
+      val comm = AudioRecord(
+        MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+        MIC_SAMPLE_RATE,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+        bufferSize,
+      )
+      if (comm.state == AudioRecord.STATE_INITIALIZED) {
+        comm
+      } else {
+        comm.release()
+        AudioRecord(
+          MediaRecorder.AudioSource.MIC,
+          MIC_SAMPLE_RATE,
+          AudioFormat.CHANNEL_IN_MONO,
+          AudioFormat.ENCODING_PCM_16BIT,
+          bufferSize,
+        )
+      }
+    } catch (e: Throwable) {
+      result.error("MIC_INIT_FAILED", e.message ?: "Unable to initialize AudioRecord.", null)
+      return
+    }
+
+    if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+      recorder.release()
+      result.error("MIC_INIT_FAILED", "AudioRecord could not be initialized.", null)
+      return
+    }
+
+    audioRecord = recorder
+    isMicRecording = true
+    try {
+      recorder.startRecording()
+    } catch (e: Throwable) {
+      isMicRecording = false
+      recorder.release()
+      audioRecord = null
+      result.error("MIC_START_FAILED", e.message ?: "Unable to start recording.", null)
+      return
+    }
+
+    micThread = Thread({
+      val chunk = ByteArray(3200) // ~100ms at 16kHz 16-bit mono
+      while (isMicRecording) {
+        val read = try {
+          recorder.read(chunk, 0, chunk.size)
+        } catch (_: Throwable) {
+          -1
+        }
+        if (read > 0) {
+          val copy = if (read == chunk.size) chunk.clone() else chunk.copyOf(read)
+          val level = computePcmRmsLevel(copy, read)
+          val b64 = Base64.encodeToString(copy, Base64.NO_WRAP)
+          mainHandler.post {
+            liveAudioMicSink?.success(
+              mapOf(
+                "pcm" to b64,
+                "level" to level,
+              ),
+            )
+          }
+        }
+      }
+    }, "oa-live-mic").apply {
+      isDaemon = true
+      start()
+    }
+
+    result.success(true)
+  }
+
+  private fun stopLiveMic() {
+    isMicRecording = false
+    val thread = micThread
+    micThread = null
+    val recorder = audioRecord
+    audioRecord = null
+    if (recorder != null) {
+      try {
+        recorder.stop()
+      } catch (_: Throwable) {
+      }
+      try {
+        recorder.release()
+      } catch (_: Throwable) {
+      }
+    }
+    if (thread != null && thread !== Thread.currentThread()) {
+      try {
+        thread.join(200)
+      } catch (_: InterruptedException) {
+      }
+    }
+  }
+
+  private fun ensureAudioTrackLocked(): AudioTrack? {
+    val existing = audioTrack
+    if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+      return existing
+    }
+    val minBuf = AudioTrack.getMinBufferSize(
+      PLAYBACK_SAMPLE_RATE,
+      AudioFormat.CHANNEL_OUT_MONO,
+      AudioFormat.ENCODING_PCM_16BIT,
+    ).coerceAtLeast(4800)
+    val track = try {
+      AudioTrack.Builder()
+        .setAudioAttributes(
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build(),
+        )
+        .setAudioFormat(
+          AudioFormat.Builder()
+            .setSampleRate(PLAYBACK_SAMPLE_RATE)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build(),
+        )
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .setBufferSizeInBytes(minBuf * 2)
+        .build()
+    } catch (_: Throwable) {
+      return null
+    }
+    if (track.state != AudioTrack.STATE_INITIALIZED) {
+      track.release()
+      return null
+    }
+    audioTrack = track
+    return track
+  }
+
+  private fun playLivePcm(pcmBase64: String): Double {
+    val decoded = try {
+      Base64.decode(pcmBase64, Base64.DEFAULT)
+    } catch (_: Throwable) {
+      return 0.0
+    }
+    if (decoded.isEmpty()) return 0.0
+    val rms = computePcmRmsLevel(decoded, decoded.size)
+    audioWriteExecutor.execute {
+      synchronized(audioTrackLock) {
+        val track = ensureAudioTrackLocked() ?: return@synchronized
+        try {
+          if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+            track.play()
+          }
+          track.write(decoded, 0, decoded.size)
+        } catch (_: Throwable) {
+        }
+      }
+    }
+    return rms
+  }
+
+  private fun stopLivePlayback() {
+    synchronized(audioTrackLock) {
+      val track = audioTrack ?: return@synchronized
+      try {
+        track.pause()
+      } catch (_: Throwable) {
+      }
+      try {
+        track.flush()
+      } catch (_: Throwable) {
+      }
+      try {
+        track.stop()
+      } catch (_: Throwable) {
+      }
+    }
+  }
+
+  private fun releaseLivePlayback() {
+    synchronized(audioTrackLock) {
+      val track = audioTrack ?: return@synchronized
+      audioTrack = null
+      try {
+        track.pause()
+        track.flush()
+        track.stop()
+      } catch (_: Throwable) {
+      }
+      try {
+        track.release()
+      } catch (_: Throwable) {
+      }
     }
   }
 }

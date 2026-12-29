@@ -438,7 +438,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 38, height: 38),
             onPressed: () => context.go(AppMode.chat.route),
-            icon: OaIcons.icon(OaIcons.newChat, size: 19, color: fg),
+            icon: OaIcons.icon(OaIcons.backToChat, size: 19, color: fg),
           ),
         IconButton(
           tooltip: t('top_guide'),
@@ -447,6 +447,14 @@ class _AppShellState extends ConsumerState<AppShell> {
           onPressed: () => context.push('/guide'),
           icon: OaIcons.icon(OaIcons.guide, size: 19, color: fg),
         ),
+        if (widget.mode == AppMode.chat)
+          IconButton(
+            tooltip: t('top_widgets'),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            onPressed: () => context.go(AppMode.widgets.route),
+            icon: OaIcons.icon(OaIcons.widgets, size: 20, color: fg),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Center(
@@ -689,6 +697,17 @@ class _AppShellState extends ConsumerState<AppShell> {
           tooltip: 'App Guide',
           onPressed: () => context.push('/guide'),
           icon: OaIcons.icon(OaIcons.guide, size: 19, color: Theme.of(context).colorScheme.onSurface),
+        ),
+        IconButton(
+          tooltip: 'Widgets',
+          onPressed: () => context.go(AppMode.widgets.route),
+          icon: OaIcons.icon(
+            OaIcons.widgets,
+            size: 20,
+            color: widget.mode == AppMode.widgets
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurface,
+          ),
         ),
         IconButton(
           tooltip: compactMode ? 'Disable compact mode' : 'Enable compact mode',

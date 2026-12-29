@@ -710,10 +710,12 @@ class CloudFirestoreSyncService {
   ) async {
     final isInitial = !_initialConversationsLoaded;
     _initialConversationsLoaded = true;
-    final remoteDocs = snapshot.docs
-        .map((d) => ChatThread.fromDynamic(_normalizeMap(d.data(), fallbackId: d.id)))
-        .where((t) => t.id.isNotEmpty)
-        .toList(growable: false);
+    final root = _userDoc(_activeUid ?? '');
+    final remoteDocs = await _decodeThreadsWithSubcollectionFallback(
+      snapshot.docs,
+      root: root,
+      collectionName: 'conversations',
+    );
     final removedIds = isInitial
         ? const <String>{}
         : snapshot.docChanges
@@ -730,8 +732,8 @@ class CloudFirestoreSyncService {
             pushLocalMissing: isInitial,
           );
       if (isInitial && toPush.isNotEmpty) {
-        final root = _userDoc(_activeUid ?? '');
-        if (root != null) {
+        final activeRoot = _userDoc(_activeUid ?? '');
+        if (activeRoot != null) {
           for (final local in toPush) {
             final safeId = sanitizeId(local.id);
             final payload = prepareDocPayload({
@@ -739,7 +741,10 @@ class CloudFirestoreSyncService {
               'id': safeId,
               'updatedAt': _toEpochMs(local.updatedAtIso),
             });
-            await _writeDoc(root.collection('conversations').doc(safeId), payload);
+            await _writeDoc(
+              activeRoot.collection('conversations').doc(safeId),
+              payload,
+            );
           }
         }
       }
@@ -752,10 +757,12 @@ class CloudFirestoreSyncService {
   ) async {
     final isInitial = !_initialWorkLoaded;
     _initialWorkLoaded = true;
-    final remoteDocs = snapshot.docs
-        .map((d) => ChatThread.fromDynamic(_normalizeMap(d.data(), fallbackId: d.id)))
-        .where((t) => t.id.isNotEmpty)
-        .toList(growable: false);
+    final root = _userDoc(_activeUid ?? '');
+    final remoteDocs = await _decodeThreadsWithSubcollectionFallback(
+      snapshot.docs,
+      root: root,
+      collectionName: 'workProjects',
+    );
     final removedIds = isInitial
         ? const <String>{}
         : snapshot.docChanges
@@ -772,8 +779,8 @@ class CloudFirestoreSyncService {
             pushLocalMissing: isInitial,
           );
       if (isInitial && toPush.isNotEmpty) {
-        final root = _userDoc(_activeUid ?? '');
-        if (root != null) {
+        final activeRoot = _userDoc(_activeUid ?? '');
+        if (activeRoot != null) {
           for (final local in toPush) {
             final safeId = sanitizeId(local.id);
             final payload = prepareDocPayload({
@@ -781,12 +788,55 @@ class CloudFirestoreSyncService {
               'id': safeId,
               'updatedAt': _toEpochMs(local.updatedAtIso),
             });
-            await _writeDoc(root.collection('workProjects').doc(safeId), payload);
+            await _writeDoc(
+              activeRoot.collection('workProjects').doc(safeId),
+              payload,
+            );
           }
         }
       }
     });
     _markSynced();
+  }
+
+  Future<List<ChatThread>> _decodeThreadsWithSubcollectionFallback(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
+    required DocumentReference<Map<String, dynamic>>? root,
+    required String collectionName,
+  }) async {
+    final results = <ChatThread>[];
+    for (final d in docs) {
+      final normalized = _normalizeMap(d.data(), fallbackId: d.id);
+      var thread = ChatThread.fromDynamic(normalized);
+      if (thread.id.isEmpty) {
+        continue;
+      }
+      if (thread.messages.isEmpty && root != null) {
+        try {
+          final subSnap = await root
+              .collection(collectionName)
+              .doc(d.id)
+              .collection('messages')
+              .get();
+          if (subSnap.docs.isNotEmpty) {
+            final subMessages = subSnap.docs
+                .map((m) => _normalizeMap(m.data(), fallbackId: m.id))
+                .toList();
+            subMessages.sort((a, b) {
+              final ta = _toEpochMs(a['timestamp'] ?? a['createdAt'] ?? 0);
+              final tb = _toEpochMs(b['timestamp'] ?? b['createdAt'] ?? 0);
+              return ta.compareTo(tb);
+            });
+            normalized['messages'] = subMessages;
+            thread = ChatThread.fromDynamic(normalized);
+          }
+        } catch (_) {
+          // Subcollection missing or inaccessible; keep thread metadata.
+        }
+      }
+      results.add(thread);
+    }
+    return results;
   }
 
   Future<void> _handleNotebooksSnapshot(
@@ -1379,17 +1429,29 @@ class CloudFirestoreSyncService {
     Map<String, dynamic> raw, {
     required String fallbackId,
   }) {
-    final out = <String, dynamic>{};
-    for (final entry in raw.entries) {
-      final value = entry.value;
-      if (value is Timestamp) {
-        out[entry.key] = value.millisecondsSinceEpoch;
-      } else {
-        out[entry.key] = value;
-      }
-    }
+    final out = _normalizeValue(raw) as Map<String, dynamic>;
     out.putIfAbsent('id', () => fallbackId);
     return out;
+  }
+
+  static dynamic _normalizeValue(dynamic value) {
+    if (value is Timestamp) {
+      return value.millisecondsSinceEpoch;
+    }
+    if (value is DateTime) {
+      return value.millisecondsSinceEpoch;
+    }
+    if (value is Map) {
+      final out = <String, dynamic>{};
+      for (final entry in value.entries) {
+        out[entry.key.toString()] = _normalizeValue(entry.value);
+      }
+      return out;
+    }
+    if (value is List) {
+      return value.map(_normalizeValue).toList(growable: false);
+    }
+    return value;
   }
 
   static dynamic _tryDecodeJson(String? raw) {

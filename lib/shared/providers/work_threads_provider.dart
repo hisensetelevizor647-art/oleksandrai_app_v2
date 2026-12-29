@@ -233,9 +233,19 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
       if (remote.id.isEmpty) continue;
       remoteIds.add(remote.id);
       final local = byId[remote.id];
-      if (local == null ||
+      if (local == null) {
+        byId[remote.id] = remote;
+      } else if (remote.messages.isNotEmpty && local.messages.isEmpty) {
+        // Always prefer populated remote project over an empty local shell.
+        byId[remote.id] = remote;
+      } else if (local.messages.isNotEmpty && remote.messages.isEmpty) {
+        // Preserve populated local messages over an empty remote stub.
+      } else if (remote.messages.length > local.messages.length &&
           remote.updatedAt.millisecondsSinceEpoch >=
-              local.updatedAt.millisecondsSinceEpoch) {
+              local.updatedAt.millisecondsSinceEpoch - 5000) {
+        byId[remote.id] = remote;
+      } else if (remote.updatedAt.millisecondsSinceEpoch >=
+          local.updatedAt.millisecondsSinceEpoch) {
         byId[remote.id] = remote;
       }
     }
@@ -250,8 +260,9 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
               .where((r) => r.id == local.id)
               .firstOrNull;
           if (remoteMatch != null &&
-              local.updatedAt.millisecondsSinceEpoch >
-                  remoteMatch.updatedAt.millisecondsSinceEpoch) {
+              ((local.messages.isNotEmpty && remoteMatch.messages.isEmpty) ||
+                  local.updatedAt.millisecondsSinceEpoch >
+                      remoteMatch.updatedAt.millisecondsSinceEpoch)) {
             toPush.add(local);
           }
         }
@@ -273,9 +284,22 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
       ];
     }
 
-    final nextActiveId = nextThreads.any((t) => t.id == current.activeThreadId)
-        ? current.activeThreadId
-        : nextThreads.first.id;
+    final currentActive = nextThreads
+        .where((t) => t.id == current.activeThreadId)
+        .firstOrNull;
+    final isCurrentEmptyPlaceholder =
+        currentActive == null ||
+        (currentActive.messages.isEmpty &&
+            (currentActive.title.trim().isEmpty ||
+                currentActive.title == 'New project' ||
+                currentActive.title == 'New chat' ||
+                currentActive.title == 'Робочий проект'));
+    final newestWithMessages = nextThreads
+        .where((t) => t.messages.isNotEmpty)
+        .firstOrNull;
+    final nextActiveId = (isCurrentEmptyPlaceholder && newestWithMessages != null)
+        ? newestWithMessages.id
+        : (currentActive != null ? currentActive.id : nextThreads.first.id);
     final nextState = ChatThreadsState(
       activeThreadId: nextActiveId,
       threads: nextThreads,

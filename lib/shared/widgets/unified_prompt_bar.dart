@@ -585,12 +585,18 @@ class UnifiedPromptBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = isDarkPanel || Theme.of(context).brightness == Brightness.dark;
-    final outerBg = dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF);
+    final systemDark = Theme.of(context).brightness == Brightness.dark;
+    final dark = isDarkPanel || systemDark;
+    // Outer area and bottom SafeArea always follow the app theme so temporary chat
+    // highlights ONLY the rounded PromptBar card itself — never the area below it.
+    final outerBg = systemDark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF);
+    final outerFgMuted = systemDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
     final cardBg = isDarkPanel
         ? const Color(0xFF18181B)
-        : (dark ? const Color(0xFF141418) : const Color(0xFFFFFFFF));
-    final borderColor = dark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+        : (systemDark ? const Color(0xFF141418) : const Color(0xFFFFFFFF));
+    final borderColor = isDarkPanel
+        ? Colors.white.withValues(alpha: 0.16)
+        : (systemDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7));
     final fg = dark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
     final fgMuted = dark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
     final chipBg = dark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
@@ -903,9 +909,9 @@ class UnifiedPromptBar extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
-                        color: fgMuted.withValues(alpha: 0.72),
+                        color: outerFgMuted.withValues(alpha: 0.72),
                         decoration: footerOnTap != null ? TextDecoration.underline : null,
-                        decorationColor: fgMuted.withValues(alpha: 0.35),
+                        decorationColor: outerFgMuted.withValues(alpha: 0.35),
                       ),
                     ),
                   ),

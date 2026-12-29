@@ -88,8 +88,6 @@ class ModeSwitchPopup extends StatelessWidget {
     final primaryModes = [
       (mode: AppMode.chat, title: _tr('chat'), subtitle: _tr('chat_sub'), svg: OaIcons.newChat),
       (mode: AppMode.work, title: _tr('work'), subtitle: _tr('work_sub'), svg: OaIcons.work),
-      (mode: AppMode.code, title: _tr('code'), subtitle: _tr('code_sub'), svg: OaIcons.codeEditor),
-      (mode: AppMode.learn, title: _tr('learn'), subtitle: _tr('learn_sub'), svg: OaIcons.learnMode),
     ];
 
     return Container(
