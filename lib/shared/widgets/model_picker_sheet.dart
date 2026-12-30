@@ -166,7 +166,6 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
     required bool selected,
     required VoidCallback onTap,
     String? badge,
-    String? leadingSvg,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
@@ -186,33 +185,13 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: _cardHeight),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: border),
             ),
             child: Row(
               children: [
-                if (leadingSvg != null) ...[
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: selected ? fg : selectedBg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: OaIcons.icon(
-                        leadingSvg,
-                        size: 17,
-                        color: selected
-                            ? (isDark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF))
-                            : fg,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 11),
-                ],
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -273,19 +252,11 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
 
   Widget _modelCard(BuildContext context, AiModelProfile p) {
     final desc = _modelDescriptions[p.id]?[widget.language];
-    final svg = switch (p.id) {
-      'ultra-4' => OaIcons.thinking,
-      'thinking-4' || 'thinking-3' || 'thinking' => OaIcons.thinking,
-      'jules-4' || 'jules' => OaIcons.codeEditor,
-      'design-1-3' || 'design-1-2' => OaIcons.canvas,
-      _ => OaIcons.spark,
-    };
     return _tile(
       context: context,
       title: safeModelDisplayName(p),
       subtitle: desc,
       badge: p.id == 'design-1-3' ? 'new' : null,
-      leadingSvg: svg,
       selected: p.id == _selected,
       onTap: () {
         setState(() => _selected = p.id);
@@ -494,7 +465,6 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
                       context: context,
                       title: 'Image Fast',
                       subtitle: _modelDescriptions['image_fast']?[lang],
-                      leadingSvg: OaIcons.spark,
                       selected: _isImageFastSelected(),
                       onTap: () {
                         setState(() => _selected = 'fast');
@@ -505,7 +475,6 @@ class _ModelPickerSheetState extends State<ModelPickerSheet> {
                       context: context,
                       title: 'Image Pro',
                       subtitle: _modelDescriptions['image_pro']?[lang],
-                      leadingSvg: OaIcons.photoStudio,
                       selected: _isImageProSelected(),
                       onTap: () {
                         setState(() => _selected = 'pro');

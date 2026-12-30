@@ -227,9 +227,11 @@ class GeminiLiveService {
           'systemInstruction': <String, dynamic>{
             'parts': <Map<String, dynamic>>[
               <String, dynamic>{
-                'text': systemInstruction.trim().isNotEmpty
-                    ? systemInstruction.trim()
-                    : 'You are OleksandrAi in real-time voice mode. Keep answers concise, natural, warm, and conversational.',
+                'text': '${systemInstruction.trim().isNotEmpty ? systemInstruction.trim() : "You are OleksandrAi in real-time voice mode. Keep answers concise, natural, warm, and conversational."}\n\n'
+                    'Pronunciation rules (ALWAYS follow when speaking):\n'
+                    '- Pronounce "OleksandrAi" naturally as "Олександр Ей Ай" (in Ukrainian/Slovak) or "Oleksandr A-I" (in English) — never spell it letter-by-letter.\n'
+                    '- Pronounce "Oleksandrtest" smoothly as "Олександр тест" (Ukrainian) / "Oleksandr test" (English/Slovak).\n'
+                    '- Read "PromptBar", "Fast Research", "Deep Research", "Photo Studio", "Learn Mode", "Work", "Connectors", "Translator", and "Cloud Firestore" naturally as fluent spoken words.',
               },
             ],
           },

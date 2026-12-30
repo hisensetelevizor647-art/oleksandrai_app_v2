@@ -705,18 +705,20 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
               );
             },
           ),
-          if (jumpPointId != null)
+          if (activeMessages.isNotEmpty)
             Positioned(
-              right: 4,
+              right: 2,
               top: 0,
               bottom: 0,
               child: Center(
-                child: _TimelineJumpHandle(
-                  onPressed: () => _jumpToMessage(
-                    messageId: jumpPointId,
-                    inMessages: activeMessages,
+                child: _ConversationDotRail(
+                  messages: activeMessages,
+                  activeMessageId: jumpPointId,
+                  onTap: () => _showConversationNavigatorSheet(
+                    messages: activeMessages,
+                    activeMessageId: jumpPointId,
+                    appLanguage: appLanguage,
                   ),
-                  active: currentSnapshotPointId != null,
                 ),
               ),
             ),
@@ -1912,6 +1914,192 @@ class _AiConversationScreenState extends ConsumerState<AiConversationScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Snapshot point updated')));
+  }
+
+  Future<void> _showConversationNavigatorSheet({
+    required List<AppMessage> messages,
+    String? activeMessageId,
+    required String appLanguage,
+  }) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF);
+    final cardBg = isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
+    final border = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+    final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+    final muted = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
+
+    final titleText = switch (appLanguage) {
+      'uk' => 'Навігатор діалогу',
+      'sk' => 'Navigátor konverzácie',
+      _ => 'Conversation navigator',
+    };
+    final youLabel = switch (appLanguage) {
+      'uk' => 'Ви',
+      'sk' => 'Vy',
+      _ => 'You',
+    };
+
+    String previewOf(String raw) {
+      final cleaned = raw
+          .replaceAll(RegExp(r'```[\s\S]*?```'), ' [code] ')
+          .replaceAll(RegExp(r'[#*`>_~]'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (cleaned.isEmpty) return '…';
+      return cleaned;
+    }
+
+    final targetId = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10, bottom: 10),
+                  decoration: BoxDecoration(
+                    color: muted.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$titleText (${messages.length})',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: AppStrings.of('common_close', appLanguage),
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      icon: OaIcons.icon(OaIcons.close, size: 19, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: border),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                  itemCount: messages.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (ctx, index) {
+                    final msg = messages[index];
+                    final isUser = msg.role == 'user';
+                    final isHighlighted = msg.id == activeMessageId;
+                    return Material(
+                      color: isHighlighted ? cardBg : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => Navigator.of(sheetCtx).pop(msg.id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isHighlighted
+                                  ? fg.withValues(alpha: 0.3)
+                                  : border.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isUser ? fg : cardBg,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: isUser ? Colors.transparent : border,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      isUser ? youLabel : 'OleksandrAi',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isUser
+                                            ? (isDark
+                                                ? const Color(0xFF09090B)
+                                                : const Color(0xFFFFFFFF))
+                                            : fg,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '#${index + 1}',
+                                    style: TextStyle(fontSize: 11, color: muted),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}',
+                                    style: TextStyle(fontSize: 11, color: muted),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                previewOf(msg.content),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  height: 1.32,
+                                  color: fg.withValues(alpha: isUser ? 0.96 : 0.82),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (targetId != null && mounted) {
+      await _jumpToMessage(messageId: targetId, inMessages: messages);
+    }
   }
 
   Future<void> _jumpToMessage({
@@ -4109,39 +4297,58 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-class _TimelineJumpHandle extends StatelessWidget {
-  const _TimelineJumpHandle({required this.onPressed, required this.active});
+class _ConversationDotRail extends StatelessWidget {
+  const _ConversationDotRail({
+    required this.messages,
+    required this.onTap,
+    this.activeMessageId,
+  });
 
-  final void Function() onPressed;
-  final bool active;
+  final List<AppMessage> messages;
+  final String? activeMessageId;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: active ? 'Jump to snapshot' : 'Jump to resume point',
-      onPressed: onPressed,
-      style: ButtonStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          scheme.surfaceContainerLowest.withValues(alpha: .88),
-        ),
-        shape: const WidgetStatePropertyAll(CircleBorder()),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
-        ),
-      ),
-      icon: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(
-          3,
-          (index) => Container(
-            width: active ? 18 : 14,
-            height: 2,
-            margin: const EdgeInsets.symmetric(vertical: 2),
-            decoration: BoxDecoration(
-              color: active ? scheme.primary : scheme.onSurfaceVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+    final muted = isDark ? const Color(0xFF52525B) : const Color(0xFFC4C4CC);
+
+    final userPrompts =
+        messages.where((m) => m.role == 'user').toList(growable: false);
+    final source = userPrompts.isNotEmpty ? userPrompts : messages;
+    const maxDots = 14;
+    final dotItems = source.length <= maxDots
+        ? source
+        : source.sublist(source.length - maxDots);
+    final activeIdx = dotItems.indexWhere((m) => m.id == activeMessageId);
+    final resolvedActive = activeIdx >= 0 ? activeIdx : dotItems.length - 1;
+
+    return Tooltip(
+      message: 'Conversation navigator',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < dotItems.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: i == resolvedActive ? 14 : 6,
+                  height: 3.5,
+                  margin: const EdgeInsets.symmetric(vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: i == resolvedActive
+                        ? fg.withValues(alpha: 0.9)
+                        : muted.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

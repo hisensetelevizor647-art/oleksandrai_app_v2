@@ -49,7 +49,10 @@ class OverlayPromptService : Service() {
     } catch (_: Throwable) {
       // Fall back cleanly if the system rejects foreground promotion.
     }
-    showOverlay()
+    val startVoice =
+      intent?.getBooleanExtra("start_voice", false) == true ||
+        intent?.action == "ai.oleksandrai.app.OVERLAY_VOICE"
+    showOverlay(startVoice = startVoice)
     return START_NOT_STICKY
   }
 
@@ -99,7 +102,7 @@ class OverlayPromptService : Service() {
     super.onDestroy()
   }
 
-  private fun showOverlay() {
+  private fun showOverlay(startVoice: Boolean = false) {
     if (!canDrawOverlays()) {
       openOverlayPermission()
       stopSelf()
@@ -107,7 +110,11 @@ class OverlayPromptService : Service() {
     }
 
     if (overlayView != null) {
-      overlayController?.focusPrompt()
+      if (startVoice) {
+        overlayController?.showVoiceMode()
+      } else {
+        overlayController?.showPromptMode()
+      }
       return
     }
 
@@ -115,7 +122,7 @@ class OverlayPromptService : Service() {
       context = this,
       onDismiss = { stopSelf() },
     )
-    val view = controller.buildView()
+    val view = controller.buildView(startVoice = startVoice)
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
       WindowManager.LayoutParams.MATCH_PARENT,
@@ -125,16 +132,22 @@ class OverlayPromptService : Service() {
       PixelFormat.TRANSLUCENT,
     ).apply {
       gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-      softInputMode =
+      softInputMode = if (startVoice) {
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+          WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+      } else {
         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
           WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+      }
     }
 
     try {
       windowManager.addView(view, params)
       overlayController = controller
       overlayView = view
-      controller.focusPrompt()
+      if (!startVoice) {
+        controller.focusPrompt()
+      }
     } catch (_: Throwable) {
       controller.destroy()
       stopSelf()

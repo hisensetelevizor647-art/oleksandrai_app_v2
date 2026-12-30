@@ -65,6 +65,8 @@ class MainActivity : FlutterFragmentActivity() {
   private val audioWriteExecutor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var isMicRecording = false
+  @Volatile private var liveMicGeneration = 0L
+  private var activeSinkGeneration = -1L
   private var micThread: Thread? = null
   private lateinit var healthPermissionLauncher: ActivityResultLauncher<Set<String>>
   private lateinit var screenshotLauncher: ActivityResultLauncher<Intent>
@@ -303,11 +305,16 @@ class MainActivity : FlutterFragmentActivity() {
     liveAudioMicChannel.setStreamHandler(object : EventChannel.StreamHandler {
       override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         liveAudioMicSink = events
+        activeSinkGeneration = liveMicGeneration
       }
 
       override fun onCancel(arguments: Any?) {
+        val cancelledGen = activeSinkGeneration
         liveAudioMicSink = null
-        stopLiveMic()
+        // Never let a late onCancel from an older subscription stop a newer AudioRecord
+        if (cancelledGen == liveMicGeneration && isMicRecording) {
+          stopLiveMic()
+        }
       }
     })
 
@@ -1148,6 +1155,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     audioRecord = recorder
+    val myGeneration = ++liveMicGeneration
+    activeSinkGeneration = myGeneration
     isMicRecording = true
     try {
       recorder.startRecording()
@@ -1161,7 +1170,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     micThread = Thread({
       val chunk = ByteArray(3200) // ~100ms at 16kHz 16-bit mono
-      while (isMicRecording) {
+      while (isMicRecording && myGeneration == liveMicGeneration) {
         val read = try {
           recorder.read(chunk, 0, chunk.size)
         } catch (_: Throwable) {

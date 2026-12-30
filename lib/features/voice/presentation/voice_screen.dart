@@ -29,7 +29,10 @@ enum _OrbState {
 }
 
 class VoiceScreen extends ConsumerStatefulWidget {
-  const VoiceScreen({super.key});
+  const VoiceScreen({super.key, this.halfScreen = false});
+
+  /// When true, renders as a compact ~50%-height floating bottom sheet overlay.
+  final bool halfScreen;
 
   @override
   ConsumerState<VoiceScreen> createState() => _VoiceScreenState();
@@ -61,6 +64,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
   bool _fallbackBusy = false;
   bool _fallbackListening = false;
   bool _ttsSpeaking = false;
+  bool _micStarting = false;
   int _bargeInStreak = 0;
   String _selectedVoice = 'Puck';
 
@@ -168,9 +172,8 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
             _connecting = false;
             _orbState = _muted ? _OrbState.muted : _OrbState.listening;
           });
-          if (!_muted) {
-            await _startNativeMic();
-          }
+          // Mic is started once from _startSession after connect() resolves
+          // to avoid double concurrent EventChannel subscriptions.
           break;
         case GeminiLiveEventType.audio:
           if (_muted) return;
@@ -337,30 +340,48 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
   }
 
   Future<void> _startNativeMic() async {
-    await _stopNativeMic();
-    final started = await _audioBridge.startMic();
-    if (!started) return;
-    _micSub = _audioBridge.micStream().listen((chunk) {
-      if (_muted || !mounted) return;
-      _liveService.sendAudioPcm(chunk.pcmBase64);
-      final smooth = _micLevel * 0.45 + chunk.level * 0.55;
-      if (_orbState == _OrbState.speaking && _voiceInterruptEnabled) {
-        if (chunk.level > 0.22) {
-          _bargeInStreak++;
-          if (_bargeInStreak >= 2) {
+    if (_micStarting || _muted) return;
+    _micStarting = true;
+    try {
+      await _micSub?.cancel();
+      _micSub = null;
+      // Subscribe to EventChannel FIRST so Android registers liveAudioMicSink
+      // before startMic() begins pushing PCM frames.
+      _micSub = _audioBridge.micStream().listen((chunk) {
+        if (_muted || !mounted) return;
+        _liveService.sendAudioPcm(chunk.pcmBase64);
+        final smooth = _micLevel * 0.45 + chunk.level * 0.55;
+        if (_orbState == _OrbState.speaking && _voiceInterruptEnabled) {
+          if (chunk.level > 0.22) {
+            _bargeInStreak++;
+            if (_bargeInStreak >= 2) {
+              _bargeInStreak = 0;
+              unawaited(_interruptSpeech());
+            }
+          } else {
             _bargeInStreak = 0;
-            unawaited(_interruptSpeech());
           }
         } else {
           _bargeInStreak = 0;
         }
-      } else {
-        _bargeInStreak = 0;
+        if ((smooth - _micLevel).abs() > 0.015) {
+          setState(() => _micLevel = smooth);
+        }
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      if (_muted || !mounted) {
+        await _micSub?.cancel();
+        _micSub = null;
+        return;
       }
-      if ((smooth - _micLevel).abs() > 0.015) {
-        setState(() => _micLevel = smooth);
+      final started = await _audioBridge.startMic();
+      if (!started && mounted) {
+        await _micSub?.cancel();
+        _micSub = null;
       }
-    });
+    } finally {
+      _micStarting = false;
+    }
   }
 
   Future<void> _stopNativeMic() async {
@@ -425,6 +446,39 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
     );
   }
 
+  String _normalizeForSpeech(String raw, String lang) {
+    var out = raw;
+    if (lang == 'uk') {
+      out = out.replaceAll(
+        RegExp(r'OleksandrAi', caseSensitive: false),
+        'Олександр Ей Ай',
+      );
+      out = out.replaceAll(
+        RegExp(r'Oleksandrtest', caseSensitive: false),
+        'Олександр тест',
+      );
+    } else if (lang == 'sk') {
+      out = out.replaceAll(
+        RegExp(r'OleksandrAi', caseSensitive: false),
+        'Oleksandr Ej Aj',
+      );
+      out = out.replaceAll(
+        RegExp(r'Oleksandrtest', caseSensitive: false),
+        'Oleksandr test',
+      );
+    } else {
+      out = out.replaceAll(
+        RegExp(r'OleksandrAi', caseSensitive: false),
+        'Oleksandr A I',
+      );
+      out = out.replaceAll(
+        RegExp(r'Oleksandrtest', caseSensitive: false),
+        'Oleksandr test',
+      );
+    }
+    return out;
+  }
+
   Future<void> _sendFallbackPrompt(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _fallbackBusy) return;
@@ -482,7 +536,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
         _ => 'en-US',
       });
       if (!_muted) {
-        await _tts.speak(reply);
+        await _tts.speak(_normalizeForSpeech(reply, lang));
       } else {
         setState(() => _orbState = _OrbState.muted);
       }
@@ -858,11 +912,10 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
     final activePreview = _cameraImageBase64 ?? _screenshotImageBase64;
     final isAiActive = _orbState == _OrbState.speaking || _orbState == _OrbState.thinking;
 
-    return Scaffold(
-      backgroundColor: pageBg,
-      body: SafeArea(
-        child: Column(
-          children: [
+    final voiceContent = SafeArea(
+      top: !widget.halfScreen,
+      child: Column(
+        children: [
             // Clean Header
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -1275,7 +1328,31 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
             ),
           ],
         ),
-      ),
+      );
+
+    if (widget.halfScreen) {
+      return Material(
+        color: Colors.black.withValues(alpha: 0.42),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            height: MediaQuery.sizeOf(context).height * 0.52,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: pageBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(color: border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: voiceContent,
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: pageBg,
+      body: voiceContent,
     );
   }
 }
@@ -1429,36 +1506,16 @@ class _DotSpherePainter extends CustomPainter {
         ? Color.lerp(accent, const Color(0xFF06B6D4), 0.35 + 0.35 * math.sin(t * 1.8).abs()) ?? accent
         : accent;
 
-    // Soft ambient radial glow
-    final glowRadius = baseRadius * (1.45 + energy * 0.35);
+    // Soft ambient radial glow (NO outer stroke rings — pure floating dot-sphere)
+    final glowRadius = baseRadius * (1.42 + energy * 0.34);
     final glowPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          activeColor.withValues(alpha: (isDark ? 0.26 : 0.17) + energy * 0.22),
+          activeColor.withValues(alpha: (isDark ? 0.28 : 0.18) + energy * 0.24),
           activeColor.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: glowRadius));
     canvas.drawCircle(Offset(cx, cy), glowRadius, glowPaint);
-
-    // Rotating dual energy rings during thinking / speaking
-    if (state == _OrbState.speaking || state == _OrbState.thinking || energy > 0.2) {
-      final ringPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = state == _OrbState.speaking ? 1.5 : 1.0
-        ..color = activeColor.withValues(alpha: (0.14 + energy * 0.26).clamp(0.0, 0.48));
-      canvas.drawCircle(
-        Offset(cx, cy),
-        baseRadius * (1.16 + 0.09 * math.sin(t * 3.2) + energy * 0.15),
-        ringPaint,
-      );
-      if (state == _OrbState.speaking) {
-        canvas.drawCircle(
-          Offset(cx, cy),
-          baseRadius * (1.31 + 0.07 * math.cos(t * 2.6) + energy * 0.21),
-          ringPaint..color = activeColor.withValues(alpha: (0.08 + energy * 0.18).clamp(0.0, 0.34)),
-        );
-      }
-    }
 
     final speedFactor = state == _OrbState.thinking
         ? 2.2
@@ -1483,16 +1540,17 @@ class _DotSpherePainter extends CustomPainter {
       var y = y0;
       var z = math.sin(theta) * ringRadius;
 
-      // Genuine 3D spherical harmonic morphing
+      // Expressive 3D spherical harmonic morphing & flowing wave crests
       final disp = switch (state) {
         _OrbState.speaking => 1.0 +
-            (0.16 * math.sin(3 * theta + t * 2.8) * math.cos(2 * phi - t * 2.1) +
-                    0.10 * math.sin(5 * phi + t * 3.7)) *
+            (0.18 * math.sin(3 * theta + t * 3.1) * math.cos(2 * phi - t * 2.4) +
+                    0.12 * math.sin(5 * phi + t * 4.1) +
+                    0.07 * math.cos(4 * theta - 3 * phi + t * 2.9)) *
                 energy,
         _OrbState.thinking => 1.0 +
-            0.12 * math.sin(2 * theta - t * 4.0 + phi * 3.0) * energy,
+            0.13 * math.sin(2 * theta - t * 4.0 + phi * 3.0) * energy,
         _OrbState.listening => 1.0 +
-            (0.08 * math.sin(4 * theta + t * 2.0) * math.sin(3 * phi)) * energy,
+            (0.09 * math.sin(4 * theta + t * 2.2) * math.sin(3 * phi)) * energy,
         _OrbState.connecting => 1.0 + 0.06 * math.sin(t * 4.0 + i * 0.12),
         _OrbState.muted => 1.0,
       };
@@ -1511,8 +1569,11 @@ class _DotSpherePainter extends CustomPainter {
       final py = cy + y2 * baseRadius * perspective;
 
       final depth = ((z2 + 1.25) / 2.5).clamp(0.0, 1.0);
-      final dotRadius = (1.1 + depth * 2.7) * (1.0 + energy * 0.28);
-      final alpha = (0.14 + depth * 0.85).clamp(0.0, 1.0);
+      final wavePulse = state == _OrbState.speaking
+          ? (1.0 + 0.25 * math.sin(theta * 2.0 + phi * 3.0 + t * 4.5).abs() * energy)
+          : 1.0;
+      final dotRadius = (1.1 + depth * 2.8) * (1.0 + energy * 0.26) * wavePulse;
+      final alpha = (0.16 + depth * 0.84).clamp(0.0, 1.0);
 
       projected.add((x: px, y: py, z: z2, r: dotRadius, alpha: alpha));
     }
