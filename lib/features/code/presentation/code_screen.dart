@@ -938,13 +938,22 @@ class _CodePromptPanel extends StatelessWidget {
 
         final isDark = Theme.of(context).brightness == Brightness.dark;
         return Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF121215) : Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            color: isDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9),
+            borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black12,
+              color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
             ),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -972,8 +981,15 @@ class _CodePromptPanel extends StatelessWidget {
                     minLines: 1,
                     maxLines: maxLines,
                     style: const TextStyle(fontSize: 16),
-                    decoration: const InputDecoration.collapsed(
+                    decoration: const InputDecoration(
                       hintText: 'Опишіть зміни або нові функції...',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      filled: false,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
                     ),
                     onSubmitted: (_) => onSend(),
                   ),
@@ -1014,18 +1030,6 @@ class _CodePromptPanel extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: webEnabled ? 'Web' : 'Local',
-                    onPressed: onWebTap,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-                    icon: OaIcons.icon(
-                      OaIcons.fastResearch,
-                      size: 17,
-                      color: webEnabled ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(width: 4),

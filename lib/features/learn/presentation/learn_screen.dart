@@ -5,10 +5,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/constants/api_defaults.dart';
 import '../../../core/models/ai_model_profile.dart';
+import '../../../core/services/murf_service.dart';
 import '../../../shared/models/chat_thread.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
@@ -62,6 +65,10 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
 
   // Quiz / Test Studio State
   bool _generatingQuiz = false;
+  bool _audioNarrationBusy = false;
+  bool _audioPlaying = false;
+  final FlutterTts _studyTts = FlutterTts();
+  final MurfService _murfService = MurfService();
   List<_QuizQuestion> _generatedQuiz = const [];
   List<int?> _quizAnswers = const [];
   int _currentQuizQuestionIndex = 0;
@@ -95,8 +102,66 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
 
   @override
   void dispose() {
+    _studyTts.stop();
     searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleAudioNarration(LearnNotebook notebook) async {
+    if (_audioPlaying) {
+      await _studyTts.stop();
+      if (mounted) setState(() => _audioPlaying = false);
+      return;
+    }
+    if (_audioNarrationBusy) return;
+    final combined = notebook.resources.map((r) => '${r.title}: ${r.content}').join('\n').trim();
+    if (combined.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Додайте джерела для створення аудіозведення.')),
+      );
+      return;
+    }
+    setState(() => _audioNarrationBusy = true);
+    final lang = ref.read(appLanguageProvider);
+    final script = combined.length > 900 ? combined.substring(0, 900) : combined;
+    try {
+      final apiSettings = ref.read(apiSettingsProvider).value;
+      final murfKey = (apiSettings?.keys['murf'] ?? '').trim().isNotEmpty
+          ? apiSettings!.keys['murf']!.trim()
+          : (ApiDefaults.keys['murf'] ?? '').trim();
+      if (murfKey.isNotEmpty) {
+        _murfService.setCustomApiKey(murfKey);
+        await _murfService.generateSpeech(
+          text: script,
+          locale: lang == 'uk' ? 'uk-UA' : (lang == 'sk' ? 'sk-SK' : 'en-US'),
+        );
+      }
+    } catch (_) {
+      // Automatic fallback to on-device TTS playback.
+    }
+    try {
+      await _studyTts.setLanguage(lang == 'uk' ? 'uk-UA' : (lang == 'sk' ? 'sk-SK' : 'en-US'));
+      _studyTts.setCompletionHandler(() {
+        if (mounted) setState(() => _audioPlaying = false);
+      });
+      _studyTts.setCancelHandler(() {
+        if (mounted) setState(() => _audioPlaying = false);
+      });
+      if (mounted) {
+        setState(() {
+          _audioNarrationBusy = false;
+          _audioPlaying = true;
+        });
+      }
+      await _studyTts.speak(script);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _audioNarrationBusy = false;
+          _audioPlaying = false;
+        });
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -755,62 +820,42 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             if (_hubFiltersExpanded) ...[
-              // Banner
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF121215) : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
-                ),
-                child: Row(
-                  children: [
-                    OaIcons.icon(OaIcons.learnMode, size: 26, color: scheme.primary),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Learn Mode',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            tr(
-                              'Створюйте блокноти, додавайте ресурси (файли, чати як контекст, посилання, PDF) та навчайтесь з ШІ.',
-                              'Create notebooks, attach sources (files, chats, links, PDFs), and study with AI.',
-                              'Vytvárajte zošity, pridávajte zdroje (súbory, čety, odkazy, PDF) a učte sa s AI.',
-                            ),
-                            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
               // Search and New Notebook Row
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: searchController,
-                      style: const TextStyle(fontSize: 16),
-                      decoration: InputDecoration(
-                        hintText: tr('Пошук блокнотів...', 'Search notebooks...', 'Hľadať zošity...'),
-                        prefixIcon: const Icon(CupertinoIcons.search, size: 18),
-                        isDense: true,
-                        filled: true,
-                        fillColor: isDark ? const Color(0xFF18181B) : Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
                         ),
                       ),
-                      onChanged: (v) => setState(() => notebookSearchQuery = v.trim()),
+                      child: Row(
+                        children: [
+                          OaIcons.icon(OaIcons.search, size: 17, color: scheme.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: searchController,
+                              style: const TextStyle(fontSize: 16),
+                              decoration: InputDecoration(
+                                hintText: tr('Пошук блокнотів...', 'Search notebooks...', 'Hľadať zošity...'),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              onChanged: (v) => setState(() => notebookSearchQuery = v.trim()),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1831,7 +1876,73 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
         ),
         const SizedBox(height: 16),
 
-        // 2. Summary & Analytics Card
+        // 2. Audio Narration / Podcast Overview (Murf + TTS fallback)
+        Card(
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Center(
+                    child: OaIcons.icon(
+                      OaIcons.headphones,
+                      size: 20,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Audio Narration',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                      Text(
+                        _audioPlaying
+                            ? 'Відтворюється...'
+                            : 'Аудіозведення матеріалів блокнота',
+                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _audioNarrationBusy ? null : () => _toggleAudioNarration(notebook),
+                  icon: _audioNarrationBusy
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : OaIcons.icon(
+                          _audioPlaying ? OaIcons.stop : OaIcons.voice,
+                          size: 16,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                  label: Text(_audioPlaying ? 'Стоп' : 'Слухати'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 3. Summary & Analytics Card
         LearnSummaryWidget(
           title: 'Аналітика блокнота: ${notebook.title}',
           topics: topics.isEmpty
@@ -1844,11 +1955,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 ]
               : topics,
           progress: topics.isEmpty ? 0.0 : 0.85,
-          onVoiceSummary: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Генерація голосового зведення матеріалів...')),
-            );
-          },
+          onVoiceSummary: () => _toggleAudioNarration(notebook),
         ),
       ],
     );

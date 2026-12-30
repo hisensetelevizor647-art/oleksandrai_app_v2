@@ -55,6 +55,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
   bool _usingLiveWs = false;
   bool _muted = false;
   bool _subtitlesEnabled = true;
+  bool _showTextPanel = false;
   bool _connecting = true;
   bool _fallbackBusy = false;
   bool _fallbackListening = false;
@@ -1104,43 +1105,54 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF141418) : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: border),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _textController,
-                            style: TextStyle(fontSize: 16, color: fg),
-                            textInputAction: TextInputAction.send,
-                            onSubmitted: (_) => _sendTextMessage(),
-                            decoration: InputDecoration.collapsed(
-                              hintText: _t(
-                                'Напишіть або говоріть...',
-                                'Type or speak...',
-                                'Napíšte alebo hovorte...',
+                  if (_showTextPanel) ...[
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _textController,
+                              style: TextStyle(fontSize: 16, color: fg),
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _sendTextMessage(),
+                              decoration: InputDecoration(
+                                hintText: _t(
+                                  'Напишіть або говоріть...',
+                                  'Type or speak...',
+                                  'Napíšte alebo hovorte...',
+                                ),
+                                hintStyle: TextStyle(fontSize: 16, color: fgMuted),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
                               ),
-                              hintStyle: TextStyle(fontSize: 16, color: fgMuted),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        _VoiceHeaderBtn(
-                          svg: OaIcons.send,
-                          tooltip: _t('Надіслати', 'Send', 'Odoslať'),
-                          color: isDark ? Colors.black : Colors.white,
-                          bg: isDark ? Colors.white : const Color(0xFF09090B),
-                          onTap: _sendTextMessage,
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          _VoiceHeaderBtn(
+                            svg: OaIcons.send,
+                            tooltip: _t('Надіслати', 'Send', 'Odoslať'),
+                            color: isDark ? Colors.black : Colors.white,
+                            bg: isDark ? Colors.white : const Color(0xFF09090B),
+                            onTap: _sendTextMessage,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -1154,7 +1166,20 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
                       ),
                       Expanded(
                         child: _ActionPillBtn(
-                          svg: OaIcons.mic,
+                          svg: _showTextPanel ? OaIcons.close : OaIcons.keyboard,
+                          label: _t('Текст', 'Text', 'Text'),
+                          fg: _showTextPanel
+                              ? (isDark ? Colors.black : Colors.white)
+                              : fg,
+                          bg: _showTextPanel
+                              ? (isDark ? Colors.white : const Color(0xFF09090B))
+                              : cardBg,
+                          onTap: () => setState(() => _showTextPanel = !_showTextPanel),
+                        ),
+                      ),
+                      Expanded(
+                        child: _ActionPillBtn(
+                          svg: _muted ? OaIcons.micMuted : OaIcons.mic,
                           label: _muted
                               ? _t('Увімкн.', 'Unmute', 'Zapnúť')
                               : _t('Мікрофон', 'Mic', 'Mikrofón'),
@@ -1175,7 +1200,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
                                 onTap: _interruptSpeech,
                               )
                             : _ActionPillBtn(
-                                svg: OaIcons.voice,
+                                svg: OaIcons.captions,
                                 label: _subtitlesEnabled
                                     ? _t('Субт.', 'CC On', 'Titul.')
                                     : _t('Без CC', 'CC Off', 'Bez tit.'),
@@ -1345,24 +1370,43 @@ class _DotSpherePainter extends CustomPainter {
       _OrbState.muted => 0.02,
     };
 
-    // Subtle soft ambient glow behind the sphere
+    // Subtle soft ambient glow + rotating energy rings during thinking/speaking
     final glowPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          accent.withValues(alpha: (isDark ? 0.22 : 0.14) + energy * 0.16),
+          accent.withValues(alpha: (isDark ? 0.24 : 0.16) + energy * 0.22),
           accent.withValues(alpha: 0.0),
         ],
       ).createShader(
         Rect.fromCircle(
           center: Offset(cx, cy),
-          radius: baseRadius * (1.35 + energy * 0.25),
+          radius: baseRadius * (1.42 + energy * 0.3),
         ),
       );
     canvas.drawCircle(
       Offset(cx, cy),
-      baseRadius * (1.35 + energy * 0.25),
+      baseRadius * (1.42 + energy * 0.3),
       glowPaint,
     );
+
+    if (state == _OrbState.speaking || state == _OrbState.thinking || energy > 0.15) {
+      final ringPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = state == _OrbState.speaking ? 1.4 : 1.0
+        ..color = accent.withValues(alpha: (0.12 + energy * 0.24).clamp(0.0, 0.45));
+      canvas.drawCircle(
+        Offset(cx, cy),
+        baseRadius * (1.16 + 0.08 * math.sin(phase * 3.0) + energy * 0.16),
+        ringPaint,
+      );
+      if (state == _OrbState.speaking) {
+        canvas.drawCircle(
+          Offset(cx, cy),
+          baseRadius * (1.30 + 0.06 * math.cos(phase * 2.4) + energy * 0.22),
+          ringPaint..color = accent.withValues(alpha: (0.08 + energy * 0.16).clamp(0.0, 0.32)),
+        );
+      }
+    }
 
     final speedFactor = state == _OrbState.thinking
         ? 2.1

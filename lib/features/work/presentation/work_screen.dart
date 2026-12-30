@@ -1012,6 +1012,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               style: const TextStyle(fontSize: 14, height: 1.5),
               decoration: const InputDecoration(
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                filled: false,
                 hintText: 'Введіть текст або вставте код для роботи у канвасі...',
               ),
               onChanged: (_) => setState(() {}),

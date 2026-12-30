@@ -421,48 +421,86 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
-                        controller: queryController,
-                        style: const TextStyle(fontSize: 16),
-                        decoration: InputDecoration(
-                          hintText: 'URL or search query...',
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          filled: true,
-                          fillColor: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(999),
-                            borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
                           ),
                         ),
-                        onSubmitted: (_) => _searchOrOpen(),
+                        child: TextField(
+                          controller: queryController,
+                          style: const TextStyle(fontSize: 16),
+                          decoration: const InputDecoration(
+                            hintText: 'URL or search query...',
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            filled: false,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                          onSubmitted: (_) => _searchOrOpen(),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: _searchOrOpen,
-                      tooltip: 'Open',
-                      icon: OaIcons.icon(
-                        OaIcons.search,
-                        size: 19,
-                        color: Theme.of(context).colorScheme.onPrimary,
+                    Tooltip(
+                      message: 'Open',
+                      child: Material(
+                        color: isDark ? Colors.white : const Color(0xFF18181B),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _searchOrOpen,
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Center(
+                              child: OaIcons.icon(
+                                OaIcons.search,
+                                size: 19,
+                                color: isDark ? const Color(0xFF09090B) : Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    IconButton.filledTonal(
-                      onPressed: summarizing ? null : _summarizeCurrentPage,
-                      tooltip: 'AI summarize page',
-                      icon: summarizing
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : OaIcons.icon(
-                              OaIcons.spark,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.onSecondaryContainer,
+                    Tooltip(
+                      message: 'AI summarize page',
+                      child: Material(
+                        color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: summarizing ? null : _summarizeCurrentPage,
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Center(
+                              child: summarizing
+                                  ? SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: isDark ? Colors.white : const Color(0xFF18181B),
+                                      ),
+                                    )
+                                  : OaIcons.icon(
+                                      OaIcons.spark,
+                                      size: 18,
+                                      color: isDark ? Colors.white : const Color(0xFF18181B),
+                                    ),
                             ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),

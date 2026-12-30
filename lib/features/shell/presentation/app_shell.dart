@@ -1629,151 +1629,106 @@ class _MobileModeDrawer extends StatelessWidget {
                           decoration: BoxDecoration(
                             border: Border(top: BorderSide(color: bottomBorder)),
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                          child: Row(
                             children: [
-                              // Compact centered Profile / Sign-in row cleanly above New Chat
-                              Center(
-                                child: user != null
-                                    ? InkWell(
-                                        borderRadius: BorderRadius.circular(999),
-                                        onTap: () => onNavigate(AppMode.settings),
-                                        child: Container(
-                                          constraints: const BoxConstraints(minHeight: 36),
-                                          padding: const EdgeInsets.fromLTRB(4, 3, 12, 3),
-                                          decoration: BoxDecoration(
-                                            color: bottomBg,
-                                            borderRadius: BorderRadius.circular(999),
-                                            border: Border.all(color: bottomBorder),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              CircleAvatar(
-                                                radius: 13,
-                                                backgroundImage: (user.photoUrl ?? '').isNotEmpty
-                                                    ? NetworkImage(user.photoUrl!)
-                                                    : null,
-                                                child: (user.photoUrl ?? '').isNotEmpty
-                                                    ? null
-                                                    : Text(
-                                                        user.initial,
-                                                        style: const TextStyle(fontSize: 10.5),
-                                                      ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Flexible(
-                                                child: Text(
-                                                  user.displayName,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: bottomFg,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      )
-                                    : OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize: const Size(0, 36),
-                                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                                          side: BorderSide(color: bottomBorder),
-                                          backgroundColor: bottomBg,
-                                          foregroundColor: bottomFg,
-                                          shape: const StadiumBorder(),
-                                        ),
-                                        onPressed: () {
-                                          Navigator.of(context).pop();
-                                          context.push('/auth');
-                                        },
-                                        child: Text(
-                                          t('sidebar_sign_in'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                              const SizedBox(height: 8),
-                              // Centered wide New Chat pill button + Settings aligned right
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Material(
-                                      color: bottomFg,
-                                      borderRadius: BorderRadius.circular(999),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(999),
-                                        onTap: onNewChat,
-                                        child: Container(
-                                          height: 44,
-                                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              OaIcons.icon(
-                                                OaIcons.newChat,
-                                                size: 18,
-                                                color: bottomInv,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Flexible(
-                                                child: Text(
-                                                  newChatLabel,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: bottomInv,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Tooltip(
-                                    message: t('sidebar_settings'),
-                                    child: Material(
+                              // Bottom-left: Profile icon/avatar → /settings
+                              Tooltip(
+                                message: user?.displayName ?? t('sidebar_settings'),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => onNavigate(AppMode.settings),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
                                       color: currentMode == AppMode.settings ? bottomFg : bottomBg,
-                                      shape: const CircleBorder(),
-                                      child: InkWell(
-                                        customBorder: const CircleBorder(),
-                                        onTap: () => onNavigate(AppMode.settings),
-                                        child: Container(
-                                          width: 44,
-                                          height: 44,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: bottomBorder),
-                                          ),
-                                          child: Center(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: bottomBorder),
+                                    ),
+                                    child: user != null
+                                        ? ClipOval(
+                                            child: (user.photoUrl ?? '').isNotEmpty
+                                                ? Image.network(
+                                                    user.photoUrl!,
+                                                    width: 44,
+                                                    height: 44,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (_, _, _) => Center(
+                                                      child: Text(
+                                                        user.initial,
+                                                        style: TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: currentMode == AppMode.settings
+                                                              ? bottomInv
+                                                              : bottomFg,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  )
+                                                : Center(
+                                                    child: Text(
+                                                      user.initial,
+                                                      style: TextStyle(
+                                                        fontSize: 13,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: currentMode == AppMode.settings
+                                                            ? bottomInv
+                                                            : bottomFg,
+                                                      ),
+                                                    ),
+                                                  ),
+                                          )
+                                        : Center(
                                             child: OaIcons.icon(
-                                              OaIcons.settings,
-                                              size: 19,
+                                              OaIcons.userProfile,
+                                              size: 20,
                                               color: currentMode == AppMode.settings
                                                   ? bottomInv
                                                   : bottomFg,
                                             ),
                                           ),
-                                        ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              // Beside it: shorter New Chat pill filling remaining width
+                              Expanded(
+                                child: Material(
+                                  color: bottomFg,
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: onNewChat,
+                                    child: Container(
+                                      height: 44,
+                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          OaIcons.icon(
+                                            OaIcons.newChat,
+                                            size: 18,
+                                            color: bottomInv,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              newChatLabel,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: bottomInv,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
                             ],
                           ),

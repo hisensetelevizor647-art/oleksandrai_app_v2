@@ -1002,11 +1002,20 @@ class _ImagePromptPanel extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF121215) : Colors.white,
+            color: isDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black12,
+              color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
             ),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1032,8 +1041,15 @@ class _ImagePromptPanel extends StatelessWidget {
                   minLines: 1,
                   maxLines: maxLines,
                   style: const TextStyle(fontSize: 16),
-                  decoration: const InputDecoration.collapsed(
+                  decoration: const InputDecoration(
                     hintText: 'Describe image you want to generate...',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
                 ),
               ),
@@ -1066,6 +1082,19 @@ class _ImagePromptPanel extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    _ImageOptionChip(
+                      icon: CupertinoIcons.sparkles,
+                      label: selectedModel.toLowerCase().contains('pro')
+                          ? 'Image Pro'
+                          : 'Image Fast',
+                      onTap: () => _pickOption(
+                        context: context,
+                        title: 'Image model',
+                        values: const ['fast', 'pro'],
+                        current: selectedModel.toLowerCase().contains('pro') ? 'pro' : 'fast',
+                        onPick: onModel,
+                      ),
+                    ),
                     for (final ratio in const ['1:1', '16:9', '9:16', '4:3', '3:4'])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),

@@ -1372,19 +1372,22 @@ class _TestPromptPanel extends StatelessWidget {
         final showFullscreen = value.text.trim().length >= 300;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF121215) : Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            color: isDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9),
+            borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black12,
+              color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                blurRadius: 16,
-              ),
-            ],
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1451,8 +1454,15 @@ class _TestPromptPanel extends StatelessWidget {
                     minLines: 1,
                     maxLines: null,
                     style: const TextStyle(fontSize: 16),
-                    decoration: InputDecoration.collapsed(
+                    decoration: InputDecoration(
                       hintText: AppStrings.of('test_prompt_hint', appLanguage),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      filled: false,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
                     ),
                   ),
                 ),

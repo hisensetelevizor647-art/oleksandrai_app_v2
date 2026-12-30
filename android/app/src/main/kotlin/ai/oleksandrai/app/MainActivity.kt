@@ -1015,15 +1015,33 @@ class MainActivity : FlutterFragmentActivity() {
         apkFile,
       )
 
-      val intent = Intent(Intent.ACTION_VIEW).apply {
+      val viewIntent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(apkUri, "application/vnd.android.package-archive")
+        clipData = android.content.ClipData.newRawUri("apk", apkUri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
       }
 
-      startActivity(intent)
+      try {
+        startActivity(viewIntent)
+        result.success("launched")
+        return
+      } catch (_: android.content.ActivityNotFoundException) {
+        // Fallback below
+      } catch (_: SecurityException) {
+        // Fallback below
+      }
+
+      @Suppress("DEPRECATION")
+      val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+        data = apkUri
+        clipData = android.content.ClipData.newRawUri("apk", apkUri)
+        putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      startActivity(installIntent)
       result.success("launched")
     } catch (e: Exception) {
-      result.error("INSTALL_ERROR", "Failed to install APK: ${e.message}", null)
+      result.error("INSTALL_ERROR", "${e.javaClass.simpleName}: ${e.message}", null)
     }
   }
 

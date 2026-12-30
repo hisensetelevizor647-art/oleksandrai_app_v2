@@ -464,6 +464,8 @@ class UpdateService {
     }
   }
 
+  String? lastInstallError;
+
   /// Step 1: Download the APK into temporary cache (`cache-path` in FileProvider).
   /// Never redirects to a browser.
   Future<String> downloadApk(
@@ -477,13 +479,11 @@ class UpdateService {
     }
 
     final tempDir = await getTemporaryDirectory();
-    final safeTag = info.tagName
-        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    final fileName = safeTag.isNotEmpty
-        ? 'oleksandrai_update_$safeTag.apk'
-        : kPreferredApkAssetName;
-    final savePath = '${tempDir.path}/$fileName';
+    final updatesDir = Directory('${tempDir.path}/updates');
+    if (!await updatesDir.exists()) {
+      await updatesDir.create(recursive: true);
+    }
+    final savePath = '${updatesDir.path}/oleksandrai-update.apk';
 
     final existingFile = File(savePath);
     if (await existingFile.exists()) {
@@ -523,8 +523,10 @@ class UpdateService {
   /// Step 2: Launch the native Android APK installer via FileProvider.
   /// Never redirects to a browser.
   Future<InstallApkResult> installDownloadedApk(String filePath) async {
+    lastInstallError = null;
     final file = File(filePath);
     if (!await file.exists() || await file.length() <= 0) {
+      lastInstallError = 'APK file missing or empty';
       return InstallApkResult.failed;
     }
 
@@ -539,8 +541,16 @@ class UpdateService {
       if (response == 'launched' || response == true) {
         return InstallApkResult.launched;
       }
+      lastInstallError = 'Unexpected response: $response';
       return InstallApkResult.failed;
-    } catch (_) {
+    } on PlatformException catch (error) {
+      lastInstallError =
+          (error.message ?? error.code).trim().isNotEmpty
+              ? (error.message ?? error.code).trim()
+              : error.code;
+      return InstallApkResult.failed;
+    } catch (error) {
+      lastInstallError = error.toString();
       return InstallApkResult.failed;
     }
   }
@@ -835,11 +845,15 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
           _statusMessage = _tr('needs_permission');
         });
       case InstallApkResult.failed:
+        final detail =
+            ref.read(updateServiceProvider).lastInstallError?.trim();
         setState(() {
           _installing = false;
           _needsPermission = false;
           _isError = true;
-          _statusMessage = _tr('install_failed');
+          _statusMessage = (detail != null && detail.isNotEmpty)
+              ? '${_tr('install_failed')} ($detail)'
+              : _tr('install_failed');
         });
     }
   }
