@@ -4480,7 +4480,7 @@ class _MessageCardState extends State<_MessageCard> {
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onEdit,
                   icon: OaIcons.icon(
-                    OaIcons.newChat,
+                    OaIcons.editMessage,
                     size: 17,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),

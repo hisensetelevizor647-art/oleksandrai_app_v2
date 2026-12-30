@@ -11,9 +11,25 @@ class OaIcons {
   static const String menu =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path d="M209.62-560q-12.75,0-21.37-8.62T179.62-590q0-12.38 8.62-21.19T209.62-620H750q12.38,0 21.19,8.81T780-589.81t-8.81,21.19T750-560H209.62Zm0,220q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T209.62-400H750q12.38,0 21.19,8.63T780-369.99t-8.81,21.37T750-340H209.62Z"/></svg>';
 
-  /// Exact `EditRectangleIcon` / `NewChatSvgIcon` (`Header.jsx:40`, `Sidebar.jsx:223`).
+  /// Distinct compose square with plus (ONLY for New Chat).
   static const String newChat =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path d="M426-152q-19.16,0-37.54-0.31t-32.23-1.31q-17.62,0-32.46-0.62Q247.54-160.46 204-204T154.23-323.89q-0.62-14.85-0.62-32.46q-1-13.85-1.31-32.23T152-426.12V-534q0-19.18 0.31-37.59t1.31-33.13q0-16.66 0.62-31.51Q160.46-712.46 204-756t119.77-49.77q14.85-0.62 32.46-1.62q13.85,0 32.23-0.31T426-808h46.19q14,0 21,8.8t7,19.2t-7.17,19.2T472.06-752H425.79q-18.02,0-35.69,0.31t-30.9,0.31q-16.62,1-30.85,1.62q-52.59,4.05-83.33,34.79t-34.79,83.33q-0.62,15.74-0.62,32.85q-1,14.23-1.31,31.45T208-534v107.88q0,16.12 0.31,33.32t1.31,31.38q0,17.44 0.62,32.96q4,52.54 34.75,83.35t83.37,34.88q14.23,0.62 30.85,0.62q13.23,1 30.9,1.31T426-208H534q18.23,0 35.9-0.31t30.9-1.31q16.62,0 30.85-0.62q52.62-4.06 83.37-34.88t34.75-83.35q1-15.56 1.62-33.05q0-14.03 0.31-31.24T752-426.12v-41q0-14 8.8-21t19.2-7t19.2,7t8.8,21v41q0,19.16-0.31,37.54t-0.31,32.23q-1,17.62-1.62,32.46Q799.54-247.54 756-204T636.23-154.23q-14.85,0.62-31.51,0.62q-14.73,1-33.13,1.31T534-152H426Zm-4.35-240q-11.92,0-19.96-8.03t-8.04-19.36V-434.4q0-53.98 20.08-102.5t57.5-86.44L696.67-850.58q15.19-15.98 35.05-23.77t40.53-7.8q21.26,0 40.97,8.23T849-850q15.58,15.96 23.37,35.91t7.79,40.59q0,21.55-7.76,41.36T849.1-697.18L624.11-470.73q-37.92,38.31-86.41,58.52T435.27-392H421.65Zm28.11-56q38.17-2.85 72.65-18.85T583.96-510L809.62-735.77q7.38-7.85 10.96-17.61t3.58-20.02q0-9.88-3.58-19.53t-10.96-17.42q-8.15-7.77-17.62-11.79t-19.62-4.02q-9.77,0-19.12,4.02t-17.12,11.79L511-584.58q-27.15,27.15-42.9,62.46T449.77-448Z"/></svg>';
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V10.5"/><path d="M18.5 3v6"/><path d="M15.5 6h6"/><path d="M8.5 13h7"/><path d="M8.5 16.5h4.5"/></svg>';
+
+  /// Sleek pencil-on-line (ONLY for Rename Chat).
+  static const String rename =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="m14.8 4.6 3.6 3.6L9.2 17.4H5.6v-3.6z"/><path d="m12.8 6.6 3.6 3.6"/></svg>';
+
+  /// Sleek edit-bubble / pen-nib (ONLY for Edit Message).
+  static const String editMessage =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L4 20l1-4.3A8.5 8.5 0 1 1 21 11.5Z"/><path d="m10 13.5 4.2-4.2 1.6 1.6-4.2 4.2H10z"/></svg>';
+
+  /// Sound-wave with interrupt bolt (for Voice Mode barge-in toggle).
+  static const String bargeIn =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v6"/><path d="M20 10v4"/><path d="m15.2 11-2.2 4h2.5l-1.5 4.5 3.8-5.5h-2.6z" fill="currentColor" stroke="none"/></svg>';
+
+  /// Interactive window / blocks (for MCP Apps in Work).
+  static const String mcpApp =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.8"/><path d="M3 9h18"/><circle cx="6.5" cy="6.5" r="0.7" fill="currentColor" stroke="none"/><circle cx="9.2" cy="6.5" r="0.7" fill="currentColor" stroke="none"/><rect x="6.5" y="12" width="4.5" height="4.5" rx="1"/><path d="M13.5 13h4"/><path d="M13.5 16h3"/></svg>';
 
   /// Exact `TempChatShieldIcon` (`Header.jsx:47`).
   static const String tempChat =

@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/connectors/mcp_connector_health.dart';
 import '../../../core/connectors/mcp_connectors.dart';
+import '../../../core/network/mcp_oauth_service.dart';
 import '../../../core/services/firestore_sync_service.dart';
 import '../../../core/utils/external_link_launcher.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
@@ -438,14 +439,24 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
         return;
       }
     }
-    await _launchExternal(resolveConnectorAuthorizationUrl(connector));
+    try {
+      final authUri = await ref
+          .read(mcpOAuthServiceProvider)
+          .startAuthorization(
+            connector.endpoint,
+            connectorId: connector.id,
+          );
+      await _launchExternal(authUri.toString());
+    } catch (_) {
+      await _launchExternal(resolveConnectorAuthorizationUrl(connector));
+    }
     if (!mounted) {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Complete OAuth in browser, then paste token/code in the connector field.',
+          'Complete OAuth 2.1 PKCE in browser to connect automatically, or paste a token below.',
         ),
       ),
     );
@@ -977,8 +988,12 @@ class _ConnectorCard extends StatelessWidget {
                   ),
                   FilledButton.tonalIcon(
                     onPressed: onAuthorizeWebsite,
-                    icon: const Icon(CupertinoIcons.compass),
-                    label: const Text('OAuth'),
+                    icon: OaIcons.icon(
+                      OaIcons.key,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.onSecondaryContainer,
+                    ),
+                    label: const Text('Connect via OAuth 2.0'),
                   ),
                   OutlinedButton.icon(
                     onPressed: onOpenEndpoint,

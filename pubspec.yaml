@@ -1,7 +1,7 @@
 name: oleksandrai_app_v2
 description: "OleksandrAi Android application v2 with web parity runtime."
 publish_to: "none"
-version: 4.0.6+40000600
+version: 4.0.7+40000700
 
 environment:
   sdk: ^3.10.8
@@ -38,6 +38,7 @@ dependencies:
   lottie: ^3.3.2
   flutter_svg: ^2.2.1
   path: ^1.9.1
+  crypto: ^3.0.6
   dynamic_color: ^1.7.0
   webview_flutter: ^4.13.0
   cross_file: ^0.3.4+2

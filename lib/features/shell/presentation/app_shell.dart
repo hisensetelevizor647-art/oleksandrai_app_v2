@@ -604,7 +604,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 color: fg,
               ),
               actionTile(
-                svg: OaIcons.newChat,
+                svg: OaIcons.rename,
                 label: t('sidebar_rename_chat'),
                 action: 'rename',
                 color: fg,
@@ -1262,7 +1262,7 @@ class _HistoryRail extends StatelessWidget {
   }
 }
 
-class _MobileModeDrawer extends StatelessWidget {
+class _MobileModeDrawer extends StatefulWidget {
   const _MobileModeDrawer({
     required this.currentMode,
     required this.chatThreads,
@@ -1312,6 +1312,50 @@ class _MobileModeDrawer extends StatelessWidget {
   final Future<void> Function(String threadId, String title) onPinThreadToHome;
 
   @override
+  State<_MobileModeDrawer> createState() => _MobileModeDrawerState();
+}
+
+class _MobileModeDrawerState extends State<_MobileModeDrawer> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  AppMode get currentMode => widget.currentMode;
+  List<ChatThread> get chatThreads => widget.chatThreads;
+  String get activeThreadId => widget.activeThreadId;
+  Set<String> get pinnedThreadIds => widget.pinnedThreadIds;
+  ChatFoldersState get foldersState => widget.foldersState;
+  String get appLanguage => widget.appLanguage;
+  String get panelMode => widget.panelMode;
+  ValueChanged<AppMode> get onNavigate => widget.onNavigate;
+  void Function() get onClose => widget.onClose;
+  void Function() get onNewChat => widget.onNewChat;
+  void Function() get onTemporaryChat => widget.onTemporaryChat;
+  bool get temporaryChatActive => widget.temporaryChatActive;
+  Future<void> Function(String threadId) get onOpenThread => widget.onOpenThread;
+  Future<void> Function(String threadId) get onTogglePinnedThread =>
+      widget.onTogglePinnedThread;
+  Future<void> Function(String threadId) get onDeleteThread =>
+      widget.onDeleteThread;
+  Future<void> Function(String threadId, String newTitle)? get onRenameThread =>
+      widget.onRenameThread;
+  Future<void> Function(String folderName, String icon)
+  get onCreateProjectFolder => widget.onCreateProjectFolder;
+  Future<void> Function(String threadId, String folderId)
+  get onAssignThreadToFolder => widget.onAssignThreadToFolder;
+  Future<void> Function(String threadId) get onRemoveThreadFromFolder =>
+      widget.onRemoveThreadFromFolder;
+  Future<void> Function(String folderId) get onDeleteProjectFolder =>
+      widget.onDeleteProjectFolder;
+  Future<void> Function(String threadId, String title) get onPinThreadToHome =>
+      widget.onPinThreadToHome;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = (String key) => AppStrings.of(key, appLanguage);
 
@@ -1343,6 +1387,13 @@ class _MobileModeDrawer extends StatelessWidget {
       }
     }
 
+    final query = _searchQuery.trim().toLowerCase();
+    bool matchesThread(ChatThread thread) {
+      if (query.isEmpty) return true;
+      return thread.title.toLowerCase().contains(query) ||
+          thread.preview.toLowerCase().contains(query);
+    }
+
     final sortedThreads = [...chatThreads]
       ..sort((a, b) {
         final aPinned = pinnedThreadIds.contains(a.id);
@@ -1352,10 +1403,20 @@ class _MobileModeDrawer extends StatelessWidget {
         }
         return b.updatedAt.compareTo(a.updatedAt);
       });
-    final unassignedThreads = sortedThreads
+    final filteredThreads = sortedThreads.where(matchesThread).toList(growable: false);
+    final unassignedThreads = filteredThreads
         .where(
           (thread) => !foldersState.messageFolderById.containsKey(thread.id),
         )
+        .toList(growable: false);
+    final visibleFolders = foldersState.folders
+        .where((folder) {
+          if (query.isEmpty) return true;
+          if (folder.name.toLowerCase().contains(query)) return true;
+          return filteredThreads.any(
+            (thread) => foldersState.messageFolderById[thread.id] == folder.id,
+          );
+        })
         .toList(growable: false);
     final width = MediaQuery.sizeOf(context).width;
     final drawerWidth = panelMode == 'overlay' ? width * .86 : width;
@@ -1488,6 +1549,70 @@ class _MobileModeDrawer extends StatelessWidget {
                       onTap: () => onNavigate(AppMode.alexander),
                     ),
                     const SizedBox(height: 8),
+                    // Borderless pill search input live-filtering chats & folders
+                    Container(
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: chipBg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: borderCol),
+                      ),
+                      child: Row(
+                        children: [
+                          OaIcons.icon(
+                            OaIcons.search,
+                            size: 16,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              onChanged: (value) =>
+                                  setState(() => _searchQuery = value),
+                              style: TextStyle(fontSize: 15, color: fg),
+                              cursorColor: fg,
+                              decoration: InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: switch (appLanguage) {
+                                  'uk' => 'Пошук чатів і папок...',
+                                  'sk' => 'Hľadať chaty a priečinky...',
+                                  _ => 'Search chats & folders...',
+                                },
+                                hintStyle: TextStyle(
+                                  fontSize: 14,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_searchQuery.isNotEmpty)
+                            InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: OaIcons.icon(
+                                  OaIcons.close,
+                                  size: 15,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Expanded(
                       child: ListView(
                         children: [
@@ -1511,17 +1636,20 @@ class _MobileModeDrawer extends StatelessWidget {
                               ),
                             ],
                           ),
-                          if (foldersState.folders.isEmpty)
+                          if (visibleFolders.isEmpty)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               child: Text(t('sidebar_no_folders')),
                             )
                           else
-                            ...foldersState.folders.map(
+                            ...visibleFolders.map(
                               (folder) => _ProjectFolderTile(
                                 folder: folder,
                                 appLanguage: appLanguage,
-                                threads: sortedThreads
+                                threads: (query.isNotEmpty &&
+                                            folder.name.toLowerCase().contains(query)
+                                        ? sortedThreads
+                                        : filteredThreads)
                                     .where(
                                       (thread) =>
                                           foldersState.messageFolderById[thread
@@ -1691,8 +1819,8 @@ class _MobileModeDrawer extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              // Beside it: shorter New Chat pill filling remaining width
+                              const SizedBox(width: 8),
+                              // Bottom-center: New Chat pill button
                               Expanded(
                                 child: Material(
                                   color: bottomFg,
@@ -1702,7 +1830,7 @@ class _MobileModeDrawer extends StatelessWidget {
                                     onTap: onNewChat,
                                     child: Container(
                                       height: 44,
-                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14),
                                       child: Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
@@ -1711,7 +1839,7 @@ class _MobileModeDrawer extends StatelessWidget {
                                             size: 18,
                                             color: bottomInv,
                                           ),
-                                          const SizedBox(width: 8),
+                                          const SizedBox(width: 7),
                                           Flexible(
                                             child: Text(
                                               newChatLabel,
@@ -1719,12 +1847,42 @@ class _MobileModeDrawer extends StatelessWidget {
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 color: bottomInv,
-                                                fontSize: 14,
+                                                fontSize: 13.5,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                           ),
                                         ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Bottom-right: Settings icon button
+                              Tooltip(
+                                message: t('sidebar_settings'),
+                                child: Material(
+                                  color: currentMode == AppMode.settings ? bottomFg : bottomBg,
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: () => onNavigate(AppMode.settings),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: bottomBorder),
+                                      ),
+                                      child: Center(
+                                        child: OaIcons.icon(
+                                          OaIcons.settings,
+                                          size: 19,
+                                          color: currentMode == AppMode.settings
+                                              ? bottomInv
+                                              : bottomFg,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1987,7 +2145,7 @@ Future<void> _showThreadActionsSheet(
               ),
             if (onRename != null)
               actionTile(
-                svg: OaIcons.newChat,
+                svg: OaIcons.rename,
                 text: label('rename'),
                 color: fg,
                 onTap: onRename,

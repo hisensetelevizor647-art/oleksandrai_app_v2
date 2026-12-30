@@ -55,11 +55,13 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
   bool _usingLiveWs = false;
   bool _muted = false;
   bool _subtitlesEnabled = true;
+  bool _voiceInterruptEnabled = true;
   bool _showTextPanel = false;
   bool _connecting = true;
   bool _fallbackBusy = false;
   bool _fallbackListening = false;
   bool _ttsSpeaking = false;
+  int _bargeInStreak = 0;
   String _selectedVoice = 'Puck';
 
   String _liveUserSubtitle = '';
@@ -215,10 +217,12 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
           }
           break;
         case GeminiLiveEventType.interrupted:
+          if (!_voiceInterruptEnabled) return;
           await _audioBridge.stopPlayback();
           if (!mounted) return;
           setState(() {
             _aiAudioLevel = 0.0;
+            _bargeInStreak = 0;
             _orbState = _muted ? _OrbState.muted : _OrbState.listening;
           });
           break;
@@ -340,6 +344,19 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
       if (_muted || !mounted) return;
       _liveService.sendAudioPcm(chunk.pcmBase64);
       final smooth = _micLevel * 0.45 + chunk.level * 0.55;
+      if (_orbState == _OrbState.speaking && _voiceInterruptEnabled) {
+        if (chunk.level > 0.22) {
+          _bargeInStreak++;
+          if (_bargeInStreak >= 2) {
+            _bargeInStreak = 0;
+            unawaited(_interruptSpeech());
+          }
+        } else {
+          _bargeInStreak = 0;
+        }
+      } else {
+        _bargeInStreak = 0;
+      }
       if ((smooth - _micLevel).abs() > 0.015) {
         setState(() => _micLevel = smooth);
       }
@@ -905,6 +922,40 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
                   const SizedBox(width: 6),
                   InkWell(
                     borderRadius: BorderRadius.circular(999),
+                    onTap: () => setState(
+                      () => _voiceInterruptEnabled = !_voiceInterruptEnabled,
+                    ),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      decoration: BoxDecoration(
+                        color: _voiceInterruptEnabled
+                            ? (isDark ? Colors.white : const Color(0xFF09090B))
+                            : cardBg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: border),
+                      ),
+                      child: Tooltip(
+                        message: _t(
+                          'Голосове переривання',
+                          'Voice interrupt',
+                          'Hlasové prerušenie',
+                        ),
+                        child: Center(
+                          child: OaIcons.icon(
+                            OaIcons.bargeIn,
+                            size: 16,
+                            color: _voiceInterruptEnabled
+                                ? (isDark ? Colors.black : Colors.white)
+                                : fgMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
                     onTap: _pickVoice,
                     child: Container(
                       height: 36,
@@ -1014,32 +1065,29 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
                             ],
                           ),
                         ),
-                      AnimatedBuilder(
-                        animation: _orbController,
-                        builder: (context, _) {
-                          final size = math.min(
-                            MediaQuery.sizeOf(context).width * 0.72,
-                            270.0,
-                          );
-                          return SizedBox(
-                            width: size,
-                            height: size,
-                            child: CustomPaint(
-                              painter: _DotSpherePainter(
-                                phase: disableAnimations
-                                    ? 0.0
-                                    : _orbController.value * 2 * math.pi,
-                                yawOffset: _dragYaw,
-                                pitchOffset: _dragPitch,
-                                micLevel: _micLevel,
-                                aiLevel: _aiAudioLevel,
-                                state: _orbState,
-                                isDark: isDark,
-                                accent: accent,
-                              ),
-                            ),
-                          );
-                        },
+                      SizedBox(
+                        width: math.min(
+                          MediaQuery.sizeOf(context).width * 0.74,
+                          280.0,
+                        ),
+                        height: math.min(
+                          MediaQuery.sizeOf(context).width * 0.74,
+                          280.0,
+                        ),
+                        child: CustomPaint(
+                          painter: _DotSpherePainter(
+                            repaint: _orbController,
+                            animation: _orbController,
+                            disableAnimations: disableAnimations,
+                            yawOffset: _dragYaw,
+                            pitchOffset: _dragPitch,
+                            micLevel: _micLevel,
+                            aiLevel: _aiAudioLevel,
+                            state: _orbState,
+                            isDark: isDark,
+                            accent: accent,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1331,10 +1379,13 @@ class _ActionPillBtn extends StatelessWidget {
   }
 }
 
-/// Interactive 3D Fibonacci Dot-Sphere reacting smoothly to live mic & AI audio levels.
+/// Interactive 3D Fibonacci Dot-Sphere with genuine spherical harmonic morphing
+/// reacting smoothly to live mic & AI audio levels.
 class _DotSpherePainter extends CustomPainter {
   _DotSpherePainter({
-    required this.phase,
+    required Listenable repaint,
+    required this.animation,
+    required this.disableAnimations,
     required this.yawOffset,
     required this.pitchOffset,
     required this.micLevel,
@@ -1342,12 +1393,13 @@ class _DotSpherePainter extends CustomPainter {
     required this.state,
     required this.isDark,
     required this.accent,
-  });
+  }) : super(repaint: repaint);
 
-  static const int _dotCount = 220;
+  static const int _dotCount = 240;
   static final double _goldenAngle = math.pi * (3 - math.sqrt(5));
 
-  final double phase;
+  final Animation<double> animation;
+  final bool disableAnimations;
   final double yawOffset;
   final double pitchOffset;
   final double micLevel;
@@ -1358,61 +1410,61 @@ class _DotSpherePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = disableAnimations ? 0.0 : animation.value * 2 * math.pi;
     final cx = size.width / 2;
     final cy = size.height / 2;
-    final baseRadius = math.min(size.width, size.height) * 0.34;
+    final baseRadius = math.min(size.width, size.height) * 0.33;
 
     final energy = switch (state) {
-      _OrbState.speaking => math.max(aiLevel, 0.22),
-      _OrbState.listening => math.max(micLevel, 0.08),
-      _OrbState.thinking => 0.30,
-      _OrbState.connecting => 0.14,
+      _OrbState.speaking =>
+        math.max(aiLevel, 0.42 + 0.18 * math.sin(t * 6.0).abs()),
+      _OrbState.listening =>
+        math.max(micLevel, 0.12 + 0.06 * math.sin(t * 2.2).abs()),
+      _OrbState.thinking => 0.36 + 0.10 * math.sin(t * 3.5).abs(),
+      _OrbState.connecting => 0.18 + 0.08 * math.sin(t * 2.8).abs(),
       _OrbState.muted => 0.02,
     };
 
-    // Subtle soft ambient glow + rotating energy rings during thinking/speaking
+    final activeColor = state == _OrbState.speaking
+        ? Color.lerp(accent, const Color(0xFF06B6D4), 0.35 + 0.35 * math.sin(t * 1.8).abs()) ?? accent
+        : accent;
+
+    // Soft ambient radial glow
+    final glowRadius = baseRadius * (1.45 + energy * 0.35);
     final glowPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          accent.withValues(alpha: (isDark ? 0.24 : 0.16) + energy * 0.22),
-          accent.withValues(alpha: 0.0),
+          activeColor.withValues(alpha: (isDark ? 0.26 : 0.17) + energy * 0.22),
+          activeColor.withValues(alpha: 0.0),
         ],
-      ).createShader(
-        Rect.fromCircle(
-          center: Offset(cx, cy),
-          radius: baseRadius * (1.42 + energy * 0.3),
-        ),
-      );
-    canvas.drawCircle(
-      Offset(cx, cy),
-      baseRadius * (1.42 + energy * 0.3),
-      glowPaint,
-    );
+      ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: glowRadius));
+    canvas.drawCircle(Offset(cx, cy), glowRadius, glowPaint);
 
-    if (state == _OrbState.speaking || state == _OrbState.thinking || energy > 0.15) {
+    // Rotating dual energy rings during thinking / speaking
+    if (state == _OrbState.speaking || state == _OrbState.thinking || energy > 0.2) {
       final ringPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = state == _OrbState.speaking ? 1.4 : 1.0
-        ..color = accent.withValues(alpha: (0.12 + energy * 0.24).clamp(0.0, 0.45));
+        ..strokeWidth = state == _OrbState.speaking ? 1.5 : 1.0
+        ..color = activeColor.withValues(alpha: (0.14 + energy * 0.26).clamp(0.0, 0.48));
       canvas.drawCircle(
         Offset(cx, cy),
-        baseRadius * (1.16 + 0.08 * math.sin(phase * 3.0) + energy * 0.16),
+        baseRadius * (1.16 + 0.09 * math.sin(t * 3.2) + energy * 0.15),
         ringPaint,
       );
       if (state == _OrbState.speaking) {
         canvas.drawCircle(
           Offset(cx, cy),
-          baseRadius * (1.30 + 0.06 * math.cos(phase * 2.4) + energy * 0.22),
-          ringPaint..color = accent.withValues(alpha: (0.08 + energy * 0.16).clamp(0.0, 0.32)),
+          baseRadius * (1.31 + 0.07 * math.cos(t * 2.6) + energy * 0.21),
+          ringPaint..color = activeColor.withValues(alpha: (0.08 + energy * 0.18).clamp(0.0, 0.34)),
         );
       }
     }
 
     final speedFactor = state == _OrbState.thinking
-        ? 2.1
-        : (state == _OrbState.speaking ? 1.5 : 1.0);
-    final yaw = phase * speedFactor + yawOffset;
-    final pitch = math.sin(phase * 0.5) * 0.22 + pitchOffset;
+        ? 2.2
+        : (state == _OrbState.speaking ? 1.65 : 1.0);
+    final yaw = t * speedFactor + yawOffset;
+    final pitch = math.sin(t * 0.5) * 0.25 + pitchOffset;
 
     final cosY = math.cos(yaw);
     final sinY = math.sin(yaw);
@@ -1423,24 +1475,32 @@ class _DotSpherePainter extends CustomPainter {
 
     for (var i = 0; i < _dotCount; i++) {
       final y0 = 1 - (i / (_dotCount - 1)) * 2;
-      final ringRadius = math.sqrt(math.max(0.0, 1 - y0 * y0));
+      final phi = math.acos(y0.clamp(-1.0, 1.0));
+      final ringRadius = math.sin(phi);
       final theta = _goldenAngle * i;
 
       var x = math.cos(theta) * ringRadius;
       var y = y0;
       var z = math.sin(theta) * ringRadius;
 
-      // Organic harmonic displacement reacting to live voice energy
-      final wave = math.sin(theta * 3.0 + phase * 3.0) *
-          math.cos(y0 * 4.5 - phase * 2.2);
-      final disp = 1.0 +
-          energy * (0.14 + 0.16 * wave) +
-          (state == _OrbState.connecting ? 0.05 * math.sin(phase * 4 + i * 0.1) : 0.0);
+      // Genuine 3D spherical harmonic morphing
+      final disp = switch (state) {
+        _OrbState.speaking => 1.0 +
+            (0.16 * math.sin(3 * theta + t * 2.8) * math.cos(2 * phi - t * 2.1) +
+                    0.10 * math.sin(5 * phi + t * 3.7)) *
+                energy,
+        _OrbState.thinking => 1.0 +
+            0.12 * math.sin(2 * theta - t * 4.0 + phi * 3.0) * energy,
+        _OrbState.listening => 1.0 +
+            (0.08 * math.sin(4 * theta + t * 2.0) * math.sin(3 * phi)) * energy,
+        _OrbState.connecting => 1.0 + 0.06 * math.sin(t * 4.0 + i * 0.12),
+        _OrbState.muted => 1.0,
+      };
+
       x *= disp;
       y *= disp;
       z *= disp;
 
-      // Rotate around Y then X
       final x1 = x * cosY - z * sinY;
       final z1 = x * sinY + z * cosY;
       final y2 = y * cosX - z1 * sinX;
@@ -1450,9 +1510,9 @@ class _DotSpherePainter extends CustomPainter {
       final px = cx + x1 * baseRadius * perspective;
       final py = cy + y2 * baseRadius * perspective;
 
-      final depth = ((z2 + 1.2) / 2.4).clamp(0.0, 1.0);
-      final dotRadius = (1.1 + depth * 2.5) * (1.0 + energy * 0.2);
-      final alpha = (0.14 + depth * 0.84).clamp(0.0, 1.0);
+      final depth = ((z2 + 1.25) / 2.5).clamp(0.0, 1.0);
+      final dotRadius = (1.1 + depth * 2.7) * (1.0 + energy * 0.28);
+      final alpha = (0.14 + depth * 0.85).clamp(0.0, 1.0);
 
       projected.add((x: px, y: py, z: z2, r: dotRadius, alpha: alpha));
     }
@@ -1461,20 +1521,20 @@ class _DotSpherePainter extends CustomPainter {
 
     final paint = Paint()..style = PaintingStyle.fill;
     for (final dot in projected) {
-      paint.color = accent.withValues(alpha: dot.alpha);
+      paint.color = activeColor.withValues(alpha: dot.alpha);
       canvas.drawCircle(Offset(dot.x, dot.y), dot.r, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant _DotSpherePainter old) {
-    return old.phase != phase ||
-        old.yawOffset != yawOffset ||
+    return old.yawOffset != yawOffset ||
         old.pitchOffset != pitchOffset ||
         old.micLevel != micLevel ||
         old.aiLevel != aiLevel ||
         old.state != state ||
         old.isDark != isDark ||
-        old.accent != accent;
+        old.accent != accent ||
+        old.disableAnimations != disableAnimations;
   }
 }

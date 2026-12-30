@@ -16,6 +16,7 @@ import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
 import '../../../shared/widgets/oa_icons.dart';
 import '../../../shared/widgets/rich_markdown_text.dart';
+import 'mcp_app_host_widget.dart';
 
 enum WorkTab {
   chat,
@@ -488,12 +489,24 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   void _showCodePreviewModal(BuildContext context, String text, List<ExtractedCodeBlock> codeBlocks) {
     final html = CanvasExporter.buildPreviewHtml(text: text, codeBlocks: codeBlocks);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _CodePreviewModal(htmlContent: html),
+    McpAppHostWidget.openFullscreen(
+      context,
+      title: 'Canvas Interactive App',
+      htmlContent: html,
+      onMessage: (msg) async {
+        Navigator.of(context).pop();
+        await ref.read(workMessageStoreProvider.notifier).add(
+              AppMessage(
+                id: DateTime.now().microsecondsSinceEpoch.toString(),
+                role: 'user',
+                content: msg,
+                timestamp: DateTime.now(),
+              ),
+            );
+        if (mounted) {
+          setState(() => activeTab = WorkTab.chat);
+        }
+      },
     );
   }
 
@@ -656,7 +669,114 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           icon: OaIcons.icon(OaIcons.plus, size: 18, color: scheme.onSecondaryContainer),
           label: const Text('Новий робочий проект'),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
+
+        // Interactive Apps (SEP-1865 MCP App Host)
+        Row(
+          children: [
+            OaIcons.icon(OaIcons.mcpApp, size: 18, color: scheme.primary),
+            const SizedBox(width: 8),
+            Text(
+              switch (ref.watch(appLanguageProvider)) {
+                'uk' => 'Інтерактивні додатки',
+                'sk' => 'Interaktívne aplikácie',
+                _ => 'Interactive Apps',
+              },
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: builtInInteractiveApps.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.32,
+          ),
+          itemBuilder: (ctx, i) {
+            final app = builtInInteractiveApps[i];
+            final lang = ref.watch(appLanguageProvider);
+            return InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {
+                McpAppHostWidget.openFullscreen(
+                  context,
+                  title: app.titleFor(lang),
+                  htmlContent: app.html,
+                  onMessage: (text) async {
+                    Navigator.of(context).pop();
+                    await ref.read(workMessageStoreProvider.notifier).add(
+                          AppMessage(
+                            id: DateTime.now().microsecondsSinceEpoch.toString(),
+                            role: 'user',
+                            content: text,
+                            timestamp: DateTime.now(),
+                          ),
+                        );
+                    if (mounted) {
+                      setState(() => activeTab = WorkTab.chat);
+                    }
+                  },
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF121215) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? Colors.white12 : Colors.black12,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: app.accentColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: OaIcons.icon(
+                          OaIcons.mcpApp,
+                          size: 17,
+                          color: app.accentColor,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      app.titleFor(lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      app.subtitleFor(lang),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
 
         // Threads list
         if (threads.isEmpty)
@@ -1102,7 +1222,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       (
         tab: WorkTab.history,
         label: tr('Інтерактивні', 'Interactive Apps', 'Interaktívne'),
-        svg: OaIcons.interactiveApps,
+        svg: OaIcons.mcpApp,
       ),
     ];
 

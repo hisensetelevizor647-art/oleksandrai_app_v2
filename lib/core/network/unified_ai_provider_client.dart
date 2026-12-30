@@ -205,7 +205,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
           },
           body: {
             'query': query,
-            'limit': 4,
+            'limit': 5,
             'scrapeOptions': {
               'formats': ['markdown'],
             },
@@ -220,7 +220,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
             return rawData.map((item) {
               final map = _map(item);
               return {
-                'title': (map['title'] ?? map['metadata']?['title'] ?? 'Olewser Result').toString(),
+                'title': (map['title'] ?? map['metadata']?['title'] ?? 'Fast Research').toString(),
                 'link': (map['url'] ?? map['metadata']?['sourceURL'] ?? '').toString(),
                 'snippet': (map['markdown'] ?? map['description'] ?? map['metadata']?['description'] ?? '').toString(),
               };
@@ -228,42 +228,239 @@ class UnifiedAiProviderClient implements AiProviderClient {
           }
         }
       } catch (_) {
-        // Fallback to SearchAPI / Google
+        // Fallback to SearchAPI / zero-key live web search.
       }
     }
 
-    final key = getApiKey('searchapi');
+    // Secondary: SearchAPI when configured.
+    final searchApiKey = getApiKey('searchapi');
+    if (searchApiKey.isNotEmpty) {
+      try {
+        final response = await httpClient.get(
+          _endpointOrFallback(
+            'searchApi',
+            'https://www.searchapi.io/api/v1/search',
+          ),
+          queryParameters: {
+            'engine': engine,
+            'q': query,
+            'api_key': searchApiKey,
+          },
+        );
+        if ((response.statusCode ?? 500) >= 200 &&
+            (response.statusCode ?? 500) < 300) {
+          final body = _map(response.data);
+          final organic = body['organic_results'];
+          if (organic is List && organic.isNotEmpty) {
+            return organic.whereType<Map<String, dynamic>>().toList();
+          }
+        }
+      } catch (_) {
+        // Fallback to zero-key live web search below.
+      }
+    }
 
-    final response = await httpClient.get(
-      _endpointOrFallback(
-        'searchApi',
-        'https://www.searchapi.io/api/v1/search',
-      ),
-      queryParameters: {
-        'engine': engine,
-        'q': query,
-        if (key.isNotEmpty) 'api_key': key,
+    // Zero-key live web fallback 1: DuckDuckGo HTML search.
+    final ddgHtmlResults = await _searchDuckDuckGoHtml(query);
+    if (ddgHtmlResults.isNotEmpty) {
+      return ddgHtmlResults;
+    }
+
+    // Zero-key live web fallback 2: DuckDuckGo Instant Answer API.
+    final ddgInstantResults = await _searchDuckDuckGoInstant(query);
+    if (ddgInstantResults.isNotEmpty) {
+      return ddgInstantResults;
+    }
+
+    // Zero-key live web fallback 3: Wikipedia OpenSearch.
+    final wikiResults = await _searchWikipedia(query);
+    if (wikiResults.isNotEmpty) {
+      return wikiResults;
+    }
+
+    return [
+      {
+        'title': 'Search fallback',
+        'link': 'https://www.google.com/search?q=${_encode(query)}',
+        'snippet': 'Search request completed for $query',
       },
-    );
+    ];
+  }
 
-    if ((response.statusCode ?? 500) < 200 ||
-        (response.statusCode ?? 500) >= 300) {
-      return [
-        {
-          'title': 'Search fallback',
-          'link': 'https://www.google.com/search?q=${_encode(query)}',
-          'snippet': 'Search request completed for $query',
+  Future<List<Map<String, dynamic>>> _searchDuckDuckGoHtml(String query) async {
+    try {
+      final response = await httpClient.dio.get<String>(
+        'https://html.duckduckgo.com/html/',
+        queryParameters: {'q': query},
+        options: Options(
+          responseType: ResponseType.plain,
+          receiveTimeout: const Duration(seconds: 10),
+          headers: const {
+            'User-Agent':
+                'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml',
+          },
+        ),
+      );
+      final html = response.data ?? '';
+      if (html.isEmpty) {
+        return const [];
+      }
+      final results = <Map<String, dynamic>>[];
+      final linkRegex = RegExp(
+        r'<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>',
+        caseSensitive: false,
+      );
+      final snippetRegex = RegExp(
+        r'<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)</a>|<div[^>]*class="result__snippet"[^>]*>([\s\S]*?)</div>',
+        caseSensitive: false,
+      );
+      final links = linkRegex.allMatches(html).toList(growable: false);
+      final snippets = snippetRegex.allMatches(html).toList(growable: false);
+      for (var i = 0; i < links.length && results.length < 5; i++) {
+        var href = _decodeHtmlEntities(links[i].group(1) ?? '');
+        final uddgMatch = RegExp(r'[?&]uddg=([^&]+)').firstMatch(href);
+        if (uddgMatch != null) {
+          href = Uri.decodeComponent(uddgMatch.group(1) ?? href);
+        }
+        if (href.startsWith('//')) {
+          href = 'https:$href';
+        }
+        final title = _stripInlineHtml(links[i].group(2) ?? '');
+        final snippet = i < snippets.length
+            ? _stripInlineHtml(
+                snippets[i].group(1) ?? snippets[i].group(2) ?? '',
+              )
+            : '';
+        if (title.isEmpty || href.isEmpty) {
+          continue;
+        }
+        results.add({
+          'title': title,
+          'link': href,
+          'snippet': snippet,
+        });
+      }
+      return results;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _searchDuckDuckGoInstant(
+    String query,
+  ) async {
+    try {
+      final response = await httpClient.get(
+        'https://api.duckduckgo.com/',
+        queryParameters: {
+          'q': query,
+          'format': 'json',
+          'no_html': '1',
+          'skip_disambig': '1',
         },
-      ];
+      );
+      if ((response.statusCode ?? 500) < 200 ||
+          (response.statusCode ?? 500) >= 300) {
+        return const [];
+      }
+      final data = _map(response.data);
+      final results = <Map<String, dynamic>>[];
+      final abstractText = (data['AbstractText'] ?? '').toString().trim();
+      final abstractUrl = (data['AbstractURL'] ?? '').toString().trim();
+      final heading = (data['Heading'] ?? query).toString().trim();
+      if (abstractText.isNotEmpty) {
+        results.add({
+          'title': heading.isEmpty ? query : heading,
+          'link': abstractUrl.isNotEmpty
+              ? abstractUrl
+              : 'https://duckduckgo.com/?q=${_encode(query)}',
+          'snippet': abstractText,
+        });
+      }
+      final related = data['RelatedTopics'];
+      if (related is List) {
+        for (final item in related) {
+          if (results.length >= 5) break;
+          if (item is Map) {
+            final text = (item['Text'] ?? '').toString().trim();
+            final url = (item['FirstURL'] ?? '').toString().trim();
+            if (text.isNotEmpty && url.isNotEmpty) {
+              results.add({
+                'title': text.split(' - ').first,
+                'link': url,
+                'snippet': text,
+              });
+            }
+          }
+        }
+      }
+      return results;
+    } catch (_) {
+      return const [];
     }
+  }
 
-    final body = _map(response.data);
-    final organic = body['organic_results'];
-    if (organic is List) {
-      return organic.whereType<Map<String, dynamic>>().toList();
+  Future<List<Map<String, dynamic>>> _searchWikipedia(String query) async {
+    final isCyrillic = RegExp(r'[\u0400-\u04FF]').hasMatch(query);
+    final lang = isCyrillic ? 'uk' : 'en';
+    try {
+      final response = await httpClient.get(
+        'https://$lang.wikipedia.org/w/api.php',
+        queryParameters: {
+          'action': 'query',
+          'list': 'search',
+          'srsearch': query,
+          'srlimit': 4,
+          'format': 'json',
+          'utf8': 1,
+        },
+        headers: const {'User-Agent': 'OleksandrAi-Android/4.0.7'},
+      );
+      if ((response.statusCode ?? 500) < 200 ||
+          (response.statusCode ?? 500) >= 300) {
+        return const [];
+      }
+      final data = _map(response.data);
+      final queryMap = data['query'];
+      final searchList = queryMap is Map ? queryMap['search'] : null;
+      if (searchList is! List) {
+        return const [];
+      }
+      return searchList
+          .whereType<Map>()
+          .map((item) {
+            final title = (item['title'] ?? '').toString().trim();
+            final snippet = _stripInlineHtml((item['snippet'] ?? '').toString());
+            final encodedTitle = Uri.encodeComponent(title.replaceAll(' ', '_'));
+            return <String, dynamic>{
+              'title': title,
+              'link': 'https://$lang.wikipedia.org/wiki/$encodedTitle',
+              'snippet': snippet,
+            };
+          })
+          .where((e) => (e['title'] as String).isNotEmpty)
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
     }
+  }
 
-    return const [];
+  static String _stripInlineHtml(String input) {
+    return _decodeHtmlEntities(input.replaceAll(RegExp(r'<[^>]+>'), ' '))
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  static String _decodeHtmlEntities(String input) {
+    return input
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&#x27;', "'")
+        .replaceAll('&nbsp;', ' ');
   }
 
   @override
