@@ -112,7 +112,7 @@ class ModeRouter {
         providerKey: 'openrouter',
         model: explicitProfile?.model.isNotEmpty == true
             ? explicitProfile!.model
-            : 'cohere/north-mini-code:free',
+            : 'google/gemma-4-31b-it:free',
         temperature: profile?.temperature ?? 0.6,
         maxTokens: profile?.maxTokens ?? 8192,
       );
@@ -125,7 +125,7 @@ class ModeRouter {
         providerKey: 'gemini',
         model: explicitProfile?.model.isNotEmpty == true
             ? explicitProfile!.model
-            : 'antigravity-preview-05-2026',
+            : 'gemini-2.5-pro',
         temperature: profile?.temperature ?? 0.5,
         maxTokens: profile?.maxTokens ?? 16384,
         reasoningEffort: 'medium',
@@ -137,9 +137,9 @@ class ModeRouter {
         provider: RouteProvider.openrouter,
         endpointKey: 'openRouterChat',
         providerKey: 'openrouter',
-        model: profile?.model.isNotEmpty == true
-            ? profile!.model
-            : 'liquid/lfm-2.5-2.6b:free',
+        model: explicitProfile?.model.isNotEmpty == true
+            ? explicitProfile!.model
+            : 'google/gemma-4-26b-a4b-it:free',
         temperature: profile?.temperature ?? 0.6,
         maxTokens: profile?.maxTokens ?? 8192,
       );
@@ -150,9 +150,9 @@ class ModeRouter {
         provider: RouteProvider.openrouter,
         endpointKey: 'openRouterChat',
         providerKey: 'openrouter',
-        model: profile?.model.isNotEmpty == true
-            ? profile!.model
-            : 'liquid/lfm-2.5-2.6b:free',
+        model: explicitProfile?.model.isNotEmpty == true
+            ? explicitProfile!.model
+            : 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
         temperature: profile?.temperature ?? 1.0,
         maxTokens: profile?.maxTokens ?? 16384,
         reasoningEffort: context.ultraPowerLevel,
@@ -164,9 +164,9 @@ class ModeRouter {
         provider: RouteProvider.openrouter,
         endpointKey: 'openRouterChat',
         providerKey: 'openrouter',
-        model: profile?.model.isNotEmpty == true
-            ? profile!.model
-            : 'cohere/north-mini-code:free',
+        model: explicitProfile?.model.isNotEmpty == true
+            ? explicitProfile!.model
+            : 'z-ai/glm-5.3:free',
         temperature: 0.6,
         maxTokens: 8192,
       );

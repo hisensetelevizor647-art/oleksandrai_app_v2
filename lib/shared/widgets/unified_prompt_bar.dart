@@ -593,13 +593,35 @@ class UnifiedPromptBar extends StatelessWidget {
     final outerFgMuted = systemDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
     final cardBg = isDarkPanel
         ? const Color(0xFF18181B)
-        : (systemDark ? const Color(0xFF141418) : const Color(0xFFFFFFFF));
+        : (systemDark ? const Color(0xFF18181B) : const Color(0xFFF7F7F9));
     final borderColor = isDarkPanel
-        ? Colors.white.withValues(alpha: 0.16)
+        ? Colors.white.withValues(alpha: 0.14)
         : (systemDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7));
+    final cardShadows = systemDark || isDarkPanel
+        ? <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.34),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ]
+        : <BoxShadow>[
+            BoxShadow(
+              color: const Color(0xFF09090B).withValues(alpha: 0.06),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: const Color(0xFF09090B).withValues(alpha: 0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ];
     final fg = dark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
     final fgMuted = dark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
-    final chipBg = dark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
+    final chipBg = dark
+        ? Colors.white.withValues(alpha: 0.09)
+        : const Color(0xFFFFFFFF);
     final t = (String k) => _PromptTexts.of(k, language);
 
     final hasText = controller.text.trim().isNotEmpty;
@@ -618,10 +640,11 @@ class UnifiedPromptBar extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: cardBg,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(28),
               border: Border.all(color: borderColor, width: 1),
+              boxShadow: cardShadows,
             ),
-            padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -757,7 +780,7 @@ class UnifiedPromptBar extends StatelessWidget {
                   const SizedBox(height: 6),
                 ],
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: maxInputHeight),
                     child: TextField(
@@ -769,12 +792,21 @@ class UnifiedPromptBar extends StatelessWidget {
                       style: TextStyle(
                         color: fg,
                         fontSize: 16,
-                        height: 1.32,
+                        height: 1.38,
                       ),
-                      decoration: InputDecoration.collapsed(
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
                         hintText: hintText,
                         hintStyle: TextStyle(
-                          color: fgMuted.withValues(alpha: 0.78),
+                          color: fgMuted.withValues(alpha: 0.72),
                           fontSize: 16,
                         ),
                       ),
@@ -782,7 +814,7 @@ class UnifiedPromptBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     if (onPlusPressed != null)
@@ -867,29 +899,38 @@ class UnifiedPromptBar extends StatelessWidget {
                         bg: isMicListening ? const Color(0xFFDC2626) : chipBg,
                         onTap: isGenerating ? null : onMicPressed,
                       ),
-                    if (onVoiceModePressed != null && !hasText && !isGenerating && !isMicListening) ...[
-                      const SizedBox(width: 5),
-                      _CircleIconBtn(
-                        svg: OaIcons.voice,
-                        tooltip: t('voice_mode'),
-                        color: dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF),
-                        bg: dark ? const Color(0xFFFFFFFF) : const Color(0xFF09090B),
-                        onTap: onVoiceModePressed,
+                    const SizedBox(width: 6),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: anim,
+                        child: FadeTransition(opacity: anim, child: child),
                       ),
-                    ] else ...[
-                      const SizedBox(width: 5),
-                      _CircleIconBtn(
-                        svg: isGenerating ? OaIcons.stop : OaIcons.send,
-                        tooltip: isGenerating ? t('stop') : t('send'),
-                        color: (isGenerating || hasText)
-                            ? (dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF))
-                            : fgMuted,
-                        bg: (isGenerating || hasText)
-                            ? (dark ? const Color(0xFFFFFFFF) : const Color(0xFF09090B))
-                            : chipBg,
-                        onTap: isGenerating ? onStop : (hasText ? onSubmit : null),
-                      ),
-                    ],
+                      child: (onVoiceModePressed != null &&
+                              !hasText &&
+                              !isGenerating &&
+                              !isMicListening)
+                          ? _CircleIconBtn(
+                              key: const ValueKey('voice_btn'),
+                              svg: OaIcons.voice,
+                              tooltip: t('voice_mode'),
+                              color: dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF),
+                              bg: dark ? const Color(0xFFFFFFFF) : const Color(0xFF09090B),
+                              onTap: onVoiceModePressed,
+                            )
+                          : _CircleIconBtn(
+                              key: ValueKey(isGenerating ? 'stop_btn' : 'send_btn'),
+                              svg: isGenerating ? OaIcons.stop : OaIcons.send,
+                              tooltip: isGenerating ? t('stop') : t('send'),
+                              color: (isGenerating || hasText)
+                                  ? (dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF))
+                                  : fgMuted,
+                              bg: (isGenerating || hasText)
+                                  ? (dark ? const Color(0xFFFFFFFF) : const Color(0xFF09090B))
+                                  : chipBg,
+                              onTap: isGenerating ? onStop : (hasText ? onSubmit : null),
+                            ),
+                    ),
                   ],
                 ),
               ],
@@ -938,6 +979,7 @@ class UnifiedPromptBar extends StatelessWidget {
 
 class _CircleIconBtn extends StatelessWidget {
   const _CircleIconBtn({
+    super.key,
     required this.svg,
     required this.tooltip,
     required this.color,

@@ -532,10 +532,9 @@ class UnifiedAiProviderClient implements AiProviderClient {
       };
     }
 
-    final isAgentModel = modelName == 'antigravity-preview-05-2026';
+    final isAgentModel = modelName == 'gemini-2.5-pro';
     final effectiveSystemPrompt = isAgentModel
-        ? ((systemPrompt ?? '') +
-            '\n\nSTRICT INSTRUCTION: Act as an autonomous agent. Do NOT use first-person pronouns (no "I", "me", "my", "я", "мене", "мій"). Provide direct execution results, structured scorecard tables, prioritized fixes, and exact code.')
+        ? '${systemPrompt ?? ''}\n\nSTRICT INSTRUCTION: Act as an autonomous agent. Do NOT use first-person pronouns (no "I", "me", "my", "я", "мене", "мій"). Provide direct execution results, structured scorecard tables, prioritized fixes, and exact code.'
             .trim()
         : systemPrompt;
 
@@ -563,8 +562,9 @@ class UnifiedAiProviderClient implements AiProviderClient {
         },
       );
     } catch (e) {
-      if (isAgentModel) {
-        final fallbackEndpoint = base + '/gemini-3.7-flash:generateContent?key=$key';
+      if (isAgentModel &&
+          !(e is DioException && e.type == DioExceptionType.cancel)) {
+        final fallbackEndpoint = '$base/gemini-2.5-flash:generateContent?key=$key';
         response = await httpClient.postJson(
           fallbackEndpoint,
           headers: const {},
@@ -594,7 +594,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
     if ((response.statusCode ?? 500) < 200 ||
         (response.statusCode ?? 500) >= 300) {
       if (isAgentModel) {
-        final fallbackEndpoint = base + '/gemini-3.7-flash:generateContent?key=$key';
+        final fallbackEndpoint = '$base/gemini-2.5-flash:generateContent?key=$key';
         response = await httpClient.postJson(
           fallbackEndpoint,
           headers: const {},
@@ -650,21 +650,87 @@ class UnifiedAiProviderClient implements AiProviderClient {
     CancelToken? cancelToken,
     void Function(String chunk)? onChunk,
   }) async {
-    var endpoint = getEndpoint('geminiStreamGenerateContent');
-    if (endpoint.isEmpty) {
-      endpoint = '$base/gemini-helium:streamGenerateContent?alt=sse&key=$key';
-    } else {
-      endpoint = endpoint
-          .replaceAll('{model}', 'gemini-helium')
-          .replaceAll('{key}', key);
-    }
-
     final resolvedLevel = _resolveUltraThinkingApiLevel(thinkingLevel);
     final contents = _buildGeminiContents(
       history: history,
       prompt: prompt,
       imageBase64: imageBase64,
     );
+
+    const streamCandidates = <String>[
+      'gemini-helium',
+      'gemini-4-helium',
+      'gemini-2.5-flash',
+    ];
+
+    Object? lastError;
+    for (final candidateModel in streamCandidates) {
+      var candidateEmitted = false;
+      try {
+        final result = await _streamSingleGeminiModel(
+          model: candidateModel,
+          key: key,
+          base: base,
+          contents: contents,
+          systemPrompt: systemPrompt,
+          thinkingLevel: resolvedLevel,
+          cancelToken: cancelToken,
+          onChunk: onChunk == null
+              ? null
+              : (chunk) {
+                  candidateEmitted = true;
+                  onChunk(chunk);
+                },
+        );
+        return result;
+      } catch (e) {
+        if (e is DioException && e.type == DioExceptionType.cancel) {
+          rethrow;
+        }
+        if (candidateEmitted) {
+          rethrow;
+        }
+        lastError = e;
+        if (!_shouldFallbackGeminiStreamError(e)) {
+          rethrow;
+        }
+      }
+    }
+
+    throw Exception(
+      '4.0 ultra request failed: ${_sanitizeErrorMessage(lastError)}',
+    );
+  }
+
+  Future<String> _streamSingleGeminiModel({
+    required String model,
+    required String key,
+    required String base,
+    required List<Map<String, dynamic>> contents,
+    required String thinkingLevel,
+    String? systemPrompt,
+    CancelToken? cancelToken,
+    void Function(String chunk)? onChunk,
+  }) async {
+    var endpoint = getEndpoint('geminiStreamGenerateContent');
+    if (endpoint.isEmpty) {
+      endpoint = '$base/$model:streamGenerateContent?alt=sse&key=$key';
+    } else {
+      endpoint = endpoint
+          .replaceAll('{model}', model)
+          .replaceAll('{key}', key);
+    }
+
+    final isHeliumVariant = model == 'gemini-helium' || model == 'gemini-4-helium';
+    final generationConfig = isHeliumVariant
+        ? <String, dynamic>{
+            'thinkingConfig': {
+              'thinkingLevel': thinkingLevel,
+            },
+          }
+        : <String, dynamic>{
+            'maxOutputTokens': 16384,
+          };
 
     final body = <String, dynamic>{
       if (systemPrompt != null && systemPrompt.isNotEmpty)
@@ -674,11 +740,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
           ],
         },
       'contents': contents,
-      'generationConfig': {
-        'thinkingConfig': {
-          'thinkingLevel': resolvedLevel,
-        },
-      },
+      'generationConfig': generationConfig,
     };
 
     final streamResponse = await httpClient.postJsonStream(
@@ -744,6 +806,24 @@ class UnifiedAiProviderClient implements AiProviderClient {
       throw Exception('4.0 ultra returned empty response');
     }
     return result;
+  }
+
+  static bool _shouldFallbackGeminiStreamError(Object error) {
+    if (error is DioException) {
+      final code = error.response?.statusCode;
+      if (code == null) {
+        return true;
+      }
+      return code == 404 || code == 408 || code == 429 || code >= 500;
+    }
+    final msg = error.toString();
+    return msg.contains('404') ||
+        msg.contains('429') ||
+        msg.contains('500') ||
+        msg.contains('502') ||
+        msg.contains('503') ||
+        msg.contains('504') ||
+        msg.contains('empty');
   }
 
   String _resolveUltraThinkingApiLevel(String? raw) {
@@ -861,7 +941,7 @@ class UnifiedAiProviderClient implements AiProviderClient {
   static String _sanitizeErrorMessage(Object? error) {
     final raw = (error ?? 'Unknown error').toString();
     return raw.replaceAll(
-      RegExp(r'gemini-helium', caseSensitive: false),
+      RegExp(r'gemini-(?:4-)?helium', caseSensitive: false),
       '4.0 ultra',
     );
   }

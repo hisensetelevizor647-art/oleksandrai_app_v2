@@ -45,7 +45,7 @@ class AiModelProfile {
       id: 'pro-4',
       displayName: '4.0 pro',
       provider: AiProvider.openrouter,
-      modelName: 'cohere/north-mini-code:free',
+      modelName: 'google/gemma-4-31b-it:free',
       temperature: 0.6,
       maxTokens: 8192,
       reasoningEffort: 'default',
@@ -54,7 +54,7 @@ class AiModelProfile {
       id: 'fast-4',
       displayName: '4.0 fast',
       provider: AiProvider.openrouter,
-      modelName: 'liquid/lfm-2.5-2.6b:free',
+      modelName: 'google/gemma-4-26b-a4b-it:free',
       temperature: 0.6,
       maxTokens: 8192,
     ),
@@ -62,7 +62,7 @@ class AiModelProfile {
       id: 'thinking-4',
       displayName: '4.0 thinking',
       provider: AiProvider.openrouter,
-      modelName: 'liquid/lfm-2.5-2.6b:free',
+      modelName: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
       temperature: 1,
       maxTokens: 16384,
       reasoningEffort: 'medium',
@@ -71,7 +71,7 @@ class AiModelProfile {
       id: 'jules-4',
       displayName: '4.0 Agent',
       provider: AiProvider.gemini,
-      modelName: 'antigravity-preview-05-2026',
+      modelName: 'gemini-2.5-pro',
       temperature: 0.5,
       maxTokens: 16384,
       reasoningEffort: 'medium',
@@ -80,7 +80,7 @@ class AiModelProfile {
       id: 'design-1-3',
       displayName: 'design 1.3',
       provider: AiProvider.openrouter,
-      modelName: 'cohere/north-mini-code:free',
+      modelName: 'z-ai/glm-5.3:free',
       temperature: 0.6,
       maxTokens: 8192,
     ),
@@ -196,11 +196,11 @@ class AiModelProfile {
   static AiProvider _providerForMode(String mode) {
     switch (mode) {
       case 'ultra-4':
+      case 'jules-4':
         return AiProvider.gemini;
       case 'pro-4':
       case 'fast-4':
       case 'thinking-4':
-      case 'jules-4':
       case 'design-1-3':
       case 'ultra-3':
       case 'design-1-2':

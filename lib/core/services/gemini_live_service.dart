@@ -104,8 +104,9 @@ class GeminiLiveService {
   ];
 
   static const List<String> _candidateModels = <String>[
+    'models/gemini-2.5-flash-native-audio-latest',
     'models/gemini-2.5-flash-native-audio-preview-12-2025',
-    'models/gemini-2.0-flash-live-001',
+    'models/gemini-3.1-flash-live-preview',
   ];
 
   static const List<String> _candidateApiVersions = <String>[
@@ -234,17 +235,6 @@ class GeminiLiveService {
           },
           'inputAudioTranscription': <String, dynamic>{},
           'outputAudioTranscription': <String, dynamic>{},
-          'realtimeInputConfig': <String, dynamic>{
-            'automaticActivityDetection': <String, dynamic>{
-              'disabled': false,
-              'silenceDurationMs': 1100,
-              'prefixPaddingMs': 300,
-              'endOfSpeechSensitivity': 'END_SENSITIVITY_UNSPECIFIED',
-              'startOfSpeechSensitivity': 'START_SENSITIVITY_UNSPECIFIED',
-            },
-            'activityHandling': 'ACTIVITY_HANDLING_UNSPECIFIED',
-            'turnCoverage': 'TURN_INCLUDES_ONLY_ACTIVITY',
-          },
         },
       };
 

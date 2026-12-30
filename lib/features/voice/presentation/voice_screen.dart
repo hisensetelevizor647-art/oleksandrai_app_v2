@@ -277,10 +277,17 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen>
     });
 
     final micPerm = await Permission.microphone.request();
-    final apiSettings = ref.read(apiSettingsProvider).value;
-    final geminiKey = (apiSettings?.keys['gemini'] ?? '').trim().isNotEmpty
-        ? apiSettings!.keys['gemini']!.trim()
-        : (ApiDefaults.keys['gemini'] ?? '').trim();
+    String geminiKey = '';
+    try {
+      final cached = ref.read(apiSettingsProvider).value;
+      final apiSettings = cached ?? await ref.read(apiSettingsProvider.future);
+      geminiKey = (apiSettings?.keys['gemini'] ?? '').trim();
+    } catch (_) {
+      geminiKey = '';
+    }
+    if (geminiKey.isEmpty) {
+      geminiKey = (ApiDefaults.keys['gemini'] ?? '').trim();
+    }
     final customInstruction = await ref
         .read(appStorageProvider)
         .getString(WebStorageKeys.customSystemPrompt);

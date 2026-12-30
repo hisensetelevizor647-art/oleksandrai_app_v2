@@ -86,7 +86,7 @@ class ModeSwitchPopup extends StatelessWidget {
     final activeBg = isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
 
     final primaryModes = [
-      (mode: AppMode.chat, title: _tr('chat'), subtitle: _tr('chat_sub'), svg: OaIcons.newChat),
+      (mode: AppMode.chat, title: _tr('chat'), subtitle: _tr('chat_sub'), svg: OaIcons.chatBubble),
       (mode: AppMode.work, title: _tr('work'), subtitle: _tr('work_sub'), svg: OaIcons.work),
     ];
 

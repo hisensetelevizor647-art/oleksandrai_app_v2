@@ -9,10 +9,27 @@ void main() {
   group('Agent 4.0 & ModeRouter Tests', () {
     final router = ModeRouter(WebParityManifest.fallback());
 
-    test('routes jules-4 to Gemini antigravity-preview-05-2026', () {
+    test('routes jules-4 to Gemini gemini-2.5-pro and 4.0 modes to live OpenRouter models', () {
       final route = router.resolveChatRoute('jules-4', const ChatRouteContext());
       expect(route.provider, RouteProvider.gemini);
-      expect(route.model, 'antigravity-preview-05-2026');
+      expect(route.model, 'gemini-2.5-pro');
+
+      expect(
+        router.resolveChatRoute('pro-4', const ChatRouteContext()).model,
+        'google/gemma-4-31b-it:free',
+      );
+      expect(
+        router.resolveChatRoute('fast-4', const ChatRouteContext()).model,
+        'google/gemma-4-26b-a4b-it:free',
+      );
+      expect(
+        router.resolveChatRoute('thinking-4', const ChatRouteContext()).model,
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+      );
+      expect(
+        router.resolveChatRoute('design-1-3', const ChatRouteContext()).model,
+        'z-ai/glm-5.3:free',
+      );
     });
   });
 
