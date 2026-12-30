@@ -465,17 +465,22 @@ class UpdateService {
   }
 
   String? lastInstallError;
+  String? lastDownloadError;
 
   /// Step 1: Download the APK into temporary cache (`cache-path` in FileProvider).
+  /// Uses a dedicated binary Dio client without GitHub JSON `Accept` headers so
+  /// CDN redirects (`objects.githubusercontent.com`) always succeed.
   /// Never redirects to a browser.
   Future<String> downloadApk(
     UpdateInfo info, {
     void Function(double progress)? onProgress,
     CancelToken? cancelToken,
   }) async {
+    lastDownloadError = null;
     final url = (info.downloadUrl ?? '').trim();
     if (url.isEmpty) {
-      throw StateError('No APK asset attached to release ${info.tagName}.');
+      lastDownloadError = 'No APK asset attached to release ${info.tagName}.';
+      throw StateError(lastDownloadError!);
     }
 
     final tempDir = await getTemporaryDirectory();
@@ -485,39 +490,204 @@ class UpdateService {
     }
     final savePath = '${updatesDir.path}/oleksandrai-update.apk';
 
-    final existingFile = File(savePath);
-    if (await existingFile.exists()) {
-      await existingFile.delete();
-    }
-
-    await _dio.download(
-      url,
-      savePath,
-      cancelToken: cancelToken,
-      deleteOnError: true,
-      options: Options(
+    final downloadDio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(minutes: 15),
+        sendTimeout: const Duration(seconds: 30),
         followRedirects: true,
-        receiveTimeout: const Duration(minutes: 10),
+        maxRedirects: 10,
         headers: const <String, String>{
+          'Accept': '*/*',
           'User-Agent': 'OleksandrAi-Android',
         },
       ),
-      onReceiveProgress: (received, total) {
-        if (onProgress == null) return;
-        final effectiveTotal = total > 0 ? total : (info.assetSize ?? -1);
-        if (effectiveTotal > 0) {
-          onProgress((received / effectiveTotal).clamp(0.0, 1.0));
-        }
-      },
     );
 
-    final downloaded = File(savePath);
-    if (!await downloaded.exists() || await downloaded.length() <= 0) {
-      throw StateError('Downloaded APK file is missing or empty.');
+    Object? lastErr;
+    try {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        if (cancelToken?.isCancelled == true) {
+          throw DioException.requestCancelled(
+            requestOptions: RequestOptions(path: url),
+            reason: 'Cancelled',
+          );
+        }
+        final existingFile = File(savePath);
+        if (await existingFile.exists()) {
+          await existingFile.delete();
+        }
+        try {
+          await downloadDio.download(
+            url,
+            savePath,
+            cancelToken: cancelToken,
+            deleteOnError: true,
+            options: Options(
+              followRedirects: true,
+              maxRedirects: 10,
+              responseType: ResponseType.bytes,
+              receiveTimeout: const Duration(minutes: 15),
+              headers: const <String, String>{
+                'Accept': '*/*',
+                'User-Agent': 'OleksandrAi-Android',
+              },
+            ),
+            onReceiveProgress: (received, total) {
+              if (onProgress == null) return;
+              final effectiveTotal = total > 0 ? total : (info.assetSize ?? -1);
+              if (effectiveTotal > 0) {
+                onProgress((received / effectiveTotal).clamp(0.0, 1.0));
+              }
+            },
+          );
+          final downloaded = File(savePath);
+          if (await downloaded.exists() && await downloaded.length() > 0) {
+            onProgress?.call(1.0);
+            return savePath;
+          }
+          lastErr = StateError('Downloaded APK file is empty.');
+        } on DioException catch (error) {
+          if (error.type == DioExceptionType.cancel) {
+            rethrow;
+          }
+          lastErr = error;
+          if (attempt == 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+            continue;
+          }
+        } catch (error) {
+          lastErr = error;
+          if (attempt == 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+            continue;
+          }
+        }
+      }
+    } finally {
+      downloadDio.close(force: false);
     }
 
-    onProgress?.call(1.0);
-    return savePath;
+    // Fallback via dart:io HttpClient (follows all redirects cleanly on Android).
+    if (cancelToken?.isCancelled != true) {
+      try {
+        final fallbackPath = await _downloadWithHttpClient(
+          url: url,
+          savePath: savePath,
+          expectedSize: info.assetSize,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+        );
+        onProgress?.call(1.0);
+        return fallbackPath;
+      } catch (fallbackErr) {
+        if (cancelToken?.isCancelled == true) {
+          throw DioException.requestCancelled(
+            requestOptions: RequestOptions(path: url),
+            reason: 'Cancelled',
+          );
+        }
+        lastErr = fallbackErr;
+      }
+    }
+
+    lastDownloadError = _formatDownloadError(lastErr);
+    throw StateError(lastDownloadError!);
+  }
+
+  Future<String> _downloadWithHttpClient({
+    required String url,
+    required String savePath,
+    int? expectedSize,
+    void Function(double progress)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 30)
+      ..userAgent = 'OleksandrAi-Android';
+    IOSink? sink;
+    try {
+      var currentUri = Uri.parse(url);
+      HttpClientResponse? response;
+      for (var redirects = 0; redirects < 10; redirects++) {
+        final req = await client.getUrl(currentUri);
+        req.followRedirects = false;
+        req.headers.set(HttpHeaders.acceptHeader, '*/*');
+        req.headers.set(HttpHeaders.userAgentHeader, 'OleksandrAi-Android');
+        final res = await req.close();
+        if (res.isRedirect) {
+          final loc = res.headers.value(HttpHeaders.locationHeader);
+          if (loc == null || loc.isEmpty) {
+            await res.drain<void>();
+            throw StateError('Redirect missing Location header.');
+          }
+          await res.drain<void>();
+          currentUri = currentUri.resolve(loc);
+          continue;
+        }
+        response = res;
+        break;
+      }
+      if (response == null) {
+        throw StateError('Too many redirects downloading APK.');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
+        throw StateError('HTTP ${response.statusCode}');
+      }
+
+      final file = File(savePath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      sink = file.openWrite();
+      final total = response.contentLength > 0
+          ? response.contentLength
+          : (expectedSize ?? -1);
+      var received = 0;
+      await for (final chunk in response) {
+        if (cancelToken?.isCancelled == true) {
+          throw StateError('Cancelled');
+        }
+        sink.add(chunk);
+        received += chunk.length;
+        if (onProgress != null && total > 0) {
+          onProgress((received / total).clamp(0.0, 1.0));
+        }
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      if (!await file.exists() || await file.length() <= 0) {
+        throw StateError('Downloaded APK file is empty.');
+      }
+      return savePath;
+    } catch (_) {
+      await sink?.close();
+      final file = File(savePath);
+      if (await file.exists()) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    } finally {
+      client.close(force: false);
+    }
+  }
+
+  String _formatDownloadError(Object? error) {
+    if (error is DioException) {
+      final code = error.response?.statusCode;
+      if (code != null) return 'HTTP $code';
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        return 'timeout';
+      }
+      return error.message ?? error.type.name;
+    }
+    return error?.toString() ?? 'unknown error';
   }
 
   /// Step 2: Launch the native Android APK installer via FileProvider.
@@ -799,17 +969,26 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) return;
       if (!mounted) return;
+      final detail =
+          ref.read(updateServiceProvider).lastDownloadError?.trim();
       setState(() {
         _downloading = false;
         _isError = true;
-        _statusMessage = _tr('download_failed');
+        _statusMessage = (detail != null && detail.isNotEmpty)
+            ? '${_tr('download_failed')} ($detail)'
+            : _tr('download_failed');
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      final detail =
+          ref.read(updateServiceProvider).lastDownloadError?.trim() ??
+              error.toString().replaceFirst('Bad state: ', '').trim();
       setState(() {
         _downloading = false;
         _isError = true;
-        _statusMessage = _tr('download_failed');
+        _statusMessage = detail.isNotEmpty
+            ? '${_tr('download_failed')} ($detail)'
+            : _tr('download_failed');
       });
     }
   }
