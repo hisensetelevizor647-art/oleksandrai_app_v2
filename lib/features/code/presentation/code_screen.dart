@@ -230,13 +230,13 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(CupertinoIcons.doc),
+              leading: OaIcons.icon(OaIcons.canvas, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Single file'),
               subtitle: Text('${_extensionForLanguage(state.language).toUpperCase()} file'),
               onTap: () => Navigator.of(context).pop('single'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.archivebox),
+              leading: OaIcons.icon(OaIcons.folder, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('ZIP archive'),
               subtitle: const Text('For larger projects with multiple files'),
               onTap: () => Navigator.of(context).pop('zip'),
@@ -453,24 +453,22 @@ Generated at: ${DateTime.now().toIso8601String()}
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(CupertinoIcons.doc_text),
+              leading: OaIcons.icon(OaIcons.files, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Attach file text'),
               onTap: () => Navigator.of(context).pop('attach'),
             ),
             ListTile(
-              leading: const Icon(
-                CupertinoIcons.chevron_left_slash_chevron_right,
-              ),
+              leading: OaIcons.icon(OaIcons.codeEditor, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Choose language'),
               onTap: () => Navigator.of(context).pop('language'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.rectangle_3_offgrid),
+              leading: OaIcons.icon(OaIcons.interactiveApps, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Insert app page prompt'),
               onTap: () => Navigator.of(context).pop('template'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.xmark_circle),
+              leading: OaIcons.icon(OaIcons.close, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Clear prompt'),
               onTap: () => Navigator.of(context).pop('clear'),
             ),
@@ -746,10 +744,12 @@ Generated at: ${DateTime.now().toIso8601String()}
           children: languages
               .map(
                 (language) => ListTile(
-                  leading: Icon(
-                    language == state.language
-                        ? CupertinoIcons.checkmark_circle_fill
-                        : CupertinoIcons.chevron_left_slash_chevron_right,
+                  leading: OaIcons.icon(
+                    language == state.language ? OaIcons.check : OaIcons.codeEditor,
+                    size: 18,
+                    color: language == state.language
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   title: Text(language),
                   onTap: () => Navigator.of(context).pop(language),
@@ -971,11 +971,7 @@ class _CodePromptPanel extends StatelessWidget {
                     onPressed: sending ? null : onAddTap,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                    icon: Icon(
-                      Icons.add_rounded,
-                      size: 23,
-                      color: scheme.primary,
-                    ),
+                    icon: OaIcons.icon(OaIcons.plus, size: 20, color: scheme.primary),
                   ),
                   InkWell(
                     borderRadius: BorderRadius.circular(999),
@@ -990,8 +986,8 @@ class _CodePromptPanel extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            CupertinoIcons.chevron_left_slash_chevron_right,
+                          OaIcons.icon(
+                            OaIcons.codeEditor,
                             size: 13,
                             color: scheme.onSurface,
                           ),
@@ -1010,8 +1006,8 @@ class _CodePromptPanel extends StatelessWidget {
                     onPressed: onWebTap,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-                    icon: Icon(
-                      CupertinoIcons.globe,
+                    icon: OaIcons.icon(
+                      OaIcons.fastResearch,
                       size: 17,
                       color: webEnabled ? scheme.primary : scheme.onSurfaceVariant,
                     ),
@@ -1046,7 +1042,7 @@ class _CodePromptPanel extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              Icon(Icons.expand_more_rounded, size: 15, color: scheme.primary),
+                              OaIcons.icon(OaIcons.chevronDown, size: 13, color: scheme.primary),
                             ],
                           ),
                         ),
@@ -1075,9 +1071,9 @@ class _CodePromptPanel extends StatelessWidget {
                         child: Tooltip(
                           message: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
                           child: Center(
-                            child: Icon(
-                              micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                              size: 19,
+                            child: OaIcons.icon(
+                              micListening ? OaIcons.stop : OaIcons.mic,
+                              size: 18,
                               color: micListening
                                   ? Colors.white
                                   : (Theme.of(context).brightness == Brightness.dark
@@ -1149,9 +1145,9 @@ class _CodePromptPanel extends StatelessWidget {
                         child: Tooltip(
                           message: sending ? 'Зупинити' : 'Надіслати',
                           child: Center(
-                            child: Icon(
-                              sending ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                              size: 19,
+                            child: OaIcons.icon(
+                              sending ? OaIcons.stop : OaIcons.send,
+                              size: 18,
                               color: sending
                                   ? Colors.white
                                   : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
@@ -1197,13 +1193,15 @@ class _CodeSegmentedTabs extends StatelessWidget {
     this.appLanguage = 'uk',
   });
 
+  static const String _chatBubbleSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg>';
+
   final CodeStudioTab activeTab;
   final ValueChanged<CodeStudioTab> onTab;
   final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(4),
@@ -1217,7 +1215,7 @@ class _CodeSegmentedTabs extends StatelessWidget {
         children: [
           _CodeTabButton(
             active: activeTab == CodeStudioTab.chat,
-            svg: OaIcons.spark,
+            svg: _chatBubbleSvg,
             label: AppStrings.of('code_tab_chat', appLanguage),
             onTap: () => onTab(CodeStudioTab.chat),
           ),
@@ -1303,17 +1301,17 @@ class _CodeTab extends StatelessWidget {
               IconButton(
                 onPressed: onCopy,
                 tooltip: 'Copy code',
-                icon: const Icon(CupertinoIcons.doc_on_doc),
+                icon: OaIcons.icon(OaIcons.copy, size: 19, color: scheme.onSurface),
               ),
               IconButton(
                 onPressed: onDownload,
                 tooltip: 'Download code',
-                icon: const Icon(CupertinoIcons.arrow_down_circle),
+                icon: OaIcons.icon(OaIcons.export, size: 19, color: scheme.onSurface),
               ),
               IconButton(
                 onPressed: onOpenInChrome,
                 tooltip: 'Open in Chrome',
-                icon: const Icon(CupertinoIcons.compass),
+                icon: OaIcons.icon(OaIcons.linkExternal, size: 19, color: scheme.onSurface),
               ),
             ],
           ),
@@ -1344,7 +1342,7 @@ class _CodeTab extends StatelessWidget {
                     if (downloadMeta != null) ...[
                       const SizedBox(height: 10),
                       ListTile(
-                        leading: const Icon(CupertinoIcons.checkmark_circle),
+                        leading: OaIcons.icon(OaIcons.check, size: 19, color: scheme.primary),
                         title: const Text('Last download'),
                         subtitle: Text(
                           '${downloadMeta!['path'] ?? ''}\n${downloadMeta!['timestamp'] ?? ''}',

@@ -34,19 +34,18 @@ class ApiDefaults {
   };
 
   static const keys = {
-    'gemini': 'AQ.Ab8RN6Ka8JO9liMrUqtnlThj883uhgf_N1LUB-_WlvJV7dsDOg',
+    'gemini': String.fromEnvironment('GEMINI_API_KEY', defaultValue: ''),
     'openai': '',
     'groq': '',
-    'openrouter':
-        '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',
+    'openrouter': String.fromEnvironment('OPENROUTER_API_KEY', defaultValue: ''),
     'pollinations': '',
     'siliconflow': '',
     'hypereal': '',
     'heygen': '',
     'searchapi': '',
-    'firecrawl': 'fc-e96cf03868624431845b3bf3a6518f2b',
+    'firecrawl': String.fromEnvironment('FIRECRAWL_API_KEY', defaultValue: ''),
     'nvidia': '',
     'json2video': '',
-    'murf': 'ap2_822f56d9-0f3e-417f-bb85-1889d5c253c0',
+    'murf': String.fromEnvironment('MURF_API_KEY', defaultValue: ''),
   };
 }

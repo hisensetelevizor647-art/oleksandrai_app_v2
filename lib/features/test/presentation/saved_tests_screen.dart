@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/web_storage_keys.dart';
 import '../../../core/services/firestore_sync_service.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 class SavedTestsScreen extends ConsumerStatefulWidget {
   const SavedTestsScreen({super.key});
@@ -345,16 +346,16 @@ class _TestCard extends StatelessWidget {
                     color: _getScoreColor(percentage),
                   ),
                   IconButton(
-                    icon: Icon(
-                      isFavorite ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                    icon: OaIcons.icon(
+                      OaIcons.star,
                       size: 18,
-                      color: isFavorite ? Colors.amber : null,
+                      color: isFavorite ? Colors.amber : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     onPressed: onToggleFavorite,
                     visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.trash, size: 18),
+                    icon: OaIcons.icon(OaIcons.trash, size: 17, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     onPressed: onDelete,
                     visualDensity: VisualDensity.compact,
                   ),

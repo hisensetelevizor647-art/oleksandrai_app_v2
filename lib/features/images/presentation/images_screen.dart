@@ -98,7 +98,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.photo_camera_rounded),
+                leading: OaIcons.icon(OaIcons.camera, size: 20, color: Theme.of(context).colorScheme.onSurface),
                 title: const Text('Take photo'),
                 subtitle: Text(
                   preferredCamera == CameraDevice.rear
@@ -115,13 +115,13 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                     Navigator.of(context).pop(_AttachmentAction.switchCamera),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_rounded),
+                leading: OaIcons.icon(OaIcons.gallery, size: 20, color: Theme.of(context).colorScheme.onSurface),
                 title: const Text('Gallery'),
                 onTap: () =>
                     Navigator.of(context).pop(_AttachmentAction.gallery),
               ),
               ListTile(
-                leading: const Icon(Icons.folder_rounded),
+                leading: OaIcons.icon(OaIcons.folder, size: 20, color: Theme.of(context).colorScheme.onSurface),
                 title: const Text('Files'),
                 onTap: () => Navigator.of(context).pop(_AttachmentAction.files),
               ),
@@ -751,7 +751,7 @@ class _ImagesScreenState extends ConsumerState<ImagesScreen> {
                               top: 6,
                               child: IconButton.filledTonal(
                                 onPressed: () => _saveImageToDevice(record),
-                                icon: const Icon(Icons.download_rounded),
+                                icon: OaIcons.icon(OaIcons.export, size: 19, color: Theme.of(context).colorScheme.onSecondaryContainer),
                               ),
                             ),
                           ],
@@ -838,7 +838,7 @@ class _ImageFullscreenDialogState extends State<_ImageFullscreenDialog> {
           actions: [
             IconButton(
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.close_rounded),
+              icon: OaIcons.icon(OaIcons.close, size: 20, color: Theme.of(context).colorScheme.onSurface),
             ),
           ],
         ),
@@ -876,7 +876,7 @@ class _ImageFullscreenDialogState extends State<_ImageFullscreenDialog> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: widget.onSave,
-                          icon: const Icon(Icons.download_rounded),
+                          icon: OaIcons.icon(OaIcons.export, size: 18, color: Theme.of(context).colorScheme.primary),
                           label: const Text('Save to device'),
                         ),
                       ),
@@ -1110,11 +1110,7 @@ class _ImagePromptPanel extends StatelessWidget {
                     onPressed: loading ? null : onAttach,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                    icon: Icon(
-                      Icons.add_rounded,
-                      size: 24,
-                      color: scheme.primary,
-                    ),
+                    icon: OaIcons.icon(OaIcons.plus, size: 22, color: scheme.primary),
                   ),
                   Container(
                     width: 44,
@@ -1137,9 +1133,9 @@ class _ImagePromptPanel extends StatelessWidget {
                         child: Tooltip(
                           message: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
                           child: Center(
-                            child: Icon(
-                              micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                              size: 22,
+                            child: OaIcons.icon(
+                              micListening ? OaIcons.stop : OaIcons.mic,
+                              size: 20,
                               color: micListening
                                   ? Colors.white
                                   : (Theme.of(context).brightness == Brightness.dark
@@ -1211,9 +1207,9 @@ class _ImagePromptPanel extends StatelessWidget {
                         child: Tooltip(
                           message: loading ? 'Зупинити' : 'Згенерувати',
                           child: Center(
-                            child: Icon(
-                              loading ? Icons.stop_rounded : Icons.auto_awesome_rounded,
-                              size: 22,
+                            child: OaIcons.icon(
+                              loading ? OaIcons.stop : OaIcons.send,
+                              size: 20,
                               color: loading
                                   ? Colors.white
                                   : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF
@@ -1254,10 +1250,12 @@ class _ImagePromptPanel extends StatelessWidget {
             ListTile(title: Text(title)),
             ...values.map(
               (item) => ListTile(
-                leading: Icon(
-                  item == current
-                      ? CupertinoIcons.checkmark_circle_fill
-                      : CupertinoIcons.circle,
+                leading: OaIcons.icon(
+                  item == current ? OaIcons.check : OaIcons.spark,
+                  size: 18,
+                  color: item == current
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 title: Text(item.isEmpty ? emptyLabel : item),
                 onTap: () => Navigator.of(context).pop(item),

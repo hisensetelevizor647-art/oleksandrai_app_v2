@@ -42,6 +42,7 @@ final workMessageStoreProvider =
 class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
   static const _threadsStorageKey = 'oa_work_threads_v2';
   static const _activeThreadStorageKey = 'oa_active_work_thread_id_v2';
+  bool _allowInitialAutoSelect = true;
 
   @override
   Future<ChatThreadsState> build() async {
@@ -83,11 +84,13 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
     final nextThreads = [...current.threads]..[index] = updated;
     await _persist(
       current.copyWith(threads: _sortThreads(nextThreads)),
-      changedProject: updated,
+      changedProject: updated.messages.isNotEmpty ? updated : null,
+      syncRemote: updated.messages.isNotEmpty,
     );
   }
 
   Future<String> startNewThread() async {
+    _allowInitialAutoSelect = false;
     final current = state.value ?? ChatThreadsState.empty;
     final now = DateTime.now().toIso8601String();
     final newId = _generateAlphanumericWorkId();
@@ -100,15 +103,17 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
       messages: const [],
     );
     final nextThreads = _sortThreads([thread, ...current.threads]);
+    // Do NOT push an empty 0-message project to Firestore until the first message is sent.
     await _persist(
       current.copyWith(activeThreadId: thread.id, threads: nextThreads),
-      changedProject: thread,
+      syncRemote: false,
     );
     await ref.read(workMessageStoreProvider.notifier).setAll(const []);
     return newId;
   }
 
   Future<void> activateThread(String threadId) async {
+    _allowInitialAutoSelect = false;
     final current = state.value ?? ChatThreadsState.empty;
     final thread = _threadById(current, threadId);
     if (thread == null) {
@@ -297,7 +302,14 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
     final newestWithMessages = nextThreads
         .where((t) => t.messages.isNotEmpty)
         .firstOrNull;
-    final nextActiveId = (isCurrentEmptyPlaceholder && newestWithMessages != null)
+    final shouldAutoSelect =
+        _allowInitialAutoSelect &&
+        isCurrentEmptyPlaceholder &&
+        newestWithMessages != null;
+    if (shouldAutoSelect) {
+      _allowInitialAutoSelect = false;
+    }
+    final nextActiveId = shouldAutoSelect
         ? newestWithMessages.id
         : (currentActive != null ? currentActive.id : nextThreads.first.id);
     final nextState = ChatThreadsState(

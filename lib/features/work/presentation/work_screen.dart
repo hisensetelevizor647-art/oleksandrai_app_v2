@@ -97,6 +97,9 @@ class WorkScreen extends ConsumerStatefulWidget {
 class _WorkScreenState extends ConsumerState<WorkScreen> {
   WorkTab activeTab = WorkTab.chat;
 
+  static const String _chatBubbleSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg>';
+
   // Canvas State
   final canvasTextController = TextEditingController(
     text: '# Робочий документ OleksandrAi\n\n'
@@ -226,7 +229,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                       padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
                       child: Row(
                         children: [
-                          const Icon(CupertinoIcons.link, size: 20),
+                          OaIcons.icon(OaIcons.link, size: 20, color: scheme.onSurface),
                           const SizedBox(width: 8),
                           Text(
                             'Конектори для роботи Work',
@@ -236,7 +239,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                           ),
                           const Spacer(),
                           IconButton(
-                            icon: const Icon(CupertinoIcons.xmark, size: 18),
+                            icon: OaIcons.icon(OaIcons.close, size: 18, color: scheme.onSurface),
                             onPressed: () => Navigator.of(ctx).pop(),
                           ),
                         ],
@@ -393,7 +396,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(CupertinoIcons.arrow_down_doc_fill, size: 20),
+                  OaIcons.icon(OaIcons.export, size: 20, color: scheme.onSurface),
                   const SizedBox(width: 8),
                   Text(
                     'Оберіть формат завантаження',
@@ -403,7 +406,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(CupertinoIcons.doc_fill, color: Colors.blue),
+                leading: OaIcons.icon(OaIcons.canvas, size: 20, color: Colors.blue),
                 title: const Text('Microsoft Word (.docx)'),
                 subtitle: const Text('Повний документ із заголовками та форматуванням'),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -417,7 +420,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(CupertinoIcons.chevron_left_slash_chevron_right, color: Colors.purple),
+                leading: OaIcons.icon(OaIcons.codeEditor, size: 20, color: Colors.purple),
                 title: const Text('Markdown (.md)'),
                 subtitle: const Text('Структурований текстовий документ Markdown'),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -431,7 +434,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(CupertinoIcons.text_quote, color: Colors.orange),
+                leading: OaIcons.icon(OaIcons.files, size: 20, color: Colors.orange),
                 title: const Text('Текстовий файл (.txt)'),
                 subtitle: const Text('Простий текст без форматування'),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -446,7 +449,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               ),
               if (hasCode) ...[
                 ListTile(
-                  leading: const Icon(CupertinoIcons.globe, color: Colors.teal),
+                  leading: OaIcons.icon(OaIcons.fastResearch, size: 20, color: Colors.teal),
                   title: const Text('Веб-сторінка HTML (.html)'),
                   subtitle: const Text('Готова сторінка для відкриття у будь-якому браузері'),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -461,7 +464,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(CupertinoIcons.archivebox_fill, color: Colors.amber),
+                  leading: OaIcons.icon(OaIcons.folder, size: 20, color: Colors.amber),
                   title: const Text('Архів проекту ZIP (.zip)'),
                   subtitle: Text('Архів з усіма файлами коду проекту (${codeBlocks.length} блоків)'),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -535,7 +538,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               color: pageBg,
               child: Row(
                 children: [
-                  Icon(CupertinoIcons.briefcase_fill, size: 16, color: Theme.of(context).colorScheme.primary),
+                  OaIcons.icon(OaIcons.work, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -615,7 +618,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(CupertinoIcons.clock_fill, size: 22),
+                child: OaIcons.icon(OaIcons.history, size: 22, color: scheme.onSurface),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -635,7 +638,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               ),
               OutlinedButton.icon(
                 onPressed: () => context.go('/history'),
-                icon: const Icon(CupertinoIcons.arrow_up_right_square, size: 15),
+                icon: OaIcons.icon(OaIcons.linkExternal, size: 15, color: scheme.primary),
                 label: const Text('Велика історія', style: TextStyle(fontSize: 12)),
               ),
             ],
@@ -649,7 +652,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             ref.read(workThreadsProvider.notifier).startNewThread();
             setState(() => activeTab = WorkTab.chat);
           },
-          icon: const Icon(CupertinoIcons.add, size: 18),
+          icon: OaIcons.icon(OaIcons.plus, size: 18, color: scheme.onSecondaryContainer),
           label: const Text('Новий робочий проект'),
         ),
         const SizedBox(height: 14),
@@ -705,8 +708,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Center(
-                    child: Icon(
-                      CupertinoIcons.briefcase,
+                    child: OaIcons.icon(
+                      OaIcons.work,
                       size: 18,
                       color: isActive ? (isDark ? Colors.black : Colors.white) : scheme.onSurface,
                     ),
@@ -726,12 +729,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(CupertinoIcons.pencil, size: 18),
+                      icon: OaIcons.icon(OaIcons.newChat, size: 17, color: scheme.onSurface),
                       tooltip: 'Перейменувати',
                       onPressed: () => _showRenameDialog(context, t.id, t.title),
                     ),
                     IconButton(
-                      icon: const Icon(CupertinoIcons.trash, size: 18),
+                      icon: OaIcons.icon(OaIcons.trash, size: 17, color: scheme.onSurface),
                       tooltip: 'Видалити',
                       onPressed: () {
                         ref.read(workThreadsProvider.notifier).deleteThread(t.id);
@@ -761,7 +764,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(CupertinoIcons.link, size: 20),
+                child: OaIcons.icon(OaIcons.link, size: 20, color: scheme.onSurface),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -816,7 +819,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(CupertinoIcons.doc_text_viewfinder, color: scheme.primary, size: 22),
+              child: OaIcons.icon(OaIcons.canvas, color: scheme.primary, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -873,7 +876,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                     const SnackBar(content: Text('Вміст скопійовано у буфер')),
                   );
                 },
-                icon: const Icon(CupertinoIcons.doc_on_doc, size: 15),
+                icon: OaIcons.icon(OaIcons.copy, size: 15, color: scheme.onSecondaryContainer),
                 label: Text(
                   switch (ref.watch(appLanguageProvider)) {
                     'uk' => 'Копіювати',
@@ -887,7 +890,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: () => _showDownloadFormatDialog(context, text, codeBlocks),
-                icon: const Icon(CupertinoIcons.arrow_down_doc_fill, size: 15),
+                icon: OaIcons.icon(OaIcons.export, size: 15, color: scheme.primary),
                 label: Text(
                   switch (ref.watch(appLanguageProvider)) {
                     'uk' => 'Експорт',
@@ -918,7 +921,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               IconButton(
                 tooltip: 'Share',
                 onPressed: () => CanvasExporter.shareContent(text: text),
-                icon: const Icon(CupertinoIcons.share, size: 19),
+                icon: OaIcons.icon(OaIcons.linkExternal, size: 18, color: scheme.onSurface),
               ),
             ],
           ),
@@ -939,7 +942,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(CupertinoIcons.chevron_left_slash_chevron_right, color: scheme.primary, size: 18),
+                    OaIcons.icon(OaIcons.codeEditor, color: scheme.primary, size: 18),
                     const SizedBox(width: 8),
                     const Text('Згенерований код готовий до завантаження:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   ],
@@ -979,7 +982,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                                 SnackBar(content: Text(res.message ?? 'Код завантажено')),
                               );
                             },
-                            icon: const Icon(CupertinoIcons.arrow_down_to_line, size: 13),
+                            icon: OaIcons.icon(OaIcons.export, size: 13, color: scheme.primary),
                             label: const Text('Завантажити', style: TextStyle(fontSize: 11)),
                           ),
                         ],
@@ -1036,7 +1039,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       (
         tab: WorkTab.chat,
         label: tr('Чат', 'Chat', 'Čet'),
-        svg: OaIcons.spark,
+        svg: _chatBubbleSvg,
       ),
       (
         tab: WorkTab.canvas,
@@ -1200,7 +1203,7 @@ class _CodePreviewModalState extends State<_CodePreviewModal> {
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(CupertinoIcons.xmark, size: 18),
+                    icon: OaIcons.icon(OaIcons.close, size: 18, color: scheme.onSurface),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],

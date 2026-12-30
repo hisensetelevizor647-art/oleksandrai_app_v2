@@ -272,11 +272,22 @@ class MainActivity : FlutterFragmentActivity() {
     )
     updaterChannel.setMethodCallHandler { call, result ->
       when (call.method) {
+        "canRequestPackageInstalls" -> {
+          val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            packageManager.canRequestPackageInstalls()
+          } else {
+            true
+          }
+          result.success(allowed)
+        }
+        "openInstallPermissionSettings" -> {
+          result.success(openInstallPermissionSettings())
+        }
         "installApk" -> {
           val args = call.arguments as? Map<*, *>
           val apkPath = args?.get("path")?.toString() ?: args?.get("apkPath")?.toString()
           if (!apkPath.isNullOrBlank()) {
-            installApk(apkPath, result)
+            installApkForUpdater(apkPath, result)
           } else {
             result.error("INVALID_ARGUMENT", "APK path is required", null)
           }
@@ -965,27 +976,80 @@ class MainActivity : FlutterFragmentActivity() {
     }
   }
 
-  private fun installApk(apkPath: String, result: MethodChannel.Result) {
+  private fun openInstallPermissionSettings(): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      try {
+        val intent = Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:$packageName"),
+        ).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        true
+      } catch (_: Exception) {
+        false
+      }
+    } else {
+      true
+    }
+  }
+
+  private fun installApkForUpdater(apkPath: String, result: MethodChannel.Result) {
     try {
       val apkFile = java.io.File(apkPath)
-      if (!apkFile.exists()) {
-        result.error("FILE_NOT_FOUND", "APK file not found at $apkPath", null)
+      if (!apkFile.exists() || apkFile.length() <= 0L) {
+        result.error("FILE_NOT_FOUND", "APK file not found or empty at $apkPath", null)
         return
       }
 
-      val apkUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        androidx.core.content.FileProvider.getUriForFile(
-          this,
-          "${packageName}.fileprovider",
-          apkFile
-        )
-      } else {
-        Uri.fromFile(apkFile)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+        openInstallPermissionSettings()
+        result.success("needs_permission")
+        return
       }
+
+      val apkUri = androidx.core.content.FileProvider.getUriForFile(
+        this,
+        "$packageName.fileprovider",
+        apkFile,
+      )
 
       val intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(apkUri, "application/vnd.android.package-archive")
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+
+      startActivity(intent)
+      result.success("launched")
+    } catch (e: Exception) {
+      result.error("INSTALL_ERROR", "Failed to install APK: ${e.message}", null)
+    }
+  }
+
+  private fun installApk(apkPath: String, result: MethodChannel.Result) {
+    try {
+      val apkFile = java.io.File(apkPath)
+      if (!apkFile.exists() || apkFile.length() <= 0L) {
+        result.error("FILE_NOT_FOUND", "APK file not found or empty at $apkPath", null)
+        return
+      }
+
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+        openInstallPermissionSettings()
+        result.success(false)
+        return
+      }
+
+      val apkUri = androidx.core.content.FileProvider.getUriForFile(
+        this,
+        "$packageName.fileprovider",
+        apkFile,
+      )
+
+      val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(apkUri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
       }
 
       startActivity(intent)

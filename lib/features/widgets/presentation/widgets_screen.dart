@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_strings.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
+import '../../../shared/widgets/oa_icons.dart';
 
 class WidgetsScreen extends ConsumerStatefulWidget {
   const WidgetsScreen({super.key});
@@ -635,7 +636,7 @@ class _WidgetsScreenState extends ConsumerState<WidgetsScreen> {
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(shape: const StadiumBorder()),
                   onPressed: () => _openManageWidgetsDialog(lang),
-                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  icon: OaIcons.icon(OaIcons.settings, size: 16, color: Theme.of(context).colorScheme.onSecondaryContainer),
                   label: Text(t('w_manage')),
                 ),
               ],

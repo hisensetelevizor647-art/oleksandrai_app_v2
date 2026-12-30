@@ -56,6 +56,9 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
   bool _sourcesPanelExpanded = true;
   bool _hubFiltersExpanded = true;
 
+  static const String _chatBubbleSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg>';
+
   // Quiz / Test Studio State
   bool _generatingQuiz = false;
   List<_QuizQuestion> _generatedQuiz = const [];
@@ -112,11 +115,11 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           final isTitleValid = titleController.text.trim().isNotEmpty;
 
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(CupertinoIcons.book_fill, size: 20),
-                SizedBox(width: 8),
-                Text('Новий блокнот', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                OaIcons.icon(OaIcons.learnMode, size: 20, color: Theme.of(context).colorScheme.onSurface),
+                const SizedBox(width: 8),
+                const Text('Новий блокнот', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ],
             ),
             content: SingleChildScrollView(
@@ -740,7 +743,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           ),
           IconButton(
             tooltip: tr('Створити колекцію', 'Create collection', 'Vytvoriť kolekciu'),
-            icon: const Icon(CupertinoIcons.folder_badge_plus),
+            icon: OaIcons.icon(OaIcons.createFolder, size: 20, color: Theme.of(context).colorScheme.onSurface),
             onPressed: _showCreateCollectionDialog,
           ),
         ],
@@ -761,7 +764,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(CupertinoIcons.book_fill, size: 28, color: scheme.primary),
+                    OaIcons.icon(OaIcons.learnMode, size: 26, color: scheme.primary),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -812,7 +815,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                   const SizedBox(width: 10),
                   FilledButton.icon(
                     onPressed: _showCreateNotebookDialog,
-                    icon: const Icon(Icons.add, size: 18),
+                    icon: OaIcons.icon(OaIcons.plus, size: 17, color: scheme.onPrimary),
                     label: Text(tr('Створити', 'Create', 'Vytvoriť')),
                   ),
                 ],
@@ -1195,7 +1198,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
         actions: [
           IconButton(
             tooltip: tr('Редагувати блокнот', 'Edit notebook', 'Upraviť zošit'),
-            icon: const Icon(CupertinoIcons.pencil),
+            icon: OaIcons.icon(OaIcons.newChat, size: 19, color: Theme.of(context).colorScheme.onSurface),
             onPressed: () => _showEditNotebookDialog(notebook),
           ),
         ],
@@ -1209,7 +1212,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
             child: Row(
               children: [
                 _buildTabButton(_NotebookTab.resources, '${tr('Файли', 'Files', 'Súbory')} (${notebook.resources.length})', OaIcons.files),
-                _buildTabButton(_NotebookTab.chat, tr('Чат', 'Chat', 'Čet'), OaIcons.spark),
+                _buildTabButton(_NotebookTab.chat, tr('Чат', 'Chat', 'Čet'), _chatBubbleSvg),
                 _buildTabButton(_NotebookTab.studio, tr('Студія', 'Studio', 'Štúdio'), OaIcons.learnMode),
               ],
             ),
@@ -1286,7 +1289,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
       backgroundColor: pageBg,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddResourceSheet(notebook),
-        icon: const Icon(Icons.add),
+        icon: OaIcons.icon(OaIcons.plus, size: 19, color: scheme.onPrimaryContainer),
         label: Text(tr('Додати ресурс', 'Add source', 'Pridať zdroj')),
       ),
       body: ListView(
@@ -1390,7 +1393,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                     style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                   ),
                   trailing: IconButton(
-                    icon: const Icon(CupertinoIcons.trash, size: 18, color: Colors.redAccent),
+                    icon: OaIcons.icon(OaIcons.trash, size: 18, color: Colors.redAccent),
                     onPressed: () {
                       ref.read(learnNotebooksProvider.notifier).removeResourceFromNotebook(
                             notebookId: notebook.id,
@@ -1581,7 +1584,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                         color: scheme.primaryContainer,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(Icons.quiz_rounded, color: scheme.primary, size: 24),
+                      child: OaIcons.icon(OaIcons.tests, color: scheme.primary, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

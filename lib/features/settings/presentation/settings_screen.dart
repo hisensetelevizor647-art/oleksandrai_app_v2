@@ -31,14 +31,18 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final customInstructionController = TextEditingController();
   bool customLoaded = false;
-  String currentVersion = '4.0.1';
-  int currentVersionCode = 40000100;
+  String currentVersion = '4.0.3';
+  int currentVersionCode = 40000300;
   bool checkingForUpdates = false;
   bool downloadingUpdate = false;
+  bool installingUpdate = false;
   double downloadProgress = 0.0;
+  String? downloadedApkPath;
+  String? downloadedApkTag;
   UpdateCheckResult? lastCheckResult;
   String? updateActionNote;
   bool updateActionFailed = false;
+  bool updateNeedsPermission = false;
   UpdateInfo? latestReleaseForChannel;
   CancelToken? _downloadCancelToken;
 
@@ -131,6 +135,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() {
         lastCheckResult = result;
         latestReleaseForChannel = result.info;
+        if (result.info?.tagName != downloadedApkTag) {
+          downloadedApkPath = null;
+          downloadedApkTag = null;
+          downloadProgress = 0.0;
+        }
       });
     } finally {
       if (mounted) {
@@ -147,20 +156,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _checkForUpdates(force: true, channelOverride: next);
   }
 
-  Future<void> _startInlineUpdate(UpdateInfo info) async {
-    if (downloadingUpdate) return;
+  Future<void> _downloadInlineApk(UpdateInfo info) async {
+    if (downloadingUpdate || !info.hasApkAsset) return;
     final language = ref.read(appLanguageProvider);
     final token = CancelToken();
     setState(() {
       downloadingUpdate = true;
       downloadProgress = 0.0;
+      downloadedApkPath = null;
+      downloadedApkTag = null;
       updateActionFailed = false;
+      updateNeedsPermission = false;
       updateActionNote = _st('update_downloading', language);
       _downloadCancelToken = token;
     });
 
     try {
-      final ok = await ref.read(updateServiceProvider).downloadAndInstallUpdate(
+      final path = await ref.read(updateServiceProvider).downloadApk(
             info,
             cancelToken: token,
             onProgress: (progress) {
@@ -171,19 +183,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         downloadingUpdate = false;
-        updateActionNote = ok
-            ? _st('update_installer_opened', language)
-            : _st('update_install_fallback', language);
+        downloadProgress = 1.0;
+        downloadedApkPath = path;
+        downloadedApkTag = info.tagName;
+        updateActionFailed = false;
+        updateNeedsPermission = false;
+        updateActionNote = _st('update_ready_to_install', language);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? _st('update_installer_opened', language)
-                : _st('update_install_fallback', language),
-          ),
-        ),
-      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) {
         if (mounted) {
@@ -199,8 +205,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() {
         downloadingUpdate = false;
         updateActionFailed = true;
-        updateActionNote = _st('update_install_fallback', language);
+        updateActionNote = _st('update_download_failed', language);
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        downloadingUpdate = false;
+        updateActionFailed = true;
+        updateActionNote = _st('update_download_failed', language);
+      });
+    }
+  }
+
+  Future<void> _installInlineApk() async {
+    final path = downloadedApkPath;
+    if (path == null || installingUpdate) return;
+    final language = ref.read(appLanguageProvider);
+    setState(() {
+      installingUpdate = true;
+      updateActionFailed = false;
+    });
+
+    final result =
+        await ref.read(updateServiceProvider).installDownloadedApk(path);
+    if (!mounted) return;
+
+    switch (result) {
+      case InstallApkResult.launched:
+        setState(() {
+          installingUpdate = false;
+          updateNeedsPermission = false;
+          updateActionFailed = false;
+          updateActionNote = _st('update_installer_opened', language);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_st('update_installer_opened', language))),
+        );
+      case InstallApkResult.needsPermission:
+        setState(() {
+          installingUpdate = false;
+          updateNeedsPermission = true;
+          updateActionFailed = false;
+          updateActionNote = _st('update_needs_permission', language);
+        });
+      case InstallApkResult.failed:
+        setState(() {
+          installingUpdate = false;
+          updateNeedsPermission = false;
+          updateActionFailed = true;
+          updateActionNote = _st('update_install_failed', language);
+        });
     }
   }
 
@@ -749,23 +803,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          shape: const StadiumBorder(),
-                        ),
-                        onPressed: downloadingUpdate
-                            ? null
-                            : () => _startInlineUpdate(displayedRelease),
-                        icon: OaIcons.icon(
-                          OaIcons.update,
-                          size: 16,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                        label: Text(
-                          hasUpdate
-                              ? _st('update_now', language)
-                              : _st('update_reinstall', language),
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final readyToInstall =
+                              downloadedApkPath != null &&
+                              downloadedApkTag == displayedRelease.tagName &&
+                              !downloadingUpdate;
+                          return FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              backgroundColor: readyToInstall
+                                  ? const Color(0xFF16A34A)
+                                  : null,
+                              foregroundColor:
+                                  readyToInstall ? Colors.white : null,
+                            ),
+                            onPressed: !displayedRelease.hasApkAsset ||
+                                    downloadingUpdate ||
+                                    installingUpdate
+                                ? null
+                                : (readyToInstall
+                                    ? _installInlineApk
+                                    : () =>
+                                        _downloadInlineApk(displayedRelease)),
+                            icon: installingUpdate
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : OaIcons.icon(
+                                    readyToInstall
+                                        ? OaIcons.check
+                                        : OaIcons.update,
+                                    size: 16,
+                                    color: readyToInstall
+                                        ? Colors.white
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onPrimary,
+                                  ),
+                            label: Text(
+                              readyToInstall
+                                  ? _st('update_install_btn', language)
+                                  : (hasUpdate
+                                      ? _st('update_download_btn', language)
+                                      : _st('update_reinstall', language)),
+                            ),
+                          );
+                        },
                       ),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
@@ -776,6 +865,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           context,
                           displayedRelease,
                           language: language,
+                          initialDownloadedPath:
+                              downloadedApkTag == displayedRelease.tagName
+                                  ? downloadedApkPath
+                                  : null,
                         ),
                         icon: OaIcons.icon(
                           OaIcons.linkExternal,
@@ -798,7 +891,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 fontSize: 12,
                 color: statusIsError
                     ? Theme.of(context).colorScheme.error
-                    : muted,
+                    : (updateNeedsPermission
+                        ? const Color(0xFFD97706)
+                        : muted),
               ),
             ),
           ],
@@ -1398,25 +1493,48 @@ String _st(String key, String language) {
       'uk': 'Завантаження APK...',
       'sk': 'Sťahovanie APK...',
     },
+    'update_ready_to_install': {
+      'en': 'Download complete. Tap "Install Update" to continue.',
+      'uk': 'Завантаження завершено. Натисніть «Оновити».',
+      'sk': 'Sťahovanie dokončené. Klepnite na „Aktualizovať“.',
+    },
+    'update_download_failed': {
+      'en': 'Failed to download APK. Please try again.',
+      'uk': 'Помилка завантаження APK. Спробуйте ще раз.',
+      'sk': 'Chyba sťahovania APK. Skúste to znova.',
+    },
+    'update_needs_permission': {
+      'en':
+          'Enable "Install unknown apps" in Android Settings, then return and tap "Install Update".',
+      'uk':
+          'Увімкніть «Встановлення з невідомих джерел» у налаштуваннях Android і знову натисніть «Оновити».',
+      'sk':
+          'Povoľte „Inštaláciu z neznámych zdrojov“ v nastaveniach Androidu a znova klepnite na „Aktualizovať“.',
+    },
     'update_installer_opened': {
       'en': 'Android installer opened.',
-      'uk': 'Відкрито інсталятор Android.',
-      'sk': 'Inštalátor Android bol otvorený.',
+      'uk': 'Відкрито системний інсталятор Android.',
+      'sk': 'Otvoril sa systémový inštalátor Android.',
     },
-    'update_install_fallback': {
-      'en': 'Opened download link in browser.',
-      'uk': 'Посилання для завантаження відкрито в браузері.',
-      'sk': 'Odkaz na stiahnutie bol otvorený v prehliadači.',
+    'update_install_failed': {
+      'en': 'Could not launch APK installer. Please try again.',
+      'uk': 'Не вдалося запустити встановлення APK. Спробуйте ще раз.',
+      'sk': 'Nepodarilo sa spustiť inštaláciu APK. Skúste to znova.',
     },
-    'update_now': {
-      'en': 'Update now',
-      'uk': 'Оновити зараз',
-      'sk': 'Aktualizovať teraz',
+    'update_download_btn': {
+      'en': 'Download',
+      'uk': 'Завантажити',
+      'sk': 'Stiahnuť',
+    },
+    'update_install_btn': {
+      'en': 'Install Update',
+      'uk': 'Оновити',
+      'sk': 'Aktualizovať',
     },
     'update_reinstall': {
-      'en': 'Install build',
-      'uk': 'Встановити збірку',
-      'sk': 'Inštalovať verziu',
+      'en': 'Download build',
+      'uk': 'Завантажити збірку',
+      'sk': 'Stiahnuť verziu',
     },
     'update_details': {
       'en': 'Details',

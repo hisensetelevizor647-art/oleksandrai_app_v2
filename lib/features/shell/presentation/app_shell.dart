@@ -500,8 +500,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     const SizedBox(width: 12),
                     Text(
                       switch (lang) {
-                        'uk' => 'Ð”Ð¾Ð´Ð°Ñ‚Ð¸ Ð½Ð° ÐµÐºÑ€Ð°Ð½',
-                        'sk' => 'PridaÅ¥ na plochu',
+                        'uk' => 'Додати на екран',
+                        'sk' => 'Pridať na plochu',
                         _ => 'Pin to home',
                       },
                     ),
@@ -526,8 +526,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     const SizedBox(width: 12),
                     Text(
                       switch (lang) {
-                        'uk' => 'ÐŸÐ¾Ñ€Ñ–Ð²Ð½ÑÑ‚Ð¸ Ð´Ð²Ñ– Ð¼Ð¾Ð´ÐµÐ»Ñ–',
-                        'sk' => 'PorovnaÅ¥ dva modely',
+                        'uk' => 'Порівняти дві моделі',
+                        'sk' => 'Porovnať dva modely',
                         _ => 'Compare two models',
                       },
                     ),
@@ -909,20 +909,20 @@ class _AppShellState extends ConsumerState<AppShell> {
         final newTitle = await showDialog<String>(
           context: context,
           builder: (dialogCtx) => AlertDialog(
-            title: const Text('ÐŸÐµÑ€ÐµÐ¹Ð¼ÐµÐ½ÑƒÐ²Ð°Ñ‚Ð¸ Ñ‡Ð°Ñ‚'),
+            title: const Text('Перейменувати чат'),
             content: TextField(
               controller: ctrl,
               autofocus: true,
-              decoration: const InputDecoration(hintText: 'Ð’Ð²ÐµÐ´Ñ–Ñ‚ÑŒ Ð½Ð°Ð·Ð²Ñƒ Ñ‡Ð°Ñ‚Ñƒ'),
+              decoration: const InputDecoration(hintText: 'Введіть назву чату'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: const Text('Ð¡ÐºÐ°ÑÑƒÐ²Ð°Ñ‚Ð¸'),
+                child: const Text('Скасувати'),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(ctrl.text.trim()),
-                child: const Text('Ð—Ð±ÐµÑ€ÐµÐ³Ñ‚Ð¸'),
+                child: const Text('Зберегти'),
               ),
             ],
           ),
@@ -940,17 +940,17 @@ class _AppShellState extends ConsumerState<AppShell> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogCtx) => AlertDialog(
-            title: const Text('Ð’Ð¸Ð´Ð°Ð»Ð¸Ñ‚Ð¸ Ñ‡Ð°Ñ‚?'),
-            content: Text('Ð’Ð¸ Ð²Ð¿ÐµÐ²Ð½ÐµÐ½Ñ–, Ñ‰Ð¾ Ñ…Ð¾Ñ‡ÐµÑ‚Ðµ Ð²Ð¸Ð´Ð°Ð»Ð¸Ñ‚Ð¸ "${thread.title}"?'),
+            title: const Text('Видалити чат?'),
+            content: Text('Ви впевнені, що хочете видалити "${thread.title}"?'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(false),
-                child: const Text('Ð¡ÐºÐ°ÑÑƒÐ²Ð°Ñ‚Ð¸'),
+                child: const Text('Скасувати'),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
                 onPressed: () => Navigator.of(dialogCtx).pop(true),
-                child: const Text('Ð’Ð¸Ð´Ð°Ð»Ð¸Ñ‚Ð¸'),
+                child: const Text('Видалити'),
               ),
             ],
           ),
@@ -1327,80 +1327,21 @@ class _MobileModeDrawer extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    // Primary actions: New chat & Temporary chat
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Material(
-                            color: fg,
-                            borderRadius: BorderRadius.circular(12),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: onNewChat,
-                              child: Container(
-                                height: 42,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    OaIcons.icon(OaIcons.newChat, size: 17, color: drawerBg),
-                                    const SizedBox(width: 7),
-                                    Flexible(
-                                      child: Text(
-                                        t(currentMode == AppMode.work ? 'sidebar_new_project' : 'sidebar_new_chat'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: drawerBg,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 13.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Tooltip(
-                          message: t('sidebar_temporary_chat'),
-                          child: Material(
-                            color: temporaryChatActive ? fg : chipBg,
-                            borderRadius: BorderRadius.circular(12),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: onTemporaryChat,
-                              child: Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: borderCol),
-                                ),
-                                child: Center(
-                                  child: OaIcons.icon(
-                                    OaIcons.tempChat,
-                                    size: 18,
-                                    color: temporaryChatActive ? drawerBg : fg,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    // Top quick-action section: ONLY History and Folders
+                    _DrawerHistoryFoldersSwitch(
+                      onHistory: () => onNavigate(AppMode.history),
+                      onFolders: () => _showCreateFolderDialog(context),
+                      appLanguage: appLanguage,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     // Non-intrusive update banner if available
                     Consumer(
                       builder: (ctx, ref, _) {
                         final updateInfo = ref.watch(latestUpdateInfoProvider);
                         if (updateInfo == null) return const SizedBox.shrink();
                         final updateLabel = switch (appLanguage) {
-                          'uk' => 'ÐžÐ½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ v${updateInfo.displayVersion}',
-                          'sk' => 'AktualizÃ¡cia v${updateInfo.displayVersion}',
+                          'uk' => 'Оновлення v${updateInfo.displayVersion}',
+                          'sk' => 'Aktualizácia v${updateInfo.displayVersion}',
                           _ => 'Update v${updateInfo.displayVersion}',
                         };
                         return Padding(
@@ -1449,7 +1390,7 @@ class _MobileModeDrawer extends StatelessWidget {
                         );
                       },
                     ),
-                    // Clean kept items: Translator, Connectors, App Guide
+                    // Clean kept items: Translator & Connectors (Temp Chat & App Guide removed from sidebar)
                     _CleanSidebarRow(
                       svg: OaIcons.translator,
                       label: 'Translator',
@@ -1462,26 +1403,7 @@ class _MobileModeDrawer extends StatelessWidget {
                       active: currentMode == AppMode.alexander,
                       onTap: () => onNavigate(AppMode.alexander),
                     ),
-                    _CleanSidebarRow(
-                      svg: OaIcons.guide,
-                      label: switch (appLanguage) {
-                        'uk' => 'Ð“Ñ–Ð´ Ð¿Ð¾ Ð´Ð¾Ð´Ð°Ñ‚ÐºÑƒ',
-                        'sk' => 'Sprievodca aplikÃ¡ciou',
-                        _ => 'App Guide',
-                      },
-                      active: false,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        context.push('/guide');
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    _DrawerHistoryFoldersSwitch(
-                      onHistory: () => onNavigate(AppMode.history),
-                      onFolders: () => _showCreateFolderDialog(context),
-                      appLanguage: appLanguage,
-                    ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Expanded(
                       child: ListView(
                         children: [
@@ -1497,8 +1419,10 @@ class _MobileModeDrawer extends StatelessWidget {
                                 tooltip: t('sidebar_create_project'),
                                 onPressed: () =>
                                     _showCreateFolderDialog(context),
-                                icon: const Icon(
-                                  CupertinoIcons.folder_badge_plus,
+                                icon: OaIcons.icon(
+                                  OaIcons.createFolder,
+                                  size: 19,
+                                  color: fg,
                                 ),
                               ),
                             ],
@@ -1512,6 +1436,7 @@ class _MobileModeDrawer extends StatelessWidget {
                             ...foldersState.folders.map(
                               (folder) => _ProjectFolderTile(
                                 folder: folder,
+                                appLanguage: appLanguage,
                                 threads: sortedThreads
                                     .where(
                                       (thread) =>
@@ -1526,6 +1451,9 @@ class _MobileModeDrawer extends StatelessWidget {
                                 onTogglePinnedThread: onTogglePinnedThread,
                                 onRemoveThreadFromFolder:
                                     onRemoveThreadFromFolder,
+                                onRenameThread: (thread) =>
+                                    showRenameDialog(context, thread),
+                                onDeleteThread: onDeleteThread,
                                 onDeleteFolder: () =>
                                     onDeleteProjectFolder(folder.id),
                                 onPinThreadToHome: onPinThreadToHome,
@@ -1578,6 +1506,7 @@ class _MobileModeDrawer extends StatelessWidget {
                             ...unassignedThreads.map(
                               (thread) => _ThreadTile(
                                 thread: thread,
+                                appLanguage: appLanguage,
                                 active: thread.id == activeThreadId,
                                 pinned: pinnedThreadIds.contains(thread.id),
                                 onOpen: () => onOpenThread(thread.id),
@@ -1605,6 +1534,12 @@ class _MobileModeDrawer extends StatelessWidget {
                         final bottomBg = dark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
                         final bottomBorder = dark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
                         final bottomFg = dark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+                        final bottomInv = dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF);
+                        final newChatLabel = t(
+                          currentMode == AppMode.work
+                              ? 'sidebar_new_project'
+                              : 'sidebar_new_chat',
+                        );
                         return Container(
                           padding: const EdgeInsets.only(top: 10),
                           decoration: BoxDecoration(
@@ -1612,67 +1547,104 @@ class _MobileModeDrawer extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              if (user != null)
-                                Expanded(
+                              // Bottom-left: New Chat button
+                              Tooltip(
+                                message: newChatLabel,
+                                child: Material(
+                                  color: bottomFg,
+                                  borderRadius: BorderRadius.circular(12),
                                   child: InkWell(
                                     borderRadius: BorderRadius.circular(12),
-                                    onTap: () => onNavigate(AppMode.settings),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                                      child: Row(
-                                        children: [
-                                          CircleAvatar(
-                                            radius: 17,
-                                            backgroundImage: (user.photoUrl ?? '').isNotEmpty
-                                                ? NetworkImage(user.photoUrl!)
-                                                : null,
-                                            child: (user.photoUrl ?? '').isNotEmpty
-                                                ? null
-                                                : Text(user.initial, style: const TextStyle(fontSize: 12)),
-                                          ),
-                                          const SizedBox(width: 9),
-                                          Expanded(
-                                            child: Text(
-                                              user.displayName,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: bottomFg,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                    onTap: onNewChat,
+                                    child: SizedBox(
+                                      width: 40,
+                                      height: 40,
+                                      child: Center(
+                                        child: OaIcons.icon(
+                                          OaIcons.newChat,
+                                          size: 18,
+                                          color: bottomInv,
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                )
-                              else
-                                Expanded(
-                                  child: OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(0, 40),
-                                      side: BorderSide(color: bottomBorder),
-                                      backgroundColor: bottomBg,
-                                      foregroundColor: bottomFg,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      Navigator.of(context).pop();
-                                      context.push('/auth');
-                                    },
-                                    child: Text(
-                                      t('sidebar_sign_in'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ),
+                              ),
                               const SizedBox(width: 8),
+                              // Center: compact centered Profile or Sign in pill
+                              Expanded(
+                                child: Center(
+                                  child: user != null
+                                      ? InkWell(
+                                          borderRadius: BorderRadius.circular(999),
+                                          onTap: () => onNavigate(AppMode.settings),
+                                          child: Container(
+                                            constraints: const BoxConstraints(minHeight: 38),
+                                            padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+                                            decoration: BoxDecoration(
+                                              color: bottomBg,
+                                              borderRadius: BorderRadius.circular(999),
+                                              border: Border.all(color: bottomBorder),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                CircleAvatar(
+                                                  radius: 14,
+                                                  backgroundImage: (user.photoUrl ?? '').isNotEmpty
+                                                      ? NetworkImage(user.photoUrl!)
+                                                      : null,
+                                                  child: (user.photoUrl ?? '').isNotEmpty
+                                                      ? null
+                                                      : Text(
+                                                          user.initial,
+                                                          style: const TextStyle(fontSize: 10.5),
+                                                        ),
+                                                ),
+                                                const SizedBox(width: 7),
+                                                Flexible(
+                                                  child: Text(
+                                                    user.displayName,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: bottomFg,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        )
+                                      : OutlinedButton(
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(0, 38),
+                                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                                            side: BorderSide(color: bottomBorder),
+                                            backgroundColor: bottomBg,
+                                            foregroundColor: bottomFg,
+                                            shape: const StadiumBorder(),
+                                          ),
+                                          onPressed: () {
+                                            Navigator.of(context).pop();
+                                            context.push('/auth');
+                                          },
+                                          child: Text(
+                                            t('sidebar_sign_in'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Bottom-right: Settings icon
                               Tooltip(
                                 message: t('sidebar_settings'),
                                 child: Material(
@@ -1693,7 +1665,7 @@ class _MobileModeDrawer extends StatelessWidget {
                                           OaIcons.settings,
                                           size: 19,
                                           color: currentMode == AppMode.settings
-                                              ? (dark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF))
+                                              ? bottomInv
                                               : bottomFg,
                                         ),
                                       ),
@@ -1826,6 +1798,157 @@ class _MobileModeDrawer extends StatelessWidget {
   }
 }
 
+Future<void> _showThreadActionsSheet(
+  BuildContext context, {
+  required ChatThread thread,
+  required bool pinned,
+  required String appLanguage,
+  required Future<void> Function() onTogglePinned,
+  Future<void> Function()? onMoveToFolder,
+  Future<void> Function()? onRemoveFromFolder,
+  Future<void> Function()? onRename,
+  Future<void> Function()? onDelete,
+}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final sheetBg = isDark ? const Color(0xFF09090B) : const Color(0xFFFFFFFF);
+  final border = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+  final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+  final muted = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
+  final danger = Theme.of(context).colorScheme.error;
+
+  String label(String key) {
+    const map = <String, Map<String, String>>{
+      'pin': {'uk': 'Закріпити', 'en': 'Pin', 'sk': 'Pripnúť'},
+      'unpin': {'uk': 'Відкріпити', 'en': 'Unpin', 'sk': 'Odopnúť'},
+      'move': {'uk': 'Перемістити в папку', 'en': 'Move to folder', 'sk': 'Presunúť do priečinka'},
+      'remove': {'uk': 'Прибрати з папки', 'en': 'Remove from folder', 'sk': 'Odobrať z priečinka'},
+      'rename': {'uk': 'Перейменувати', 'en': 'Rename', 'sk': 'Premenovať'},
+      'delete': {'uk': 'Видалити', 'en': 'Delete', 'sk': 'Odstrániť'},
+    };
+    return map[key]?[appLanguage] ?? map[key]?['en'] ?? key;
+  }
+
+  Widget actionTile({
+    required String svg,
+    required String text,
+    required Color color,
+    required Future<void> Function() onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          Navigator.of(context).pop();
+          onTap();
+        },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              OaIcons.icon(svg, size: 19, color: color),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: sheetBg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (sheetCtx) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: Text(
+                thread.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ),
+            Divider(height: 1, color: border),
+            const SizedBox(height: 6),
+            actionTile(
+              svg: OaIcons.pin,
+              text: label(pinned ? 'unpin' : 'pin'),
+              color: fg,
+              onTap: onTogglePinned,
+            ),
+            if (onMoveToFolder != null)
+              actionTile(
+                svg: OaIcons.folder,
+                text: label('move'),
+                color: fg,
+                onTap: onMoveToFolder,
+              ),
+            if (onRemoveFromFolder != null)
+              actionTile(
+                svg: OaIcons.folder,
+                text: label('remove'),
+                color: fg,
+                onTap: onRemoveFromFolder,
+              ),
+            if (onRename != null)
+              actionTile(
+                svg: OaIcons.newChat,
+                text: label('rename'),
+                color: fg,
+                onTap: onRename,
+              ),
+            if (onDelete != null)
+              actionTile(
+                svg: OaIcons.trash,
+                text: label('delete'),
+                color: danger,
+                onTap: onDelete,
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _ThreadTile extends StatelessWidget {
   const _ThreadTile({
     required this.thread,
@@ -1837,6 +1960,7 @@ class _ThreadTile extends StatelessWidget {
     required this.onAddToFolder,
     required this.onPinHome,
     this.onRename,
+    this.appLanguage = 'uk',
   });
 
   final ChatThread thread;
@@ -1848,95 +1972,102 @@ class _ThreadTile extends StatelessWidget {
   final Future<void> Function() onAddToFolder;
   final Future<void> Function() onPinHome;
   final Future<void> Function()? onRename;
+  final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+    final muted = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
+    final border = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
     final tileColor = active
-        ? scheme.primaryContainer.withValues(alpha: 0.95)
-        : (isDark
-            ? scheme.surfaceContainerHighest.withValues(alpha: 0.9)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.85));
+        ? (isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5))
+        : Colors.transparent;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
-      child: ListTile(
-        dense: true,
-        contentPadding: const EdgeInsets.only(left: 12, right: 6),
-        leading: pinned
-            ? Icon(
-                CupertinoIcons.pin_fill,
-                size: 18,
-                color: scheme.primary,
-              )
-            : OaIcons.icon(
-                OaIcons.spark,
-                size: 16,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-        title: Text(
-          thread.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: scheme.onSurface,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-          ),
-        ),
-        subtitle: Text(
-          thread.preview.isEmpty ? 'No messages yet' : thread.preview,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: active ? scheme.onSurfaceVariant : scheme.onSurfaceVariant.withValues(alpha: 0.9),
-            fontSize: 12,
-          ),
-        ),
-        tileColor: tileColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(26),
-          side: BorderSide(
-            color: active ? scheme.primary.withValues(alpha: 0.5) : scheme.outlineVariant.withValues(alpha: 0.4),
-            width: 1,
-          ),
-        ),
-        onTap: () {
-          onOpen();
-        },
-        trailing: PopupMenuButton<String>(
-          iconColor: scheme.onSurfaceVariant,
-          onSelected: (value) {
-            if (value == 'rename') {
-              onRename?.call();
-              return;
-            }
-            if (value == 'pin') {
-              onTogglePinned();
-              return;
-            }
-            if (value == 'folder') {
-              onAddToFolder();
-              return;
-            }
-            if (value == 'pin_home') {
-              onPinHome();
-              return;
-            }
-            if (value == 'delete') {
-              onDelete();
-            }
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(value: 'rename', child: Text('ÐŸÐµÑ€ÐµÐ¹Ð¼ÐµÐ½ÑƒÐ²Ð°Ñ‚Ð¸')),
-            PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin')),
-            const PopupMenuItem(value: 'folder', child: Text('Add to project')),
-            const PopupMenuItem(
-              value: 'pin_home',
-              child: Text('Pin to home screen'),
+      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+      child: Material(
+        color: tileColor,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active ? fg.withValues(alpha: 0.22) : border.withValues(alpha: 0.5),
             ),
-            const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
-          ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+                  onTap: () => onOpen(),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                    child: Row(
+                      children: [
+                        OaIcons.icon(
+                          pinned ? OaIcons.pin : OaIcons.chatBubble,
+                          size: 16,
+                          color: pinned || active ? fg : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                thread.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                thread.preview.isEmpty ? 'No messages yet' : thread.preview,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: muted, fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _showThreadActionsSheet(
+                    context,
+                    thread: thread,
+                    pinned: pinned,
+                    appLanguage: appLanguage,
+                    onTogglePinned: onTogglePinned,
+                    onMoveToFolder: onAddToFolder,
+                    onRename: onRename,
+                    onDelete: onDelete,
+                  ),
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Center(
+                      child: OaIcons.icon(OaIcons.more, size: 19, color: muted),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1954,6 +2085,9 @@ class _ProjectFolderTile extends StatelessWidget {
     required this.onRemoveThreadFromFolder,
     required this.onDeleteFolder,
     required this.onPinThreadToHome,
+    this.onRenameThread,
+    this.onDeleteThread,
+    this.appLanguage = 'uk',
   });
 
   final ChatFolder folder;
@@ -1965,21 +2099,27 @@ class _ProjectFolderTile extends StatelessWidget {
   final Future<void> Function(String threadId) onRemoveThreadFromFolder;
   final Future<void> Function() onDeleteFolder;
   final Future<void> Function(String threadId, String title) onPinThreadToHome;
+  final Future<void> Function(ChatThread thread)? onRenameThread;
+  final Future<void> Function(String threadId)? onDeleteThread;
+  final String appLanguage;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+    final muted = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
+    final border = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+
     return ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      childrenPadding: const EdgeInsets.only(left: 10, right: 4),
-      leading: Icon(_folderIconData(folder.icon), size: 18),
-      title: Text(folder.name),
-      subtitle: Text('${threads.length} chats'),
+      childrenPadding: const EdgeInsets.only(left: 10, right: 2),
+      leading: OaIcons.icon(OaIcons.folder, size: 18, color: fg),
+      title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text('${threads.length} chats', style: TextStyle(fontSize: 11.5, color: muted)),
       trailing: IconButton(
         tooltip: 'Delete project',
-        onPressed: () {
-          onDeleteFolder();
-        },
-        icon: const Icon(CupertinoIcons.delete, size: 18),
+        onPressed: () => onDeleteFolder(),
+        icon: OaIcons.icon(OaIcons.trash, size: 17, color: muted),
       ),
       children: [
         if (threads.isEmpty)
@@ -1987,88 +2127,98 @@ class _ProjectFolderTile extends StatelessWidget {
         else
           ...threads.map(
             (thread) {
-              final scheme = Theme.of(context).colorScheme;
               final active = thread.id == activeThreadId;
+              final pinned = pinnedThreadIds.contains(thread.id);
               final tileColor = active
-                  ? scheme.primaryContainer.withValues(alpha: 0.85)
-                  : scheme.surfaceContainerHigh.withValues(alpha: 0.65);
+                  ? (isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5))
+                  : Colors.transparent;
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
-                child: ListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  tileColor: tileColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: active ? scheme.primary.withValues(alpha: 0.35) : scheme.outlineVariant.withValues(alpha: 0.3),
-                      width: 1,
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                child: Material(
+                  color: tileColor,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 46),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: active ? fg.withValues(alpha: 0.22) : border.withValues(alpha: 0.45),
+                      ),
                     ),
-                  ),
-                  leading: pinnedThreadIds.contains(thread.id)
-                      ? Icon(
-                          CupertinoIcons.pin_fill,
-                          size: 16,
-                          color: scheme.primary,
-                        )
-                      : OaIcons.icon(
-                          OaIcons.spark,
-                          size: 15,
-                          color: active ? scheme.primary : scheme.onSurfaceVariant,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(12)),
+                            onTap: () => onOpenThread(thread.id),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 7, 4, 7),
+                              child: Row(
+                                children: [
+                                  OaIcons.icon(
+                                    pinned ? OaIcons.pin : OaIcons.chatBubble,
+                                    size: 15,
+                                    color: pinned || active ? fg : muted,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          thread.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: fg,
+                                            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        Text(
+                                          thread.preview.isEmpty ? 'No messages yet' : thread.preview,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: muted, fontSize: 11),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                  title: Text(
-                    thread.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                  subtitle: Text(
-                    thread.preview.isEmpty ? 'No messages yet' : thread.preview,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: active ? scheme.onSurfaceVariant : scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                      fontSize: 11,
-                    ),
-                  ),
-                  onTap: () {
-                    onOpenThread(thread.id);
-                  },
-                  trailing: PopupMenuButton<String>(
-                    iconColor: scheme.onSurfaceVariant,
-                    onSelected: (value) {
-                      if (value == 'pin') {
-                        onTogglePinnedThread(thread.id);
-                        return;
-                      }
-                      if (value == 'remove') {
-                        onRemoveThreadFromFolder(thread.id);
-                        return;
-                      }
-                      if (value == 'pin_home') {
-                        onPinThreadToHome(thread.id, thread.title);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'pin',
-                        child: Text(
-                          pinnedThreadIds.contains(thread.id) ? 'Unpin' : 'Pin',
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => _showThreadActionsSheet(
+                              context,
+                              thread: thread,
+                              pinned: pinned,
+                              appLanguage: appLanguage,
+                              onTogglePinned: () => onTogglePinnedThread(thread.id),
+                              onRemoveFromFolder: () => onRemoveThreadFromFolder(thread.id),
+                              onRename: onRenameThread != null
+                                  ? () => onRenameThread!(thread)
+                                  : null,
+                              onDelete: onDeleteThread != null
+                                  ? () => onDeleteThread!(thread.id)
+                                  : null,
+                            ),
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Center(
+                                child: OaIcons.icon(OaIcons.more, size: 18, color: muted),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'remove',
-                        child: Text('Remove from project'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'pin_home',
-                        child: Text('Pin to home screen'),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -2147,41 +2297,74 @@ class _DrawerHistoryFoldersSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+    final bg = isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
+    final border = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.36),
-        ),
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: border),
       ),
       child: Row(
         children: [
           Expanded(
-            child: TextButton.icon(
-              onPressed: onHistory,
-              icon: const Icon(CupertinoIcons.clock, size: 18),
-              label: Text(
-                AppStrings.of('sidebar_history', appLanguage),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            child: InkWell(
+              borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+              onTap: onHistory,
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    OaIcons.icon(OaIcons.history, size: 17, color: fg),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        AppStrings.of('sidebar_history', appLanguage),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: 38,
-            color: scheme.outlineVariant.withValues(alpha: 0.55),
-          ),
+          Container(width: 1, height: 24, color: border),
           Expanded(
-            child: TextButton.icon(
-              onPressed: onFolders,
-              icon: const Icon(CupertinoIcons.folder, size: 18),
-              label: Text(
-                AppStrings.of('sidebar_folders', appLanguage),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            child: InkWell(
+              borderRadius: const BorderRadius.horizontal(right: Radius.circular(14)),
+              onTap: onFolders,
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    OaIcons.icon(OaIcons.folder, size: 17, color: fg),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        AppStrings.of('sidebar_folders', appLanguage),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

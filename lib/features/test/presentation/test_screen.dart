@@ -366,12 +366,12 @@ class _TestScreenState extends ConsumerState<TestScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(CupertinoIcons.bookmark),
+              leading: OaIcons.icon(OaIcons.star, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Зберегти в історії додатку'),
               onTap: () => Navigator.of(context).pop('save_local'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.share),
+              leading: OaIcons.icon(OaIcons.linkExternal, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Поділитись як інтерактивний HTML'),
               subtitle: const Text('З логотипом та посиланням на oleksandrai.netlify.app'),
               onTap: () => Navigator.of(context).pop('share_html'),
@@ -408,17 +408,17 @@ class _TestScreenState extends ConsumerState<TestScreen> {
           children: [
             const ListTile(title: Text('Додати джерело тестів')),
             ListTile(
-              leading: const Icon(CupertinoIcons.photo_on_rectangle),
+              leading: OaIcons.icon(OaIcons.gallery, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Галерея'),
               onTap: () => Navigator.of(context).pop('gallery'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.folder),
+              leading: OaIcons.icon(OaIcons.folder, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Файли'),
               onTap: () => Navigator.of(context).pop('files'),
             ),
             ListTile(
-              leading: const Icon(CupertinoIcons.camera),
+              leading: OaIcons.icon(OaIcons.camera, size: 20, color: Theme.of(context).colorScheme.onSurface),
               title: const Text('Камера'),
               onTap: () => Navigator.of(context).pop('camera'),
             ),
@@ -1465,7 +1465,7 @@ class _TestPromptPanel extends StatelessWidget {
                     onPressed: generating ? null : onAddSource,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                    icon: Icon(CupertinoIcons.plus, size: 20, color: scheme.primary),
+                    icon: OaIcons.icon(OaIcons.plus, size: 19, color: scheme.primary),
                   ),
                   const SizedBox(width: 4),
                   Tooltip(
@@ -1523,7 +1523,7 @@ class _TestPromptPanel extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              Icon(Icons.expand_more_rounded, size: 15, color: scheme.primary),
+                              OaIcons.icon(OaIcons.chevronDown, size: 13, color: scheme.primary),
                             ],
                           ),
                         ),
@@ -1571,9 +1571,9 @@ class _TestPromptPanel extends StatelessWidget {
                         child: Tooltip(
                           message: micListening ? 'Зупинити мікрофон' : 'Мікрофон',
                           child: Center(
-                            child: Icon(
-                              micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                              size: 19,
+                            child: OaIcons.icon(
+                              micListening ? OaIcons.stop : OaIcons.mic,
+                              size: 18,
                               color: micListening
                                   ? Colors.white
                                   : (isDark ? Colors.white : const Color(0xFF18181B)),
@@ -1610,9 +1610,9 @@ class _TestPromptPanel extends StatelessWidget {
                         child: Tooltip(
                           message: generating ? 'Зупинити' : 'Згенерувати',
                           child: Center(
-                            child: Icon(
-                              generating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                              size: 19,
+                            child: OaIcons.icon(
+                              generating ? OaIcons.stop : OaIcons.send,
+                              size: 18,
                               color: generating
                                   ? Colors.white
                                   : (scheme.primary.value != 0xFF000000 && scheme.primary.value != 0xFFFFFFFF

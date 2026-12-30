@@ -521,7 +521,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                                         color: Colors.black87,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(Icons.close, size: 12, color: Colors.white),
+                                      child: OaIcons.icon(OaIcons.close, size: 11, color: Colors.white),
                                     ),
                                   ),
                                 ),
@@ -566,7 +566,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                               value: 'camera',
                               child: Row(
                                 children: [
-                                  const Icon(Icons.camera_alt_outlined, size: 18),
+                                  OaIcons.icon(OaIcons.camera, size: 18, color: scheme.onSurface),
                                   const SizedBox(width: 10),
                                   Text(t('test_attach_camera')),
                                 ],
@@ -576,7 +576,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                               value: 'gallery',
                               child: Row(
                                 children: [
-                                  const Icon(Icons.photo_library_outlined, size: 18),
+                                  OaIcons.icon(OaIcons.gallery, size: 18, color: scheme.onSurface),
                                   const SizedBox(width: 10),
                                   Text(t('test_attach_gallery')),
                                 ],
@@ -586,7 +586,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                               value: 'files',
                               child: Row(
                                 children: [
-                                  const Icon(Icons.attach_file_rounded, size: 18),
+                                  OaIcons.icon(OaIcons.files, size: 18, color: scheme.onSurface),
                                   const SizedBox(width: 10),
                                   Text(t('test_attach_files')),
                                 ],
@@ -596,7 +596,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                               value: 'paste',
                               child: Row(
                                 children: [
-                                  const Icon(Icons.content_paste_rounded, size: 18),
+                                  OaIcons.icon(OaIcons.copy, size: 18, color: scheme.onSurface),
                                   const SizedBox(width: 10),
                                   Text(t('tr_paste_image')),
                                 ],
@@ -610,7 +610,9 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                               color: scheme.primaryContainer.withValues(alpha: 0.6),
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(Icons.add_rounded, size: 22, color: scheme.primary),
+                            child: Center(
+                              child: OaIcons.icon(OaIcons.plus, size: 20, color: scheme.primary),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -620,9 +622,10 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                             padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(shape: const CircleBorder()),
                             onPressed: _toggleMic,
-                            icon: Icon(
-                              micListening ? Icons.stop_rounded : Icons.mic_rounded,
-                              size: 20,
+                            icon: OaIcons.icon(
+                              micListening ? OaIcons.stop : OaIcons.mic,
+                              size: 19,
+                              color: scheme.onSecondaryContainer,
                             ),
                           ),
                         ),
@@ -714,7 +717,7 @@ class _TranslatorScreenState extends ConsumerState<TranslatorScreen> {
                                 );
                               }
                             },
-                            icon: const Icon(Icons.copy_rounded, size: 18),
+                            icon: OaIcons.icon(OaIcons.copy, size: 17, color: scheme.onSecondaryContainer),
                           ),
                         ),
                       ],

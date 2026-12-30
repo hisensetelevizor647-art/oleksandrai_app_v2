@@ -438,7 +438,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     IconButton.filled(
                       onPressed: _searchOrOpen,
                       tooltip: 'Open',
-                      icon: const Icon(Icons.search_rounded),
+                      icon: OaIcons.icon(
+                        OaIcons.search,
+                        size: 19,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     IconButton.filledTonal(
@@ -450,7 +454,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.auto_awesome_rounded),
+                          : OaIcons.icon(
+                              OaIcons.spark,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.onSecondaryContainer,
+                            ),
                     ),
                   ],
                 ),

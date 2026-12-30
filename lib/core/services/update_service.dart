@@ -34,6 +34,12 @@ enum UpdateCheckStatus {
   networkError,
 }
 
+enum InstallApkResult {
+  launched,
+  needsPermission,
+  failed,
+}
+
 class UpdateCheckResult {
   const UpdateCheckResult({
     required this.status,
@@ -417,7 +423,7 @@ class UpdateService {
     }
 
     // Same semver: compare beta CI run numbers accurately (e.g. 124 > 123),
-    // never comparing small beta run numbers against large versionCodes (40000100).
+    // never comparing small beta run numbers against large versionCodes (40000300).
     if (candidateIsPrerelease &&
         candidateBuild > 0 &&
         candidateBuild < 100000) {
@@ -436,82 +442,136 @@ class UpdateService {
     return false;
   }
 
-  Future<bool> downloadAndInstallUpdate(
+  Future<bool> canRequestPackageInstalls() async {
+    try {
+      final allowed = await _updaterChannel.invokeMethod<bool>(
+        'canRequestPackageInstalls',
+      );
+      return allowed ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> openInstallPermissionSettings() async {
+    try {
+      final opened = await _updaterChannel.invokeMethod<bool>(
+        'openInstallPermissionSettings',
+      );
+      return opened ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Step 1: Download the APK into temporary cache (`cache-path` in FileProvider).
+  /// Never redirects to a browser.
+  Future<String> downloadApk(
     UpdateInfo info, {
     void Function(double progress)? onProgress,
     CancelToken? cancelToken,
   }) async {
     final url = (info.downloadUrl ?? '').trim();
     if (url.isEmpty) {
-      return _openFallbackUrl(info.htmlUrl);
+      throw StateError('No APK asset attached to release ${info.tagName}.');
     }
 
-    String? savePath;
-    try {
-      final tempDir = await getTemporaryDirectory();
-      final safeTag = info.tagName
-          .replaceAll(RegExp(r'[^a-zA-Z0-9._-]+'), '_')
-          .replaceAll(RegExp(r'^_+|_+$'), '');
-      final fileName = safeTag.isNotEmpty
-          ? 'oleksandrai_update_$safeTag.apk'
-          : kPreferredApkAssetName;
-      savePath = '${tempDir.path}/$fileName';
+    final tempDir = await getTemporaryDirectory();
+    final safeTag = info.tagName
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final fileName = safeTag.isNotEmpty
+        ? 'oleksandrai_update_$safeTag.apk'
+        : kPreferredApkAssetName;
+    final savePath = '${tempDir.path}/$fileName';
 
-      final existingFile = File(savePath);
-      if (await existingFile.exists()) {
-        await existingFile.delete();
-      }
+    final existingFile = File(savePath);
+    if (await existingFile.exists()) {
+      await existingFile.delete();
+    }
 
-      await _dio.download(
-        url,
-        savePath,
-        cancelToken: cancelToken,
-        deleteOnError: true,
-        options: Options(
-          followRedirects: true,
-          receiveTimeout: const Duration(minutes: 10),
-          headers: const <String, String>{
-            'User-Agent': 'OleksandrAi-Android',
-          },
-        ),
-        onReceiveProgress: (received, total) {
-          if (onProgress == null) return;
-          final effectiveTotal = total > 0 ? total : (info.assetSize ?? -1);
-          if (effectiveTotal > 0) {
-            onProgress((received / effectiveTotal).clamp(0.0, 1.0));
-          }
+    await _dio.download(
+      url,
+      savePath,
+      cancelToken: cancelToken,
+      deleteOnError: true,
+      options: Options(
+        followRedirects: true,
+        receiveTimeout: const Duration(minutes: 10),
+        headers: const <String, String>{
+          'User-Agent': 'OleksandrAi-Android',
         },
-      );
+      ),
+      onReceiveProgress: (received, total) {
+        if (onProgress == null) return;
+        final effectiveTotal = total > 0 ? total : (info.assetSize ?? -1);
+        if (effectiveTotal > 0) {
+          onProgress((received / effectiveTotal).clamp(0.0, 1.0));
+        }
+      },
+    );
 
-      onProgress?.call(1.0);
-      final installed = await _updaterChannel.invokeMethod<bool>(
+    final downloaded = File(savePath);
+    if (!await downloaded.exists() || await downloaded.length() <= 0) {
+      throw StateError('Downloaded APK file is missing or empty.');
+    }
+
+    onProgress?.call(1.0);
+    return savePath;
+  }
+
+  /// Step 2: Launch the native Android APK installer via FileProvider.
+  /// Never redirects to a browser.
+  Future<InstallApkResult> installDownloadedApk(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      return InstallApkResult.failed;
+    }
+
+    try {
+      final response = await _updaterChannel.invokeMethod<dynamic>(
         'installApk',
-        <String, dynamic>{'path': savePath},
+        <String, dynamic>{'path': filePath},
       );
-      if (installed == true) {
-        return true;
+      if (response == 'needs_permission') {
+        return InstallApkResult.needsPermission;
       }
-      return _openFallbackUrl(info.downloadUrl ?? info.htmlUrl);
+      if (response == 'launched' || response == true) {
+        return InstallApkResult.launched;
+      }
+      return InstallApkResult.failed;
+    } catch (_) {
+      return InstallApkResult.failed;
+    }
+  }
+
+  /// Convenience wrapper that downloads and invokes the native installer without
+  /// ever redirecting to a browser.
+  Future<InstallApkResult> downloadAndInstallUpdate(
+    UpdateInfo info, {
+    void Function(double progress)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final savePath = await downloadApk(
+        info,
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+      );
+      return await installDownloadedApk(savePath);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) {
         rethrow;
       }
-      return _openFallbackUrl(info.downloadUrl ?? info.htmlUrl);
+      return InstallApkResult.failed;
     } catch (_) {
-      return _openFallbackUrl(info.downloadUrl ?? info.htmlUrl);
+      return InstallApkResult.failed;
     }
   }
 
-  Future<bool> openReleasePage(UpdateInfo info) {
-    return _openFallbackUrl(
-      (info.downloadUrl ?? '').trim().isNotEmpty
-          ? info.downloadUrl!
-          : info.htmlUrl,
-    );
-  }
-
-  Future<bool> _openFallbackUrl(String rawUrl) async {
-    final uri = Uri.tryParse(rawUrl.trim());
+  /// Explicit user-triggered browser open (never called automatically).
+  Future<bool> openReleasePage(UpdateInfo info) async {
+    final uri = Uri.tryParse(info.htmlUrl.trim());
     if (uri == null) return false;
     try {
       return await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -556,6 +616,7 @@ Future<void> showUpdateAvailableSheet(
   BuildContext context,
   UpdateInfo info, {
   required String language,
+  String? initialDownloadedPath,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -565,6 +626,7 @@ Future<void> showUpdateAvailableSheet(
     builder: (sheetContext) => _UpdateAvailableSheet(
       info: info,
       language: _normalizeLang(language),
+      initialDownloadedPath: initialDownloadedPath,
     ),
   );
 }
@@ -573,10 +635,12 @@ class _UpdateAvailableSheet extends ConsumerStatefulWidget {
   const _UpdateAvailableSheet({
     required this.info,
     required this.language,
+    this.initialDownloadedPath,
   });
 
   final UpdateInfo info;
   final String language;
+  final String? initialDownloadedPath;
 
   @override
   ConsumerState<_UpdateAvailableSheet> createState() =>
@@ -585,10 +649,24 @@ class _UpdateAvailableSheet extends ConsumerStatefulWidget {
 
 class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
   bool _downloading = false;
+  bool _installing = false;
   double _progress = 0.0;
+  String? _downloadedPath;
   String? _statusMessage;
-  bool _failed = false;
+  bool _isError = false;
+  bool _needsPermission = false;
   CancelToken? _cancelToken;
+
+  @override
+  void initState() {
+    super.initState();
+    final preset = widget.initialDownloadedPath;
+    if (preset != null && preset.isNotEmpty) {
+      _downloadedPath = preset;
+      _progress = 1.0;
+      _statusMessage = _tr('ready_to_install');
+    }
+  }
 
   @override
   void dispose() {
@@ -614,10 +692,15 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
           'sk' => 'Vylepšenia výkonu a stability.',
           _ => 'Performance and stability improvements.',
         },
-      'update_now' => switch (lang) {
-          'uk' => 'Оновити зараз',
-          'sk' => 'Aktualizovať teraz',
-          _ => 'Update now',
+      'download' => switch (lang) {
+          'uk' => 'Завантажити',
+          'sk' => 'Stiahnuť',
+          _ => 'Download',
+        },
+      'install_update' => switch (lang) {
+          'uk' => 'Оновити',
+          'sk' => 'Aktualizovať',
+          _ => 'Install Update',
         },
       'later' => switch (lang) {
           'uk' => 'Пізніше',
@@ -629,76 +712,135 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
           'sk' => 'Sťahovanie APK...',
           _ => 'Downloading APK...',
         },
+      'ready_to_install' => switch (lang) {
+          'uk' => 'Завантаження завершено. Натисніть «Оновити».',
+          'sk' => 'Sťahovanie dokončené. Klepnite na „Aktualizovať“.',
+          _ => 'Download complete. Tap "Install Update" to continue.',
+        },
+      'download_failed' => switch (lang) {
+          'uk' => 'Помилка завантаження APK. Спробуйте ще раз.',
+          'sk' => 'Chyba sťahovania APK. Skúste to znova.',
+          _ => 'Failed to download APK. Please try again.',
+        },
+      'needs_permission' => switch (lang) {
+          'uk' =>
+            'Увімкніть «Встановлення з невідомих джерел» у налаштуваннях Android і знову натисніть «Оновити».',
+          'sk' =>
+            'Povoľte „Inštaláciu z neznámych zdrojov“ v nastaveniach Androidu a znova klepnite na „Aktualizovať“.',
+          _ =>
+            'Enable "Install unknown apps" in Android Settings, then return and tap "Install Update".',
+        },
       'opened_installer' => switch (lang) {
-          'uk' => 'Відкрито інсталятор Android.',
-          'sk' => 'Inštalátor Android bol otvorený.',
+          'uk' => 'Відкрито системний інсталятор Android.',
+          'sk' => 'Otvoril sa systémový inštalátor Android.',
           _ => 'Android installer opened.',
         },
-      'install_fallback' => switch (lang) {
-          'uk' => 'Не вдалося встановити напряму. Відкрито сторінку завантаження.',
-          'sk' => 'Priama inštalácia zlyhala. Otvorila sa stránka sťahovania.',
-          _ => 'Direct install failed. Opened download link in browser.',
+      'install_failed' => switch (lang) {
+          'uk' => 'Не вдалося запустити встановлення APK. Спробуйте ще раз.',
+          'sk' => 'Nepodarilo sa spustiť inštaláciu APK. Skúste to znova.',
+          _ => 'Could not launch APK installer. Please try again.',
         },
-      'open_browser' => switch (lang) {
-          'uk' => 'Відкрити в браузері',
-          'sk' => 'Otvoriť v prehliadači',
-          _ => 'Open in browser',
+      'open_github' => switch (lang) {
+          'uk' => 'Відкрити реліз на GitHub',
+          'sk' => 'Otvoriť vydanie na GitHub',
+          _ => 'Open release on GitHub',
         },
       'prerelease' => 'BETA',
       'public' => 'PUBLIC',
       'no_apk' => switch (lang) {
-          'uk' => 'APK ще не прикріплено — відкрийте реліз у браузері.',
-          'sk' => 'APK ešte nie je priložené — otvorte vydanie v prehliadači.',
-          _ => 'APK asset not attached yet — open release in browser.',
+          'uk' => 'APK ще не прикріплено до цього релізу.',
+          'sk' => 'APK ešte nie je priložené k tomuto vydaniu.',
+          _ => 'No APK asset attached to this release yet.',
         },
       _ => key,
     };
   }
 
-  Future<void> _startUpdate() async {
-    if (_downloading) return;
+  Future<void> _download() async {
+    if (_downloading || !widget.info.hasApkAsset) return;
     final token = CancelToken();
     setState(() {
       _downloading = true;
-      _failed = false;
+      _isError = false;
+      _needsPermission = false;
       _progress = 0.0;
+      _downloadedPath = null;
       _statusMessage = _tr('downloading');
       _cancelToken = token;
     });
 
     try {
-      final service = ref.read(updateServiceProvider);
-      final ok = await service.downloadAndInstallUpdate(
-        widget.info,
-        cancelToken: token,
-        onProgress: (progress) {
-          if (!mounted) return;
-          setState(() => _progress = progress);
-        },
-      );
+      final path = await ref.read(updateServiceProvider).downloadApk(
+            widget.info,
+            cancelToken: token,
+            onProgress: (progress) {
+              if (!mounted) return;
+              setState(() => _progress = progress);
+            },
+          );
       if (!mounted) return;
       setState(() {
         _downloading = false;
-        _failed = !ok;
-        _statusMessage =
-            ok ? _tr('opened_installer') : _tr('install_fallback');
+        _downloadedPath = path;
+        _progress = 1.0;
+        _isError = false;
+        _statusMessage = _tr('ready_to_install');
       });
-      if (ok) {
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) return;
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _isError = true;
+        _statusMessage = _tr('download_failed');
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _isError = true;
+        _statusMessage = _tr('download_failed');
+      });
+    }
+  }
+
+  Future<void> _install() async {
+    final path = _downloadedPath;
+    if (path == null || _installing) return;
+    setState(() {
+      _installing = true;
+      _isError = false;
+    });
+
+    final result =
+        await ref.read(updateServiceProvider).installDownloadedApk(path);
+    if (!mounted) return;
+
+    switch (result) {
+      case InstallApkResult.launched:
+        setState(() {
+          _installing = false;
+          _needsPermission = false;
+          _isError = false;
+          _statusMessage = _tr('opened_installer');
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_tr('opened_installer'))),
         );
-        Navigator.of(context).pop();
-      }
-    } on DioException catch (error) {
-      if (error.type == DioExceptionType.cancel) {
-        return;
-      }
-      if (!mounted) return;
-      setState(() {
-        _downloading = false;
-        _failed = true;
-        _statusMessage = _tr('install_fallback');
-      });
+      case InstallApkResult.needsPermission:
+        setState(() {
+          _installing = false;
+          _needsPermission = true;
+          _isError = false;
+          _statusMessage = _tr('needs_permission');
+        });
+      case InstallApkResult.failed:
+        setState(() {
+          _installing = false;
+          _needsPermission = false;
+          _isError = true;
+          _statusMessage = _tr('install_failed');
+        });
     }
   }
 
@@ -721,6 +863,7 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
     final notes = widget.info.releaseNotes.trim().isNotEmpty
         ? widget.info.releaseNotes.trim()
         : _tr('no_notes');
+    final isReadyToInstall = _downloadedPath != null && !_downloading;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -880,9 +1023,13 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: _failed
+                        color: _isError
                             ? Theme.of(context).colorScheme.error
-                            : mutedColor,
+                            : (_needsPermission
+                                ? const Color(0xFFD97706)
+                                : (isReadyToInstall
+                                    ? const Color(0xFF16A34A)
+                                    : mutedColor)),
                       ),
                     ),
                   ),
@@ -933,24 +1080,43 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(46),
                       shape: const StadiumBorder(),
+                      backgroundColor: isReadyToInstall
+                          ? const Color(0xFF16A34A)
+                          : null,
+                      foregroundColor: isReadyToInstall ? Colors.white : null,
                     ),
-                    onPressed: _downloading ? null : _startUpdate,
-                    icon: OaIcons.icon(
-                      OaIcons.update,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
+                    onPressed: !widget.info.hasApkAsset ||
+                            _downloading ||
+                            _installing
+                        ? null
+                        : (isReadyToInstall ? _install : _download),
+                    icon: _installing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : OaIcons.icon(
+                            isReadyToInstall ? OaIcons.check : OaIcons.update,
+                            size: 18,
+                            color: isReadyToInstall
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onPrimary,
+                          ),
                     label: Text(
-                      widget.info.hasApkAsset
-                          ? _tr('update_now')
-                          : _tr('open_browser'),
+                      isReadyToInstall
+                          ? _tr('install_update')
+                          : _tr('download'),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
               ],
             ),
-            if (widget.info.hasApkAsset && !_downloading) ...[
+            if (!_downloading) ...[
               const SizedBox(height: 6),
               TextButton.icon(
                 onPressed: () =>
@@ -960,7 +1126,7 @@ class _UpdateAvailableSheetState extends ConsumerState<_UpdateAvailableSheet> {
                   size: 15,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                label: Text(_tr('open_browser')),
+                label: Text(_tr('open_github')),
               ),
             ],
           ],

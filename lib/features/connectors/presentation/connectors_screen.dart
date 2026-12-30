@@ -555,10 +555,17 @@ class _ConnectorsScreenState extends ConsumerState<ConnectorsScreen> {
                   controller: searchController,
                   style: const TextStyle(fontSize: 16),
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Search connectors',
                     hintText: 'name, endpoint, description',
-                    prefixIcon: Icon(CupertinoIcons.search),
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: OaIcons.icon(
+                        OaIcons.search,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -773,7 +780,7 @@ class _SortMenuChip extends StatelessWidget {
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: 4),
-          const Icon(CupertinoIcons.chevron_down, size: 14),
+          OaIcons.icon(OaIcons.chevronDown, size: 13, color: scheme.onSurfaceVariant),
         ],
       ),
     );
@@ -975,7 +982,7 @@ class _ConnectorCard extends StatelessWidget {
                   ),
                   OutlinedButton.icon(
                     onPressed: onOpenEndpoint,
-                    icon: const Icon(CupertinoIcons.globe),
+                    icon: OaIcons.icon(OaIcons.linkExternal, size: 17, color: Theme.of(context).colorScheme.primary),
                     label: const Text('Open MCP'),
                   ),
                   OutlinedButton.icon(
@@ -992,12 +999,12 @@ class _ConnectorCard extends StatelessWidget {
                         ),
                       );
                     },
-                    icon: const Icon(CupertinoIcons.doc_on_doc),
+                    icon: OaIcons.icon(OaIcons.copy, size: 16, color: Theme.of(context).colorScheme.primary),
                     label: const Text('Copy URL'),
                   ),
                   OutlinedButton.icon(
                     onPressed: onSaveToken,
-                    icon: const Icon(CupertinoIcons.square_arrow_down),
+                    icon: OaIcons.icon(OaIcons.export, size: 16, color: Theme.of(context).colorScheme.primary),
                     label: const Text('Save token'),
                   ),
                   FilledButton.icon(
@@ -1008,12 +1015,12 @@ class _ConnectorCard extends StatelessWidget {
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(CupertinoIcons.link),
+                        : OaIcons.icon(OaIcons.link, size: 16, color: Theme.of(context).colorScheme.onPrimary),
                     label: const Text('Test'),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: onActivate,
-                    icon: const Icon(CupertinoIcons.sparkles),
+                    icon: OaIcons.icon(OaIcons.spark, size: 16, color: Theme.of(context).colorScheme.onSecondaryContainer),
                     label: const Text('Use in chat'),
                   ),
                 ],

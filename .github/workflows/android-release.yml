@@ -84,7 +84,13 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: flutter build apk --release --dart-define=APP_BUILD_RUN=${{ github.run_number }}
+        run: >-
+          flutter build apk --release
+          --dart-define=APP_BUILD_RUN=${{ github.run_number }}
+          --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+          --dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}
+          --dart-define=FIRECRAWL_API_KEY=${{ secrets.FIRECRAWL_API_KEY }}
+          --dart-define=MURF_API_KEY=${{ secrets.MURF_API_KEY }}
 
       - name: Export APK metadata and fingerprints
         id: metadata

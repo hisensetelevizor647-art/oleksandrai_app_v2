@@ -100,14 +100,13 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   final currentUser = await ref.read(authRepositoryProvider).getCurrentUser();
   ref.read(authUserProvider.notifier).state = currentUser;
 
-  const legacyOpenRouterKeys = <String>{
-    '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',
-    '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',
-  };
   final defaults = ApiSettings.fromManifest(manifest);
-  final defaultKeys = Map<String, String>.from(defaults.keys)
-    ..['openrouter'] = ApiDefaults.keys['openrouter'] ?? ''
-    ..['gemini'] = ApiDefaults.keys['gemini'] ?? '';
+  final defaultKeys = Map<String, String>.from(defaults.keys);
+  for (final entry in ApiDefaults.keys.entries) {
+    if (entry.value.isNotEmpty) {
+      defaultKeys[entry.key] = entry.value;
+    }
+  }
   final defaultEndpoints = Map<String, String>.from(defaults.endpoints)
     ..['geminiStreamGenerateContent'] =
         ApiDefaults.endpoints['geminiStreamGenerateContent'] ?? '';
@@ -119,17 +118,21 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
     try {
       final decoded = jsonDecode(existingKeys);
       if (decoded is Map) {
-        final migrated = decoded.map((k, v) => MapEntry(k.toString(), (v ?? '').toString()));
+        final migrated = decoded.map(
+          (k, v) => MapEntry(k.toString(), (v ?? '').toString()),
+        );
         var changed = false;
-        final currentOr = (migrated['openrouter'] ?? '').trim();
-        if (currentOr.isEmpty || legacyOpenRouterKeys.contains(currentOr)) {
-          migrated['openrouter'] = defaultKeys['openrouter'] ?? '';
-          changed = true;
-        }
-        final currentGemini = (migrated['gemini'] ?? '').trim();
-        if (currentGemini.isEmpty || currentGemini.startsWith('AIzaSyD2p4kc')) {
-          migrated['gemini'] = defaultKeys['gemini'] ?? '';
-          changed = true;
+        for (final entry in ApiDefaults.keys.entries) {
+          final compiledValue = entry.value.trim();
+          if (compiledValue.isEmpty) {
+            continue;
+          }
+          final hasCustom =
+              await storage.getBool('oa_custom_api_key_${entry.key}') ?? false;
+          if (!hasCustom && (migrated[entry.key] ?? '').trim() != compiledValue) {
+            migrated[entry.key] = compiledValue;
+            changed = true;
+          }
         }
         if (changed) {
           await storage.setString('oa_api_keys_v1', jsonEncode(migrated));
@@ -339,9 +342,12 @@ class ApiSettingsController extends AsyncNotifier<ApiSettings> {
     final rawKeys = await storage.getString('oa_api_keys_v1');
     final rawEndpoints = await storage.getString('oa_api_endpoints_v1');
 
-    Map<String, String> keys = Map<String, String>.from(defaults.keys)
-      ..['openrouter'] = ApiDefaults.keys['openrouter'] ?? ''
-      ..['gemini'] = ApiDefaults.keys['gemini'] ?? '';
+    Map<String, String> keys = Map<String, String>.from(defaults.keys);
+    for (final entry in ApiDefaults.keys.entries) {
+      if (entry.value.isNotEmpty) {
+        keys[entry.key] = entry.value;
+      }
+    }
     Map<String, String> endpoints = Map<String, String>.from(
       defaults.endpoints,
     )..['geminiStreamGenerateContent'] =
@@ -356,17 +362,16 @@ class ApiSettingsController extends AsyncNotifier<ApiSettings> {
         };
       }
     }
-    const legacyOr = <String>{
-      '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',
-      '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',
-    };
-    if ((keys['openrouter'] ?? '').trim().isEmpty ||
-        legacyOr.contains((keys['openrouter'] ?? '').trim())) {
-      keys['openrouter'] = ApiDefaults.keys['openrouter'] ?? '';
-    }
-    if ((keys['gemini'] ?? '').trim().isEmpty ||
-        (keys['gemini'] ?? '').trim().startsWith('AIzaSyD2p4kc')) {
-      keys['gemini'] = ApiDefaults.keys['gemini'] ?? '';
+    for (final entry in ApiDefaults.keys.entries) {
+      final compiledValue = entry.value.trim();
+      if (compiledValue.isEmpty) {
+        continue;
+      }
+      final hasCustom =
+          await storage.getBool('oa_custom_api_key_${entry.key}') ?? false;
+      if (!hasCustom) {
+        keys[entry.key] = compiledValue;
+      }
     }
 
     if (rawEndpoints != null && rawEndpoints.isNotEmpty) {
@@ -383,13 +388,15 @@ class ApiSettingsController extends AsyncNotifier<ApiSettings> {
   }
 
   Future<void> setKey(String key, String value) async {
+    final trimmed = value.trim();
     final current = state.value ?? ApiSettings.defaults();
-    final next = Map<String, String>.from(current.keys)..[key] = value.trim();
+    final next = Map<String, String>.from(current.keys)..[key] = trimmed;
     final updated = current.copyWith(keys: next);
     state = AsyncData(updated);
 
     final storage = ref.read(appStorageProvider);
     await storage.setString('oa_api_keys_v1', jsonEncode(updated.keys));
+    await storage.setBool('oa_custom_api_key_$key', trimmed.isNotEmpty);
   }
 
   Future<void> setEndpoint(String key, String value) async {

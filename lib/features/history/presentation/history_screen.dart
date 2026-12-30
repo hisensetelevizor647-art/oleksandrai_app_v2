@@ -17,6 +17,7 @@ import '../../../shared/providers/chat_folders_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/chat_threads_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
+import '../../../shared/widgets/oa_icons.dart';
 import '../../learn/domain/learn_notebook.dart';
 import '../../learn/providers/learn_notebooks_provider.dart';
 
@@ -154,7 +155,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             actions: [
               IconButton(
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                icon: OaIcons.icon(OaIcons.close, size: 19, color: Theme.of(context).colorScheme.onSurface),
               ),
             ],
           ),
@@ -174,7 +175,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => _saveImage(record),
-                        icon: const Icon(Icons.download_rounded),
+                        icon: OaIcons.icon(OaIcons.export, size: 18, color: Theme.of(context).colorScheme.primary),
                         label: const Text('Download'),
                       ),
                     ),
@@ -447,7 +448,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.create_new_folder),
+                leading: OaIcons.icon(OaIcons.createFolder, size: 20, color: Theme.of(context).colorScheme.onSurface),
                 title: const Text('Create new folder'),
                 onTap: () => Navigator.of(sheetContext).pop('__create__'),
               ),
@@ -608,8 +609,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     searchOpen = true;
                   });
                 },
-                icon: Icon(
-                  searchOpen ? Icons.close_rounded : Icons.search_rounded,
+                icon: OaIcons.icon(
+                  searchOpen ? OaIcons.close : OaIcons.search,
+                  size: 19,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ],
@@ -696,7 +699,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         (thread) => ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.push_pin_rounded),
+                          leading: OaIcons.icon(OaIcons.pin, size: 18, color: Theme.of(context).colorScheme.primary),
                           title: Text(
                             thread.title,
                             maxLines: 2,
@@ -785,7 +788,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     IconButton(
                       tooltip: 'Create folder',
                       onPressed: _createFolderFlow,
-                      icon: const Icon(Icons.create_new_folder),
+                      icon: OaIcons.icon(OaIcons.createFolder, size: 20, color: Theme.of(context).colorScheme.onSurface),
                     ),
                   ],
                 ),
