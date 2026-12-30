@@ -16,6 +16,7 @@ import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
 import '../../../shared/widgets/oa_icons.dart';
+import '../../../shared/widgets/rich_markdown_text.dart';
 import '../domain/learn_notebook.dart';
 import '../providers/learn_notebooks_provider.dart';
 import 'learn_summary_widget.dart';
@@ -1424,7 +1425,10 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                                 ],
                               ),
                               const Divider(),
-                              SelectableText(res.content, style: const TextStyle(fontSize: 14, height: 1.5)),
+                              RichMarkdownText(
+                                data: res.content,
+                                language: lang,
+                              ),
                             ],
                           ),
                         ),

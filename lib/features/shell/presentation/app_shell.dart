@@ -458,25 +458,33 @@ class _AppShellState extends ConsumerState<AppShell> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Center(
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: temporaryActive ? fg : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                tooltip: t('sidebar_temporary_chat'),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                onPressed: _startTemporaryChatFromTopBar,
-                icon: OaIcons.icon(
-                  OaIcons.tempChat,
-                  size: 18,
-                  color: temporaryActive ? solidBg : fg,
-                ),
-              ),
-            ),
+            child: activeChatHasMessages
+                ? IconButton(
+                    tooltip: t('sidebar_new_chat'),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                    onPressed: () => _handleNewChat(context),
+                    icon: OaIcons.icon(OaIcons.newChat, size: 19, color: fg),
+                  )
+                : Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: temporaryActive ? fg : Colors.transparent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      tooltip: t('sidebar_temporary_chat'),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                      onPressed: _startTemporaryChatFromTopBar,
+                      icon: OaIcons.icon(
+                        OaIcons.tempChat,
+                        size: 18,
+                        color: temporaryActive ? solidBg : fg,
+                      ),
+                    ),
+                  ),
           ),
         ),
         if (activeChatHasMessages)

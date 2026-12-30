@@ -25,8 +25,8 @@ import '../../../shared/models/app_message.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/widgets/model_picker_sheet.dart';
-import '../../../shared/widgets/neural_spark_icon.dart';
 import '../../../shared/widgets/oa_icons.dart';
+import '../../../shared/widgets/rich_markdown_text.dart';
 import '../domain/code_studio_state.dart';
 
 class CodeScreen extends ConsumerStatefulWidget {
@@ -55,6 +55,17 @@ class _CodeScreenState extends ConsumerState<CodeScreen> {
   Timer? promptMicTimer;
   String promptMicBaseInput = '';
   int codeRequestSerial = 0;
+  bool _freshProjectCleared = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _freshProjectCleared) return;
+      _freshProjectCleared = true;
+      ref.read(codeMessageStoreProvider.notifier).clear();
+    });
+  }
 
   @override
   void dispose() {
@@ -655,8 +666,8 @@ Generated at: ${DateTime.now().toIso8601String()}
                   child: IconButton(
                     tooltip: 'Share code as interactive web page',
                     onPressed: () => _shareAsInteractiveHtml(state.generatedCode),
-                    icon: AppSvgIcons.icon(
-                      AppSvgIcons.share2Svg,
+                    icon: OaIcons.icon(
+                      OaIcons.share,
                       size: 20,
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
@@ -868,7 +879,12 @@ class _CodeChatPane extends StatelessWidget {
                 color: Theme.of(context).colorScheme.outlineVariant,
               ),
             ),
-            child: SelectableText(message.content),
+            child: isUser
+                ? SelectableText(message.content)
+                : RichMarkdownText(
+                    data: message.content,
+                    language: appLanguage,
+                  ),
           ),
         );
       },

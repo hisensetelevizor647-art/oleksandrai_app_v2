@@ -13,7 +13,6 @@ import '../../../core/utils/chat_title_helper.dart';
 class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
   static const _threadsStorageKey = 'oa_chat_threads_v2';
   static const _uuid = Uuid();
-  bool _allowInitialAutoSelect = true;
 
   @override
   Future<ChatThreadsState> build() async {
@@ -54,7 +53,6 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
   }
 
   Future<void> startNewThread() async {
-    _allowInitialAutoSelect = false;
     final current = state.value ?? ChatThreadsState.empty;
     final now = DateTime.now().toIso8601String();
     final thread = ChatThread(
@@ -75,13 +73,12 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
   }
 
   Future<void> activateThread(String threadId) async {
-    _allowInitialAutoSelect = false;
     final current = state.value ?? ChatThreadsState.empty;
     final thread = _threadById(current, threadId);
     if (thread == null) {
       return;
     }
-    await _persist(current.copyWith(activeThreadId: thread.id));
+    await _persist(current.copyWith(activeThreadId: thread.id), syncRemote: false);
     await ref.read(chatMessageStoreProvider.notifier).setAll(thread.messages);
   }
 
@@ -149,37 +146,49 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
   Future<ChatThreadsState> _migrateAndNormalize(
     ChatThreadsState current,
   ) async {
-    var stateValue = current;
-    if (stateValue.threads.isEmpty) {
+    final populated = <ChatThread>[
+      for (final thread in current.threads)
+        if (thread.messages.isNotEmpty ||
+            (thread.title.trim().isNotEmpty &&
+                thread.title != 'New chat' &&
+                thread.title != 'Новий чат'))
+          thread,
+    ];
+
+    if (populated.isEmpty) {
       final existing =
           ref.read(chatMessageStoreProvider).value ?? const <AppMessage>[];
-      final now = DateTime.now().toIso8601String();
-      final thread = ChatThread(
-        id: _uuid.v4(),
-        title: _deriveTitle(existing),
-        preview: _derivePreview(existing),
-        createdAtIso: now,
-        updatedAtIso: now,
-        messages: existing,
-      );
-      stateValue = ChatThreadsState(
-        activeThreadId: thread.id,
-        threads: [thread],
-      );
+      if (existing.isNotEmpty) {
+        final now = DateTime.now().toIso8601String();
+        populated.add(
+          ChatThread(
+            id: _uuid.v4(),
+            title: _deriveTitle(existing),
+            preview: _derivePreview(existing),
+            createdAtIso: now,
+            updatedAtIso: now,
+            messages: existing,
+          ),
+        );
+      }
     }
-    final activeId = stateValue.activeThreadId;
-    final hasActive = stateValue.threads.any((thread) => thread.id == activeId);
-    if (!hasActive) {
-      stateValue = stateValue.copyWith(
-        activeThreadId: stateValue.threads.first.id,
-      );
-    }
-    stateValue = stateValue.copyWith(threads: _sortThreads(stateValue.threads));
-    await _persist(stateValue);
-    final active = stateValue.activeThread;
-    await ref
-        .read(chatMessageStoreProvider.notifier)
-        .setAll(active?.messages ?? const []);
+
+    // Always land on a clean empty New Chat on startup while keeping history intact.
+    final now = DateTime.now().toIso8601String();
+    final fresh = ChatThread(
+      id: _uuid.v4(),
+      title: 'New chat',
+      preview: '',
+      createdAtIso: now,
+      updatedAtIso: now,
+      messages: const [],
+    );
+    final stateValue = ChatThreadsState(
+      activeThreadId: fresh.id,
+      threads: _sortThreads([fresh, ...populated]),
+    );
+    await _persist(stateValue, syncRemote: false);
+    await ref.read(chatMessageStoreProvider.notifier).setAll(const []);
     return stateValue;
   }
 
@@ -253,28 +262,14 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
       ];
     }
 
+    final previousActive = _threadById(current, current.activeThreadId);
     final currentActive = nextThreads
         .where((t) => t.id == current.activeThreadId)
         .firstOrNull;
-    final isCurrentEmptyPlaceholder =
-        currentActive == null ||
-        (currentActive.messages.isEmpty &&
-            (currentActive.title.trim().isEmpty ||
-                currentActive.title == 'New chat' ||
-                currentActive.title == 'Новий чат'));
-    final newestWithMessages = nextThreads
-        .where((t) => t.messages.isNotEmpty)
-        .firstOrNull;
-    final shouldAutoSelect =
-        _allowInitialAutoSelect &&
-        isCurrentEmptyPlaceholder &&
-        newestWithMessages != null;
-    if (shouldAutoSelect) {
-      _allowInitialAutoSelect = false;
-    }
-    final nextActiveId = shouldAutoSelect
-        ? newestWithMessages.id
-        : (currentActive != null ? currentActive.id : nextThreads.first.id);
+    // NEVER auto-switch away from the current clean New Chat to an old cloud chat.
+    final nextActiveId = currentActive != null
+        ? currentActive.id
+        : nextThreads.first.id;
     final nextState = ChatThreadsState(
       activeThreadId: nextActiveId,
       threads: nextThreads,
@@ -282,11 +277,28 @@ class ChatThreadsController extends AsyncNotifier<ChatThreadsState> {
     await _persist(nextState, syncRemote: false);
 
     final active = _threadById(nextState, nextActiveId);
-    await ref
-        .read(chatMessageStoreProvider.notifier)
-        .setAll(active?.messages ?? const []);
+    final activeChanged =
+        previousActive?.id != active?.id ||
+        _messagesDiffer(previousActive?.messages ?? const [], active?.messages ?? const []);
+    if (activeChanged) {
+      await ref
+          .read(chatMessageStoreProvider.notifier)
+          .setAll(active?.messages ?? const []);
+    }
 
     return toPush;
+  }
+
+  static bool _messagesDiffer(List<AppMessage> a, List<AppMessage> b) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].content != b[i].content ||
+          a[i].role != b[i].role) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<void> _persist(

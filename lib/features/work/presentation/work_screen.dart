@@ -15,6 +15,7 @@ import '../../../shared/providers/message_store_provider.dart';
 import '../../../shared/providers/work_threads_provider.dart';
 import '../../../shared/widgets/ai_conversation_screen.dart';
 import '../../../shared/widgets/oa_icons.dart';
+import '../../../shared/widgets/rich_markdown_text.dart';
 
 enum WorkTab {
   chat,
@@ -921,7 +922,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               IconButton(
                 tooltip: 'Share',
                 onPressed: () => CanvasExporter.shareContent(text: text),
-                icon: OaIcons.icon(OaIcons.linkExternal, size: 18, color: scheme.onSurface),
+                icon: OaIcons.icon(OaIcons.share, size: 18, color: scheme.onSurface),
               ),
             ],
           ),
@@ -1017,6 +1018,54 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             ),
           ),
         ),
+        if (text.trim().isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Card(
+            elevation: 0,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF121215)
+                : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white12
+                    : Colors.black12,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      OaIcons.icon(OaIcons.canvas, size: 16, color: scheme.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        switch (ref.watch(appLanguageProvider)) {
+                          'uk' => 'Форматований перегляд',
+                          'sk' => 'Formátovaný náhľad',
+                          _ => 'Formatted preview',
+                        },
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  RichMarkdownText(
+                    data: text,
+                    language: ref.watch(appLanguageProvider),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

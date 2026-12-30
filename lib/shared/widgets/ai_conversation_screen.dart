@@ -39,6 +39,7 @@ import 'chat_extension_sheets.dart';
 import 'model_picker_sheet.dart';
 import 'neural_spark_icon.dart';
 import 'oa_icons.dart';
+import 'rich_markdown_text.dart';
 import 'unified_prompt_bar.dart';
 
 class AiConversationScreen extends ConsumerStatefulWidget {
@@ -4342,9 +4343,10 @@ class _MessageCardState extends State<_MessageCard> {
                           onPressed: () async {
                             await widget.onDownloadImage?.call(imageUrl);
                           },
-                          icon: const Icon(
-                            CupertinoIcons.arrow_down_circle,
-                            size: 18,
+                          icon: OaIcons.icon(
+                            OaIcons.export,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                           label: const Text('Зберегти фото'),
                         ),
@@ -4352,9 +4354,10 @@ class _MessageCardState extends State<_MessageCard> {
                         onPressed: () async {
                           await _shareImageCard(context, imageUrl);
                         },
-                        icon: const Icon(
-                          CupertinoIcons.share,
-                          size: 18,
+                        icon: OaIcons.icon(
+                          OaIcons.share,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                         label: const Text('Поділитися (Social Card)'),
                       ),
@@ -4386,9 +4389,9 @@ class _MessageCardState extends State<_MessageCard> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           child: Row(
                             children: [
-                              Icon(
-                                CupertinoIcons.lightbulb_fill,
-                                size: 18,
+                              OaIcons.icon(
+                                OaIcons.thinking,
+                                size: 17,
                                 color: _thinkingExpanded
                                     ? Colors.amber.shade600
                                     : Theme.of(context).colorScheme.primary,
@@ -4432,7 +4435,13 @@ class _MessageCardState extends State<_MessageCard> {
                   ),
                 ),
               ],
-              if (parsed.response.isNotEmpty) SelectableText(parsed.response),
+              if (parsed.response.isNotEmpty)
+                widget.isUser
+                    ? SelectableText(parsed.response)
+                    : RichMarkdownText(
+                        data: parsed.response,
+                        language: widget.appLanguage,
+                      ),
             ],
           ),
         if (!widget.isThinkingIndicator) const SizedBox(height: 6),
@@ -4459,14 +4468,22 @@ class _MessageCardState extends State<_MessageCard> {
                 tooltip: 'Copy',
                 visualDensity: VisualDensity.compact,
                 onPressed: widget.onCopy,
-                icon: const Icon(CupertinoIcons.doc_on_doc, size: 18),
+                icon: OaIcons.icon(
+                  OaIcons.copy,
+                  size: 17,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               if (widget.onEdit != null)
                 IconButton(
                   tooltip: 'Edit',
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onEdit,
-                  icon: const Icon(CupertinoIcons.pencil, size: 18),
+                  icon: OaIcons.icon(
+                    OaIcons.newChat,
+                    size: 17,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               if (widget.onRegenerate != null)
                 IconButton(
@@ -4479,7 +4496,11 @@ class _MessageCardState extends State<_MessageCard> {
                           height: 15,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(CupertinoIcons.arrow_clockwise, size: 18),
+                      : OaIcons.icon(
+                          OaIcons.refresh,
+                          size: 17,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                 ),
             ],
           ),

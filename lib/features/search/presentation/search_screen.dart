@@ -10,6 +10,7 @@ import '../../../core/models/ai_model_profile.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/widgets/model_picker_sheet.dart';
 import '../../../shared/widgets/oa_icons.dart';
+import '../../../shared/widgets/rich_markdown_text.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -285,7 +286,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 const SizedBox(height: 8),
                 Text(currentUrl, style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 12),
-                SelectableText(summary),
+                RichMarkdownText(
+                  data: summary,
+                  language: ref.read(appLanguageProvider),
+                ),
               ],
             );
           },

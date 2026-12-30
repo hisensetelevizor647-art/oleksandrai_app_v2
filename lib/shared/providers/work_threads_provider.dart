@@ -42,7 +42,6 @@ final workMessageStoreProvider =
 class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
   static const _threadsStorageKey = 'oa_work_threads_v2';
   static const _activeThreadStorageKey = 'oa_active_work_thread_id_v2';
-  bool _allowInitialAutoSelect = true;
 
   @override
   Future<ChatThreadsState> build() async {
@@ -90,7 +89,6 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
   }
 
   Future<String> startNewThread() async {
-    _allowInitialAutoSelect = false;
     final current = state.value ?? ChatThreadsState.empty;
     final now = DateTime.now().toIso8601String();
     final newId = _generateAlphanumericWorkId();
@@ -113,13 +111,12 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
   }
 
   Future<void> activateThread(String threadId) async {
-    _allowInitialAutoSelect = false;
     final current = state.value ?? ChatThreadsState.empty;
     final thread = _threadById(current, threadId);
     if (thread == null) {
       return;
     }
-    await _persist(current.copyWith(activeThreadId: thread.id));
+    await _persist(current.copyWith(activeThreadId: thread.id), syncRemote: false);
     await ref.read(workMessageStoreProvider.notifier).setAll(thread.messages);
   }
 
@@ -185,37 +182,50 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
   }
 
   Future<ChatThreadsState> _migrateAndNormalize(ChatThreadsState current) async {
-    var stateValue = current;
-    if (stateValue.threads.isEmpty) {
+    final populated = <ChatThread>[
+      for (final thread in current.threads)
+        if (thread.messages.isNotEmpty ||
+            (thread.title.trim().isNotEmpty &&
+                thread.title != 'New project' &&
+                thread.title != 'New chat' &&
+                thread.title != 'Робочий проект'))
+          thread,
+    ];
+
+    if (populated.isEmpty) {
       final existing =
           ref.read(workMessageStoreProvider).value ?? const <AppMessage>[];
-      final now = DateTime.now().toIso8601String();
-      final thread = ChatThread(
-        id: _generateAlphanumericWorkId(),
-        title: _deriveTitle(existing),
-        preview: _derivePreview(existing),
-        createdAtIso: now,
-        updatedAtIso: now,
-        messages: existing,
-      );
-      stateValue = ChatThreadsState(
-        activeThreadId: thread.id,
-        threads: [thread],
-      );
+      if (existing.isNotEmpty) {
+        final now = DateTime.now().toIso8601String();
+        populated.add(
+          ChatThread(
+            id: _generateAlphanumericWorkId(),
+            title: _deriveTitle(existing),
+            preview: _derivePreview(existing),
+            createdAtIso: now,
+            updatedAtIso: now,
+            messages: existing,
+          ),
+        );
+      }
     }
-    final activeId = stateValue.activeThreadId;
-    final hasActive = stateValue.threads.any((thread) => thread.id == activeId);
-    if (!hasActive) {
-      stateValue = stateValue.copyWith(
-        activeThreadId: stateValue.threads.first.id,
-      );
-    }
-    stateValue = stateValue.copyWith(threads: _sortThreads(stateValue.threads));
-    await _persist(stateValue);
-    final active = stateValue.activeThread;
-    await ref
-        .read(workMessageStoreProvider.notifier)
-        .setAll(active?.messages ?? const []);
+
+    // Always land on a clean empty New Project on startup while keeping history intact.
+    final now = DateTime.now().toIso8601String();
+    final fresh = ChatThread(
+      id: _generateAlphanumericWorkId(),
+      title: 'New project',
+      preview: '',
+      createdAtIso: now,
+      updatedAtIso: now,
+      messages: const [],
+    );
+    final stateValue = ChatThreadsState(
+      activeThreadId: fresh.id,
+      threads: _sortThreads([fresh, ...populated]),
+    );
+    await _persist(stateValue, syncRemote: false);
+    await ref.read(workMessageStoreProvider.notifier).setAll(const []);
     return stateValue;
   }
 
@@ -289,29 +299,14 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
       ];
     }
 
+    final previousActive = _threadById(current, current.activeThreadId);
     final currentActive = nextThreads
         .where((t) => t.id == current.activeThreadId)
         .firstOrNull;
-    final isCurrentEmptyPlaceholder =
-        currentActive == null ||
-        (currentActive.messages.isEmpty &&
-            (currentActive.title.trim().isEmpty ||
-                currentActive.title == 'New project' ||
-                currentActive.title == 'New chat' ||
-                currentActive.title == 'Робочий проект'));
-    final newestWithMessages = nextThreads
-        .where((t) => t.messages.isNotEmpty)
-        .firstOrNull;
-    final shouldAutoSelect =
-        _allowInitialAutoSelect &&
-        isCurrentEmptyPlaceholder &&
-        newestWithMessages != null;
-    if (shouldAutoSelect) {
-      _allowInitialAutoSelect = false;
-    }
-    final nextActiveId = shouldAutoSelect
-        ? newestWithMessages.id
-        : (currentActive != null ? currentActive.id : nextThreads.first.id);
+    // NEVER auto-switch away from the current clean New Project to an old cloud project.
+    final nextActiveId = currentActive != null
+        ? currentActive.id
+        : nextThreads.first.id;
     final nextState = ChatThreadsState(
       activeThreadId: nextActiveId,
       threads: nextThreads,
@@ -319,11 +314,28 @@ class WorkThreadsController extends AsyncNotifier<ChatThreadsState> {
     await _persist(nextState, syncRemote: false);
 
     final active = _threadById(nextState, nextActiveId);
-    await ref
-        .read(workMessageStoreProvider.notifier)
-        .setAll(active?.messages ?? const []);
+    final activeChanged =
+        previousActive?.id != active?.id ||
+        _messagesDiffer(previousActive?.messages ?? const [], active?.messages ?? const []);
+    if (activeChanged) {
+      await ref
+          .read(workMessageStoreProvider.notifier)
+          .setAll(active?.messages ?? const []);
+    }
 
     return toPush;
+  }
+
+  static bool _messagesDiffer(List<AppMessage> a, List<AppMessage> b) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].content != b[i].content ||
+          a[i].role != b[i].role) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<void> _persist(

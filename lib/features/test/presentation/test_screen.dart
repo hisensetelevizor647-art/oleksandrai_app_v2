@@ -19,8 +19,8 @@ import '../../../core/prompts/company_prompts.dart';
 import '../../../core/services/firestore_sync_service.dart';
 import '../../../shared/providers/app_bootstrap_provider.dart';
 import '../../../shared/widgets/model_picker_sheet.dart';
-import '../../../shared/widgets/neural_spark_icon.dart';
 import '../../../shared/widgets/oa_icons.dart';
+import '../../../shared/widgets/rich_markdown_text.dart';
 import 'saved_tests_screen.dart';
 
 class TestScreen extends ConsumerStatefulWidget {
@@ -955,7 +955,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                         const SizedBox(width: 2),
                         _CompactHeaderIcon(
                           tooltip: t('test_reset_points'),
-                          icon: CupertinoIcons.refresh,
+                          customIcon: OaIcons.icon(OaIcons.refresh, size: 16, color: scheme.onSurface),
                           onPressed: () {
                             setState(() {
                               answers = List<int?>.filled(questions.length, null);
@@ -970,7 +970,7 @@ class _TestScreenState extends ConsumerState<TestScreen> {
                       children: [
                         _CompactHeaderIcon(
                           tooltip: t('test_share'),
-                          customIcon: AppSvgIcons.icon(AppSvgIcons.share2Svg, size: 17, color: scheme.onSurface),
+                          customIcon: OaIcons.icon(OaIcons.share, size: 16, color: scheme.onSurface),
                           onPressed: () => _shareAsInteractiveHtml(context),
                         ),
                         const SizedBox(width: 6),
@@ -1714,7 +1714,10 @@ class _QuestionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${index + 1}. ${question.question}'),
+            RichMarkdownText(
+              data: '${index + 1}. ${question.question}',
+              baseStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 10),
             ...List.generate(question.options.length, (optionIndex) {
               final selected = answer == optionIndex;
@@ -1722,14 +1725,19 @@ class _QuestionCard extends StatelessWidget {
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(
+                leading: OaIcons.icon(
                   selected
-                      ? (correct
-                            ? CupertinoIcons.checkmark_circle_fill
-                            : CupertinoIcons.xmark_circle_fill)
-                      : CupertinoIcons.circle,
+                      ? (correct ? OaIcons.check : OaIcons.close)
+                      : OaIcons.chevronRight,
+                  size: 16,
+                  color: selected
+                      ? (correct ? Colors.green : Colors.red)
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-                title: Text(question.options[optionIndex]),
+                title: RichMarkdownText(
+                  data: question.options[optionIndex],
+                  selectable: false,
+                ),
                 onTap: () => onSelect(optionIndex),
               );
             }),
