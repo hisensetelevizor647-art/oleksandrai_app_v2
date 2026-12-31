@@ -40,23 +40,31 @@
             background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px; padding: 30px; margin-bottom: 30px; backdrop-filter: blur(10px);
         }
-        .version-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .version-header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 10px; margin-bottom: 20px;
+        }
         .version-number { font-size: 2rem; font-weight: bold; color: #667eea; }
         .version-date { color: #a0a0a0; font-size: 0.9rem; }
-        .changelog { margin-bottom: 20px; }
+        .changelog { margin-bottom: 24px; }
         .changelog h3 { margin-bottom: 15px; color: #ffffff; }
         .changelog ul { list-style: none; padding: 0; }
-        .changelog li { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-        .changelog li::before { content: "✓"; color: #667eea; margin-right: 15px; font-weight: bold; }
+        .changelog li { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); line-height: 1.45; }
+        .changelog li::before { content: "✓"; color: #667eea; margin-right: 12px; font-weight: bold; }
         .download-section { text-align: center; }
         .download-btn {
             display: inline-block; background: linear-gradient(135deg, #000000 0%, #333333 100%);
             color: white; padding: 18px 40px; border-radius: 50px; text-decoration: none;
             font-size: 1.1rem; font-weight: bold; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-            transition: all 0.3s ease; border: none; cursor: pointer;
+            transition: all 0.3s ease; border: 1px solid rgba(255, 255, 255, 0.14); cursor: pointer;
         }
         .download-btn:hover { transform: translateY(-3px); box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5); }
         .download-info { margin-top: 15px; color: #a0a0a0; font-size: 0.9rem; }
+        .source-link {
+            display: inline-block; margin-top: 12px; color: #a0a0a0;
+            font-size: 0.85rem; text-decoration: none; border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .source-link:hover { color: #ffffff; }
         .language-selector { position: fixed; top: 20px; right: 20px; z-index: 1000; }
         .language-btn {
             background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2);
@@ -84,28 +92,24 @@
             <div class="version-header">
                 <div>
                     <span id="version-label">Версія:</span>
-                    <span class="version-number" id="current-version">1.2.1 (Build 106)</span>
+                    <span class="version-number" id="current-version">4.0.9</span>
                 </div>
-                <div class="version-date" id="release-date">21 серпня 2026</div>
+                <div class="version-date" id="release-date">—</div>
             </div>
 
             <div class="changelog">
                 <h3 id="changelog-title">Що нового:</h3>
                 <ul id="changelog-list">
-                    <li>Кнопка зупинки (квадрат) із солідним чорним фоном у всіх режимах (чат, навчання, фото, код, тести)</li>
-                    <li>Нова іконка лампочки для налаштування мислення моделі Ultra</li>
-                    <li>Додано вибір моделі у Режимі навчання (Learn Mode) прямо у верхній шапці</li>
-                    <li>Оптимізовано та зменшено іконки в Тестах для ідеального відображення на всіх екранах</li>
-                    <li>Динамічна адаптація кольорів до темної/світлої теми та підтримка обраного акцентного кольору для кнопок і овалу промпта</li>
-                    <li>Автоматичне відкриття голосового помічника при порожньому рядку промпта</li>
+                    <li>Завантаження актуального списку змін із GitHub Releases…</li>
                 </ul>
             </div>
 
             <div class="download-section">
-                <a href="#" class="download-btn" id="download-btn">
+                <a href="https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest/download/oleksandrai-release.apk" class="download-btn" id="download-btn">
                     <span id="download-text">Завантажити APK</span>
                 </a>
-                <p class="download-info" id="download-info">Розмір: ~67 MB</p>
+                <p class="download-info" id="download-info">Розмір: ~70.1 MB</p>
+                <a href="https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest" class="source-link" id="release-link" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
             </div>
         </div>
 
@@ -115,6 +119,10 @@
     </div>
 
     <script>
+        const GITHUB_LATEST_API = 'https://api.github.com/repos/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest';
+        const DIRECT_LATEST_APK = 'https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest/download/oleksandrai-release.apk';
+        const RELEASES_LATEST_PAGE = 'https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest';
+
         let currentLang = 'uk';
         const translations = {
             uk: {
@@ -122,96 +130,156 @@
                 versionLabel: 'Версія:',
                 changelogTitle: 'Що нового:',
                 downloadText: 'Завантажити APK',
-                downloadInfo: 'Розмір: ~45 MB',
+                sizeLabel: 'Розмір',
+                releaseLink: 'Відкрити реліз на GitHub',
                 footerText: '© 2026 OleksandrAi. Всі права захищені.',
-                langBtn: '🌐 UA'
+                langBtn: '🌐 UA',
+                locale: 'uk-UA'
             },
             en: {
                 subtitle: 'Update Center',
                 versionLabel: 'Version:',
-                changelogTitle: 'What\'s new:',
+                changelogTitle: "What's new:",
                 downloadText: 'Download APK',
-                downloadInfo: 'Size: ~45 MB',
+                sizeLabel: 'Size',
+                releaseLink: 'View release on GitHub',
                 footerText: '© 2026 OleksandrAi. All rights reserved.',
-                langBtn: '🌐 EN'
+                langBtn: '🌐 EN',
+                locale: 'en-US'
             },
             sk: {
                 subtitle: 'Centrum aktualizácií',
                 versionLabel: 'Verzia:',
                 changelogTitle: 'Čo nové:',
                 downloadText: 'Stiahnuť APK',
-                downloadInfo: 'Veľkosť: ~45 MB',
+                sizeLabel: 'Veľkosť',
+                releaseLink: 'Otvoriť vydanie na GitHub',
                 footerText: '© 2026 OleksandrAi. Všetky práva vyhradené.',
-                langBtn: '🌐 SK'
+                langBtn: '🌐 SK',
+                locale: 'sk-SK'
             }
         };
 
+        let cachedRelease = null;
+        let cachedFallback = null;
+
         function toggleLanguage() {
             const langs = ['uk', 'en', 'sk'];
-            const currentIndex = langs.indexOf(currentLang);
-            currentLang = langs[(currentIndex + 1) % langs.length];
+            currentLang = langs[(langs.indexOf(currentLang) + 1) % langs.length];
             updateLanguage();
-            loadVersionInfo();
+            renderReleaseData();
         }
 
         function updateLanguage() {
             const t = translations[currentLang];
-            if (t) {
-                const subtitleEl = document.getElementById('subtitle');
-                if (subtitleEl) subtitleEl.textContent = t.subtitle;
-                
-                const versionLabelEl = document.getElementById('version-label');
-                if (versionLabelEl) versionLabelEl.textContent = t.versionLabel;
-                
-                const changelogTitleEl = document.getElementById('changelog-title');
-                if (changelogTitleEl) changelogTitleEl.textContent = t.changelogTitle;
-                
-                const downloadTextEl = document.getElementById('download-text');
-                if (downloadTextEl) downloadTextEl.textContent = t.downloadText;
-                
-                const downloadInfoEl = document.getElementById('download-info');
-                if (downloadInfoEl) downloadInfoEl.textContent = t.downloadInfo;
-                
-                const footerTextEl = document.getElementById('footer-text');
-                if (footerTextEl) footerTextEl.textContent = t.footerText;
-                
-                const langBtnEl = document.querySelector('.language-btn');
-                if (langBtnEl) langBtnEl.textContent = t.langBtn;
+            document.documentElement.lang = currentLang;
+            document.getElementById('subtitle').textContent = t.subtitle;
+            document.getElementById('version-label').textContent = t.versionLabel;
+            document.getElementById('changelog-title').textContent = t.changelogTitle;
+            document.getElementById('download-text').textContent = t.downloadText;
+            document.getElementById('release-link').textContent = t.releaseLink;
+            document.getElementById('footer-text').textContent = t.footerText;
+            document.querySelector('.language-btn').textContent = t.langBtn;
+        }
+
+        function formatDate(isoString) {
+            if (!isoString) return '—';
+            const date = new Date(isoString);
+            if (isNaN(date.getTime())) return '—';
+            return date.toLocaleDateString(translations[currentLang].locale, {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function parseNotes(body) {
+            if (!body) return [];
+            return body
+                .split(/\r?\n/)
+                .map(line => line.trim())
+                .filter(line => line.startsWith('- ') || line.startsWith('* '))
+                .map(line => line.replace(/^[-*]\s+/, '').trim())
+                .filter(Boolean);
+        }
+
+        function renderReleaseData() {
+            const t = translations[currentLang];
+            const versionEl = document.getElementById('current-version');
+            const dateEl = document.getElementById('release-date');
+            const listEl = document.getElementById('changelog-list');
+            const btnEl = document.getElementById('download-btn');
+            const infoEl = document.getElementById('download-info');
+            const linkEl = document.getElementById('release-link');
+
+            if (cachedRelease) {
+                const tag = (cachedRelease.tag_name || '').replace(/^v/i, '');
+                versionEl.textContent = tag || '4.0.9';
+                dateEl.textContent = formatDate(cachedRelease.published_at);
+
+                const assets = Array.isArray(cachedRelease.assets) ? cachedRelease.assets : [];
+                const apkAsset =
+                    assets.find(a => (a.name || '').toLowerCase() === 'oleksandrai-release.apk') ||
+                    assets.find(a => (a.name || '').toLowerCase().endsWith('.apk'));
+
+                btnEl.href = (apkAsset && apkAsset.browser_download_url) ? apkAsset.browser_download_url : DIRECT_LATEST_APK;
+                linkEl.href = cachedRelease.html_url || RELEASES_LATEST_PAGE;
+
+                if (apkAsset && apkAsset.size) {
+                    const mb = (apkAsset.size / (1024 * 1024)).toFixed(1);
+                    infoEl.textContent = `${t.sizeLabel}: ${mb} MB`;
+                } else {
+                    infoEl.textContent = `${t.sizeLabel}: ~70.1 MB`;
+                }
+
+                const items = (cachedFallback && cachedFallback.changelog && cachedFallback.changelog[currentLang] && (cachedFallback.version === tag))
+                    ? cachedFallback.changelog[currentLang]
+                    : parseNotes(cachedRelease.body);
+
+                listEl.innerHTML = '';
+                items.forEach(item => {
+                    const li = document.createElement('li');
+                    li.textContent = item;
+                    listEl.appendChild(li);
+                });
+                return;
+            }
+
+            if (cachedFallback) {
+                versionEl.textContent = cachedFallback.version || '4.0.9';
+                dateEl.textContent = cachedFallback.releaseDate || '—';
+                btnEl.href = cachedFallback.apkUrl || DIRECT_LATEST_APK;
+                infoEl.textContent = `${t.sizeLabel}: ${cachedFallback.apkSize || '70.1 MB'}`;
+                const items = (cachedFallback.changelog && cachedFallback.changelog[currentLang]) || [];
+                listEl.innerHTML = '';
+                items.forEach(item => {
+                    const li = document.createElement('li');
+                    li.textContent = item;
+                    listEl.appendChild(li);
+                });
             }
         }
 
         async function loadVersionInfo() {
+            updateLanguage();
             try {
-                const response = await fetch('version.json');
-                if (!response.ok) {
-                    throw new Error('Failed to fetch version.json');
+                const fb = await fetch('version.json', { cache: 'no-store' });
+                if (fb.ok) {
+                    cachedFallback = await fb.json();
                 }
-                const data = await response.json();
-                const t = translations[currentLang];
-                
-                document.getElementById('current-version').textContent = data.version;
-                document.getElementById('release-date').textContent = data.releaseDate;
-                
-                const changelogList = document.getElementById('changelog-list');
-                changelogList.innerHTML = '';
-                if (data.changelog && data.changelog[currentLang]) {
-                    data.changelog[currentLang].forEach(item => {
-                        const li = document.createElement('li');
-                        li.textContent = item;
-                        changelogList.appendChild(li);
-                    });
-                }
+            } catch (_) {}
 
-                const downloadBtn = document.getElementById('download-btn');
-                downloadBtn.href = data.apkUrl;
-                document.getElementById('download-info').textContent = 
-                    `${t.downloadInfo.split(':')[0]}: ${data.apkSize}`;
-            } catch (error) {
-                console.error('Failed to load version info:', error);
-                // Use default values if JSON fails to load
-                document.getElementById('download-info').textContent = 
-                    `${translations[currentLang].downloadInfo}`;
-            }
+            try {
+                const res = await fetch(GITHUB_LATEST_API, {
+                    headers: { 'Accept': 'application/vnd.github+json' },
+                    cache: 'no-store'
+                });
+                if (res.ok) {
+                    cachedRelease = await res.json();
+                }
+            } catch (_) {}
+
+            renderReleaseData();
         }
 
         loadVersionInfo();

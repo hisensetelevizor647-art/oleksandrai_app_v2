@@ -1,36 +1,36 @@
 {
-  "version": "1.2.1",
-  "versionCode": 26051403,
-  "buildNumber": 106,
-  "releaseDate": "21 серпня 2026",
-  "apkUrl": "apks/app-release.apk",
-  "apkFileName": "oleksandrai_1.2.1_build106.apk",
-  "apkSize": "67 MB",
+  "version": "4.0.9",
+  "versionCode": 40000900,
+  "buildNumber": 131,
+  "releaseDate": "31 грудня 2026",
+  "apkUrl": "https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest/download/oleksandrai-release.apk",
+  "apkFileName": "oleksandrai-release.apk",
+  "apkSize": "70.1 MB",
   "forceUpdate": false,
   "changelog": {
     "uk": [
-      "Кнопка зупинки (квадрат) із солідним чорним фоном у всіх режимах (чат, навчання, фото, код, тести)",
-      "Нова іконка лампочки для налаштування мислення моделі Ultra",
-      "Додано вибір моделі у Режимі навчання (Learn Mode) прямо у верхній шапці",
-      "Оптимізовано та зменшено іконки в Тестах для ідеального відображення на всіх екранах",
-      "Динамічна адаптація кольорів до темної/світлої теми та підтримка обраного акцентного кольору для кнопок і овалу промпта",
-      "Автоматичне відкриття голосового помічника при порожньому рядку промпта"
+      "Cloud Firestore real-time синхронізація між телефоном і веб-версією (Chat, Work, Learn Mode, Code Editor, Connectors, Tests)",
+      "Єдина безрамкова PromptBar по всіх режимах і компактне меню + (Link, Connectors, More)",
+      "Модель 4.0 ultra з 5 реальними рівнями мислення (Min / Low / Med / High / XHigh) та автоматичним fallback",
+      "Голосовий режим Gemini Live: чиста 3D-куля без кілець, авто-мікрофон з першого запуску, природна вимова назв та напівекранний оверлей",
+      "MCP OAuth 2.1 + PKCE підключення та інтерактивні додатки MCP Apps (SEP-1865) у режимі Work",
+      "Вертикальний навігатор чату справа, форматування Markdown (RichMarkdownText), 10-слайдовий гід та оновлення напряму через GitHub Releases"
     ],
     "en": [
-      "Stop button (square) with solid black background in all modes (chat, learn, photo, code, tests)",
-      "New lightbulb icon for Ultra model thinking power settings",
-      "Added model selector in Learn Mode directly in the top app bar",
-      "Optimized and compacted icons in Test Studio for perfect responsive display",
-      "Dynamic theme color adaptation and custom accent color support for composer buttons and outline",
-      "Automatic voice mode toggle when prompt field is empty"
+      "Cloud Firestore real-time sync between phone and web (Chat, Work, Learn Mode, Code Editor, Connectors, Tests)",
+      "Unified borderless PromptBar across all modes and compact + menu (Link, Connectors, More)",
+      "4.0 ultra with 5 real thinking levels (Min / Low / Med / High / XHigh) and automatic fallback",
+      "Gemini Live voice mode: pure ringless 3D dot-sphere, auto-mic on first launch, natural brand pronunciation, and half-screen overlay",
+      "MCP OAuth 2.1 + PKCE authorization and interactive MCP Apps (SEP-1865) inside Work",
+      "Right-edge conversation dot rail & navigator, rich Markdown rendering, 10-slide App Guide, and in-app GitHub Releases updater"
     ],
     "sk": [
-      "Tlačidlo zastavenia (štvorec) s čiernym pozadím vo všetkých režimoch (chat, učenie, foto, kód, testy)",
-      "Nová ikona žiarovky pre nastavenie myslenia modelu Ultra",
-      "Pridaný výber modelu v Režime učenia (Learn Mode) priamo v hornej lište",
-      "Optimalizované a zmenšené ikony v Testoch pre dokonalé zobrazenie na každom displeji",
-      "Dynamické prispôsobenie farieb téme a podpora zvolenej akcentovej farby",
-      "Automatické prepnutie na hlasový režim pri prázdnom riadku"
+      "Cloud Firestore real-time synchronizácia medzi telefónom a webom (Chat, Work, Learn Mode, Code Editor, Connectors, Tests)",
+      "Jednotná bezrámová PromptBar vo všetkých režimoch a kompaktné menu + (Link, Connectors, More)",
+      "Model 4.0 ultra s 5 skutočnými úrovňami uvažovania (Min / Low / Med / High / XHigh) a automatickým fallbackom",
+      "Hlasový režim Gemini Live: čistá 3D guľa bez krúžkov, auto-mikrofón pri prvom spustení, prirodzená výslovnosť názvov a polovičný overlay",
+      "MCP OAuth 2.1 + PKCE pripojenie a interaktívne aplikácie MCP Apps (SEP-1865) v režime Work",
+      "Pravý navigátor konverzácie, bohaté Markdown formátovanie, 10-slajdový sprievodca a aktualizácie priamo cez GitHub Releases"
     ]
   }
 }
