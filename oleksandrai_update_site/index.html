@@ -67,16 +67,25 @@
         .source-link:hover { color: #ffffff; }
         .language-selector { position: fixed; top: 20px; right: 20px; z-index: 1000; }
         .language-btn {
+            display: inline-flex; align-items: center; gap: 7px;
             background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2);
-            color: white; padding: 10px 20px; border-radius: 25px; cursor: pointer;
-            backdrop-filter: blur(10px);
+            color: white; padding: 9px 16px; border-radius: 25px; cursor: pointer;
+            backdrop-filter: blur(10px); font-size: 0.9rem; font-weight: 600;
         }
+        .language-btn svg { flex-shrink: 0; }
         .footer { text-align: center; margin-top: 50px; color: #a0a0a0; font-size: 0.9rem; }
     </style>
 </head>
 <body>
     <div class="language-selector">
-        <button class="language-btn" onclick="toggleLanguage()">🌐 UA</button>
+        <button class="language-btn" onclick="toggleLanguage()" aria-label="Language">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M2 12h20"></path>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span id="lang-code">UA</span>
+        </button>
     </div>
 
     <div class="container">
@@ -123,39 +132,43 @@
         const DIRECT_LATEST_APK = 'https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest/download/oleksandrai-release.apk';
         const RELEASES_LATEST_PAGE = 'https://github.com/hisensetelevizor647-art/oleksandrai_app_v2/releases/latest';
 
+        const CURRENT_YEAR = new Date().getFullYear();
         let currentLang = 'uk';
         const translations = {
             uk: {
                 subtitle: 'Центр оновлень',
                 versionLabel: 'Версія:',
+                updatedLabel: 'Оновлено:',
                 changelogTitle: 'Що нового:',
                 downloadText: 'Завантажити APK',
                 sizeLabel: 'Розмір',
                 releaseLink: 'Відкрити реліз на GitHub',
-                footerText: '© 2026 OleksandrAi. Всі права захищені.',
-                langBtn: '🌐 UA',
+                footerText: `© ${CURRENT_YEAR} OleksandrAi. Всі права захищені.`,
+                langCode: 'UA',
                 locale: 'uk-UA'
             },
             en: {
                 subtitle: 'Update Center',
                 versionLabel: 'Version:',
+                updatedLabel: 'Updated:',
                 changelogTitle: "What's new:",
                 downloadText: 'Download APK',
                 sizeLabel: 'Size',
                 releaseLink: 'View release on GitHub',
-                footerText: '© 2026 OleksandrAi. All rights reserved.',
-                langBtn: '🌐 EN',
+                footerText: `© ${CURRENT_YEAR} OleksandrAi. All rights reserved.`,
+                langCode: 'EN',
                 locale: 'en-US'
             },
             sk: {
                 subtitle: 'Centrum aktualizácií',
                 versionLabel: 'Verzia:',
+                updatedLabel: 'Aktualizované:',
                 changelogTitle: 'Čo nové:',
                 downloadText: 'Stiahnuť APK',
                 sizeLabel: 'Veľkosť',
                 releaseLink: 'Otvoriť vydanie na GitHub',
-                footerText: '© 2026 OleksandrAi. Všetky práva vyhradené.',
-                langBtn: '🌐 SK',
+                footerText: `© ${CURRENT_YEAR} OleksandrAi. Všetky práva vyhradené.`,
+                langCode: 'SK',
                 locale: 'sk-SK'
             }
         };
@@ -179,7 +192,7 @@
             document.getElementById('download-text').textContent = t.downloadText;
             document.getElementById('release-link').textContent = t.releaseLink;
             document.getElementById('footer-text').textContent = t.footerText;
-            document.querySelector('.language-btn').textContent = t.langBtn;
+            document.getElementById('lang-code').textContent = t.langCode;
         }
 
         function formatDate(isoString) {
@@ -215,12 +228,13 @@
             if (cachedRelease) {
                 const tag = (cachedRelease.tag_name || '').replace(/^v/i, '');
                 versionEl.textContent = tag || '4.0.9';
-                dateEl.textContent = formatDate(cachedRelease.published_at);
-
                 const assets = Array.isArray(cachedRelease.assets) ? cachedRelease.assets : [];
                 const apkAsset =
                     assets.find(a => (a.name || '').toLowerCase() === 'oleksandrai-release.apk') ||
                     assets.find(a => (a.name || '').toLowerCase().endsWith('.apk'));
+
+                const releaseIso = cachedRelease.published_at || cachedRelease.created_at || (apkAsset && apkAsset.updated_at);
+                dateEl.textContent = `${t.updatedLabel} ${formatDate(releaseIso)}`;
 
                 btnEl.href = (apkAsset && apkAsset.browser_download_url) ? apkAsset.browser_download_url : DIRECT_LATEST_APK;
                 linkEl.href = cachedRelease.html_url || RELEASES_LATEST_PAGE;
